@@ -4,9 +4,9 @@ Guidance for Claude Code when working in this repository.
 
 ## Product and design rules
 
-Reports at reports.quest connects the journal and progress trackers to the Applied IQ curriculum. Visitors see Welcome. Signed-in users start on Today. The curriculum and assessment evidence live at /learn. Keep existing accounts, reports, trackers, scores and routes working through visual changes.
+Reports at reports.quest connects the journal and progress trackers to the Applied IQ curriculum. All visitors see the owner's production Poggle theme at the root, adapted in scripts/marketing. Customers open Today from the workspace link. The curriculum and assessment evidence live at /learn. Keep existing accounts, reports, trackers, scores and routes working through visual changes.
 
-1. Use solid black, fine rules, flat nodes and compact typography throughout. No glass, gradients, blur, animated page backgrounds, splash screens or light theme.
+1. Use solid black, fine rules, flat nodes and compact typography throughout. Keep the public theme’s scroll-driven journal. Use static backgrounds in the workspace with no glass, gradients, blur, splash screens or light theme.
 2. Use color to distinguish data. Keep controls neutral. Decorative icons and tile chrome are unnecessary.
 3. The curriculum tree runs from field to phase, system, subsystem, objective and evidence. A submitted journal never awards mastery. Keep teaching, practice and flashcards in agents.
 4. Guests see clearly labeled examples. New accounts start without curriculum evidence. Never copy sample grades into an account.

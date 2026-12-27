@@ -6,7 +6,7 @@ export const metadata = { title: "Account · Reports", robots: { index: false, f
 export default function AccountLayout({ children }: { children: React.ReactNode }) {
   return (
     <main className="accountAccess">
-      <Link prefetch={false} href="/" className="accountBrand"><Layers3 size={25} /> Reports</Link>
+      <a href="/" className="accountBrand"><Layers3 size={25} /> Reports</a>
       {children}
       <div className="accountExamples">
         <Link prefetch={false} href="/explore/report">Sample report</Link>

@@ -157,7 +157,7 @@ try:
             expect(page.locator(".agents")).to_contain_text("Reports QA")
             capture("learning-connections")
         visit("/")
-        expect(page.locator(".welcome")).to_be_visible()
+        expect(page.locator("#hero-title")).to_be_visible()
         expect(page.locator(".university, .reportsApp")).to_have_count(0)
         expect(page.locator("body")).not_to_contain_text("Model practice")
         page.get_by_role("link", name="Open workspace").click()
@@ -189,7 +189,7 @@ try:
         click("Workspace menu")
         click("Sign out")
         page.wait_for_url(base + "/")
-        expect(page.locator(".welcome")).to_be_visible()
+        expect(page.locator("#hero-title")).to_be_visible()
         assert context.request.get(base + "/api/learning/summary").status == 401
         if learn:
             # A direct bookmark's fragment never reaches the server redirect.

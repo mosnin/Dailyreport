@@ -23,3 +23,6 @@ tsconfig.tsbuildinfo
 
 # Claude Code
 .claude/
+
+# Generated from the owner-supplied marketing theme at build time
+/public/reports-site/

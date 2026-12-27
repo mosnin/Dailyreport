@@ -8,5 +8,5 @@ export function proxy(request: NextRequest) {
   return NextResponse.next({ request: { headers } });
 }
 export const config = {
-  matcher: ["/((?!api/|mcp$|_next/|.*\\..*).*)"],
+  matcher: ["/((?!$|welcome$|connect$|reports-site/|api/|mcp$|_next/|.*\\..*).*)"],
 };
