@@ -1,4 +1,4 @@
-const CACHE_NAME = "applied-iq-v8";
+const CACHE_NAME = "reports-v9";
 const STATIC_ASSETS = ["/manifest.json", "/icons/icon-192.png", "/icons/icon-512.png"];
 
 self.addEventListener("install", (event) => {
@@ -17,7 +17,7 @@ self.addEventListener("activate", (event) => {
       .then((keys) =>
         Promise.all(
           keys
-            .filter((k) => (k.startsWith("dailyreport-") || k.startsWith("applied-iq-")) && k !== CACHE_NAME)
+            .filter((k) => (k.startsWith("dailyreport-") || k.startsWith("applied-iq-") || k.startsWith("reports-")) && k !== CACHE_NAME)
             .map((k) => caches.delete(k)),
         ),
       )

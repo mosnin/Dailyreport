@@ -1,5 +1,5 @@
 // Build only from the licensed production distribution supplied by the owner.
-// The downloaded files, generated JS, font and stylesheet are not Git sources.
+// The original files, generated JS, font and stylesheet are not Git sources.
 import { createHash } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
@@ -8,42 +8,10 @@ import vm from "node:vm";
 import { adapt } from "./adapt.mjs";
 import { journalPrint } from "./journal.mjs";
 
-const files = {
-  js: "8a29a7fe418b6906c2f7ff8fc1c58d6f9da220448168601c0b4937405324dfec",
-  css: "d1d246f87eab2e4aeb60e1659b17b311f8e97ebcf20bf7f564b43cdadb03da17",
-  woff2: "e24cec106619c03f0b3519e31b9bc55e0d5e926b6a95b8d798cd8cef215b1505",
-};
+import { getFile } from "./release.mjs";
+
 const dir = resolve("public/reports-site");
 const hash = (data) => createHash("sha256").update(data).digest("hex");
-async function getFile(type) {
-  const expected = files[type],
-    file = expected.slice(0, 14) + "." + type;
-  let data;
-  if (process.env.REPORTS_THEME_DIR)
-    data = await readFile(join(process.env.REPORTS_THEME_DIR, file));
-  else {
-    const base = process.env.REPORTS_THEME_ORIGIN;
-    if (!base || new URL(base).protocol !== "https:")
-      throw Error(
-        "Supply REPORTS_THEME_DIR or the licensed site's REPORTS_THEME_ORIGIN.",
-      );
-    const url = new URL(file, base.replace(/\/?$/, "/"));
-    const response = await fetch(url, {
-      redirect: "error",
-      signal: AbortSignal.timeout(25000),
-    });
-    if (!response.ok)
-      throw Error(
-        "Owner's distribution is unavailable (" + response.status + ")",
-      );
-    data = Buffer.from(await response.arrayBuffer());
-  }
-  if (hash(data) !== expected)
-    throw Error(
-      "Unrecognized theme build. Review the new release before adapting it.",
-    );
-  return data;
-}
 export async function build() {
   const [original, stylesheet, font, overrides] = await Promise.all([
     getFile("js"),

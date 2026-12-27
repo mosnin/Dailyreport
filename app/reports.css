@@ -77,7 +77,9 @@
   color: #f4f4f5;
 }
 .reportBar .reportBrand a {
-  font-size: 14px;
+  gap: 5px;
+  text-transform: lowercase;
+  font-size: 16px;
   font-weight: 500;
   letter-spacing: -0.028em;
 }
@@ -96,6 +98,7 @@
   stroke-width: 1.65;
   flex-shrink: 0;
 }
+.reportBar .reportBrand a svg { width: 22px; height: 22px; }
 .reportBar .reportBrand button svg {
   width: 21px;
   height: 21px;
@@ -289,6 +292,7 @@
   }
 }
 @media (max-width: 375px) {
+  .reportBar .reportBrand a svg { display: none; }
   .reportBar > nav {
     gap: 13px;
   }
@@ -418,7 +422,7 @@
   align-items: center;
   gap: 10px;
 }
-.accountBrand { font-weight: 560; font-size: 19px; letter-spacing: -.04em; }
+.accountBrand { font-weight: 560; font-size: 24px; gap: 6px; letter-spacing: -.04em; text-transform: lowercase; }
 .accountCard {
   width: min(100%, 416px);
   background: black;
@@ -447,7 +451,7 @@
   min-height: 46px;
   color: #080808;
   background: #eee;
-  border-radius: 4px;
+  border-radius: 999px;
   font-weight: 550;
   margin-top: 24px;
 }
