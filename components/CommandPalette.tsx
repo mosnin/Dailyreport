@@ -15,6 +15,7 @@ import {
 import {
   Search,
   SlidersHorizontal,
+  Network,
   Sparkles,
   Plus,
   PenLine,
@@ -23,6 +24,7 @@ import { NAV } from "@/lib/nav";
 
 const PAGES = [
   ...NAV.flatMap((s) => s.items.map((i) => ({ label: i.label, href: i.href, icon: i.icon }))),
+  { label: "Learn · Applied IQ curriculum graph", href: "/learn", icon: Network },
   { label: "Settings", href: "/settings", icon: SlidersHorizontal },
 ];
 
@@ -57,7 +59,8 @@ export function CommandPalette() {
 
   function go(href: string) {
     setOpen(false);
-    router.push(href);
+    if(href==="/learn") window.location.assign(href);
+    else router.push(href);
   }
 
   return (

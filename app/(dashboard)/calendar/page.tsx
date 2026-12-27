@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import {customResponses} from "@/lib/reflection"
 import { useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import { useConvexUser } from "@/hooks/useConvexUser";
@@ -95,7 +96,8 @@ function DailyReportView({ userId, date }: { userId: Id<"users">; date: string }
   const problemsSolvedToday = Array.isArray(r.problemsSolvedToday) ? (r.problemsSolvedToday as string[]) : [];
   const didAffirmations = typeof r.didAffirmations === "boolean" ? r.didAffirmations : null;
 
-  const hasContent = dayActivity || emotionalDrain || tomorrowPlan || dailyGoals.length || peopleMetToday.length || problemsToSolve.length || problemsSolvedToday.length || didAffirmations !== null;
+  const additionalQuestions=customResponses(r.additionalQuestions)
+  const hasContent = additionalQuestions.length||dayActivity || emotionalDrain || tomorrowPlan || dailyGoals.length || peopleMetToday.length || problemsToSolve.length || problemsSolvedToday.length || didAffirmations !== null;
 
   if (!hasContent) {
     return <p className="text-sm text-muted-foreground italic">Report submitted but no content recorded.</p>;
@@ -170,6 +172,7 @@ function DailyReportView({ userId, date }: { userId: Id<"users">; date: string }
         </Section>
       )}
 
+      {additionalQuestions.map(q=><Section key={q.id} label={q.title}><p className="text-sm whitespace-pre-wrap break-words">{q.answer}</p></Section>)}
       {tomorrowPlan && (
         <Section label="Tomorrow's plan">
           <p className="text-sm leading-relaxed text-foreground">{tomorrowPlan}</p>

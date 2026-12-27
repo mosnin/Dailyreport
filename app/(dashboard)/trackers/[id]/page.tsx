@@ -148,7 +148,7 @@ export default function TrackerDetailPage() {
       {editing && convexUserId && (
         <BentoCard delay={0.02}>
           <h2 className="font-semibold mb-1">Edit tracker</h2>
-          <p className="text-sm text-muted-foreground mb-3">Tell the AI what to change. It updates the fields and scoring for you.</p>
+          <p className="text-sm text-muted-foreground mb-3">Adjust the fields, weights and targets yourself or ask AI for a revision.</p>
           <TrackerCreator userId={convexUserId} mode="edit" trackerId={trackerId} initial={draft} showTemplates={false} onSaved={() => setEditing(false)} />
           <button
             onClick={async () => {

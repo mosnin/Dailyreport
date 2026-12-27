@@ -1,0 +1,1 @@
+The sphere lighting and pixel buffers in this folder are shared with Applied IQ in mosnin/educate. Both come from the user's Orbit project, mosnin/orbit at 3060e5fa468fec849bb59a207c36ff7456ed51fb. Keep the rendering independent from application data. There is no connection to an Orbit API or database.

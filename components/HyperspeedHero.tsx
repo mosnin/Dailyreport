@@ -1,6 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import { useBackdropMotion } from "@/hooks/useBackdropMotion";
 
 const Hyperspeed = dynamic(() => import("./Hyperspeed"), { ssr: false });
 
@@ -43,10 +44,11 @@ const EFFECT_OPTIONS = {
 
 /** Full-bleed Hyperspeed animation for the logged-out landing hero. */
 export function HyperspeedHero() {
+  const animate = useBackdropMotion();
   return (
     <div className="absolute inset-0 z-0 overflow-hidden pointer-events-none">
       {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
-      <Hyperspeed effectOptions={EFFECT_OPTIONS as any} />
+      {animate && <Hyperspeed effectOptions={EFFECT_OPTIONS as any} />}
       <div className="absolute inset-0 bg-gradient-to-b from-black/40 via-transparent to-neutral-950" />
     </div>
   );

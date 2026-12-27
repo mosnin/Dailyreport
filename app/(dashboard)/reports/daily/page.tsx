@@ -131,7 +131,7 @@ function DailyReportContent() {
     convexUserId ? { userId: convexUserId, date: targetDate } : "skip"
   );
 
-  if (isLoading || !convexUserId) {
+  if (isLoading || !convexUserId || existing===undefined) {
     return <LoadingSkeleton />;
   }
 
@@ -198,6 +198,7 @@ function DailyReportContent() {
         <motion.div {...fadeUp(0.08)}>
           <BentoCard className="!p-6 sm:!p-8">
             <DailyReportForm
+              key={convexUserId+targetDate}
               userId={convexUserId}
               date={targetDate}
               initialResponses={existing?.responses as Record<string, unknown> | undefined}
@@ -210,6 +211,7 @@ function DailyReportContent() {
           <Link href="/reports/health" className="hover:text-foreground transition-colors">Health</Link>
           <Link href="/affirmations" className="hover:text-foreground transition-colors">Affirmations</Link>
           <Link href="/goals" className="hover:text-foreground transition-colors">Goals</Link>
+          <a className="q-link" href="/learn">Learn</a>
         </div>
       </div>
     </>
