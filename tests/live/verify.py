@@ -157,6 +157,10 @@ try:
             expect(page.locator(".agents")).to_contain_text("Reports QA")
             capture("learning-connections")
         visit("/")
+        expect(page.locator(".welcome")).to_be_visible()
+        expect(page.locator(".university, .reportsApp")).to_have_count(0)
+        expect(page.locator("body")).not_to_contain_text("Model practice")
+        page.get_by_role("link", name="Open workspace").click()
         page.wait_for_url(base + "/today")
         expect(page.locator(".reportsApp")).to_contain_text("Model practice", timeout=30000)
         if learn:

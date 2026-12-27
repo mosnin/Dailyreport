@@ -1,7 +1,10 @@
 import { mutation, query, internalQuery, internalMutation, env } from "./_generated/server";
 import { v } from "convex/values";
-import { authComponent } from "./auth";
+import { components } from "./_generated/api";
+import { authComponent, signInMethod } from "./auth";
 import { currentProfile, requireOwner } from "./ownership";
+
+export const loginMethod = query({ args: {}, handler: () => signInMethod() });
 
 export const current = query({
   args: {},
@@ -76,7 +79,7 @@ export const stageLegacyAccounts = internalMutation({
       const matches = await ctx.db.query("users").withIndex("by_email", q => q.eq("email", email)).take(2);
       if (matches.some(m => m._id !== user?._id)) throw new Error("Resolve duplicate profiles before linking");
       if (user?.authId) {
-        if (user.email !== email) throw new Error("Account already linked to another address");
+        if (user.email.trim().toLowerCase() !== email) throw new Error("Account already linked to another address");
         continue;
       }
       await ctx.db.insert("accountLinks", { email, clerkId });
@@ -84,6 +87,51 @@ export const stageLegacyAccounts = internalMutation({
     }
     for (const row of batch) await ctx.db.delete("accountImport", row._id);
     return args.accounts ? { staged } : { staged, processed: batch.length };
+  },
+});
+
+// Only the operator can provision users, and only from the private table of
+// verified export records. Creation and linking are one Convex transaction.
+// Never issue sessions, transfer password hashes or import OAuth credentials.
+export const provisionLegacyAccounts = internalMutation({
+  args: {},
+  handler: async (ctx) => {
+    if (env.ACCOUNT_IMPORT_PENDING !== "1") throw new Error("Set the account import hold before provisioning");
+    const links = await ctx.db.query("accountLinks").take(25);
+    for (const { _id, email, clerkId } of links) {
+      const profile = await ctx.db.query("users")
+        .withIndex("by_clerk_id", q => q.eq("clerkId", clerkId)).unique();
+      const match = await ctx.db.query("users")
+        .withIndex("by_email", q => q.eq("email", email)).unique();
+      if ((profile && profile.email.trim().toLowerCase() !== email) ||
+          (match && match._id !== profile?._id) || profile?.authId)
+        throw new Error("Reconcile the legacy profile before provisioning");
+
+      const existing = await ctx.runQuery(components.betterAuth.adapter.findOne, {
+        model: "user", where: [{ field: "email", value: email }],
+      });
+      if (existing) throw new Error("Reconcile the existing identity before provisioning");
+      const now = Date.now();
+      const name = profile?.name?.trim() || email.split("@")[0];
+      const identity = await ctx.runMutation(components.betterAuth.adapter.create, {
+        input: { model: "user", data: {
+          name, email, emailVerified: true, createdAt: now, updatedAt: now,
+        } },
+      });
+      if (!identity?._id || identity.email !== email || !identity.emailVerified)
+        throw new Error("Identity creation failed");
+      const authId = identity._id;
+      if (profile) {
+        // Keep every legacy field and every relationship, including the Learn subject.
+        await ctx.db.patch("users", profile._id, { authId });
+      } else {
+        await ctx.db.insert("users", {
+          authId, clerkId, email, name, createdAt: now, onboardingComplete: false,
+        });
+      }
+      await ctx.db.delete("accountLinks", _id);
+    }
+    return { provisioned: links.length };
   },
 });
 
@@ -96,8 +144,13 @@ export const migrationStatus = internalQuery({
       .paginate({ cursor, numItems: 100 });
     let linked = 0, pending = 0, missing = 0;
     for (const profile of page.page) {
-      if (profile.authId) linked++;
-      else if (profile.clerkId && await ctx.db.query("accountLinks")
+      if (profile.authId) {
+        const account = await ctx.runQuery(components.betterAuth.adapter.findOne, {
+          model: "user", where: [{ field: "_id", value: profile.authId }],
+        });
+        if (account?.emailVerified && account.email === profile.email.trim().toLowerCase()) linked++;
+        else missing++;
+      } else if (profile.clerkId && await ctx.db.query("accountLinks")
         .withIndex("by_legacy", q => q.eq("clerkId", profile.clerkId!)).unique()) pending++;
       else missing++;
     }

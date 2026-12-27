@@ -3,18 +3,14 @@
 import { internalAction } from "./_generated/server";
 import { internal } from "./_generated/api";
 import { v } from "convex/values";
-import { Resend } from "resend";
-
-function getResend() {
-  return new Resend(process.env.RESEND_API_KEY);
-}
-
-function fromAddress() {
-  return process.env.RESEND_FROM_ADDRESS ?? "DailyReport <noreply@dailyreport.app>";
-}
+import { deliver } from "./delivery";
 
 function appUrl() {
-  return process.env.NEXT_PUBLIC_APP_URL ?? "https://app.dailyreport.app";
+  return process.env.SITE_URL ?? "https://www.reports.quest";
+}
+
+function escapeText(value: string) {
+  return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 }
 
 // ── Email templates ────────────────────────────────────────────────────────
@@ -29,11 +25,11 @@ function baseHtml(content: string) {
 <body style="margin:0;padding:0;background:#f4f4f5;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;">
 <div style="max-width:560px;margin:0 auto;padding:32px 16px;">
   <div style="text-align:center;margin-bottom:24px;">
-    <span style="font-size:18px;font-weight:800;color:#09090b;letter-spacing:-0.5px;">DailyReport</span>
+    <span style="font-size:18px;font-weight:800;color:#09090b;letter-spacing:-0.5px;">Reports</span>
   </div>
   ${content}
   <p style="text-align:center;font-size:12px;color:#a1a1aa;margin-top:32px;line-height:1.6;">
-    You're receiving this because you have an account at DailyReport.<br>
+    You're receiving this because you have an account at Reports.<br>
     <a href="${appUrl()}/settings" style="color:#a1a1aa;">Manage email preferences</a>
   </p>
 </div>
@@ -100,7 +96,7 @@ function weeklyDigestHtml(data: {
 
   <p style="font-size:15px;color:#3f3f46;line-height:1.7;margin:0 0 24px;">${message}</p>
 
-  ${ctaButton("Open dashboard →", `${appUrl()}/dashboard`)}
+  ${ctaButton("Open dashboard →", `${appUrl()}/today`)}
   ${weeklyCtaNote}
 </div>`);
 }
@@ -140,12 +136,10 @@ export const sendWeeklyDigestToUser = internalAction({
       d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
     const weekLabel = `${fmt(monday)} - ${fmt(sunday)}`;
 
-    const resend = getResend();
-    await resend.emails.send({
-      from: fromAddress(),
+    await deliver({
       to: data.email,
       subject: `Your week in review - ${weekLabel}`,
-      html: weeklyDigestHtml({ ...data, weekLabel }),
+      html: weeklyDigestHtml({ ...data, name: escapeText(data.name), weekLabel }),
     });
 
     await ctx.runMutation(internal.emailInternal.markEmailSent, {
@@ -166,12 +160,10 @@ export const sendWeeklyReminderToUser = internalAction({
     if (!user) return;
 
     // Re-fetch just name + email (getDigestData doubles as a user lookup)
-    const resend = getResend();
-    await resend.emails.send({
-      from: fromAddress(),
+    await deliver({
       to: user.email,
       subject: "Complete your weekly review",
-      html: weeklyReminderHtml(user.name),
+      html: weeklyReminderHtml(escapeText(user.name)),
     });
 
     await ctx.runMutation(internal.emailInternal.markEmailSent, {

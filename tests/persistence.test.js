@@ -111,6 +111,46 @@ describe("Daily Report transactions", () => {
 });
 
 describe("Better Auth profile migration", () => {
+  it("pre-provisions verified users transactionally, retaining historical keys and requiring a new login", async () => {
+    const store = convexTest(schema, modules);
+    accountFactory(store);
+    const original = { clerkId: "user_789", email: "return@example.test", name: "Long time user",
+      plan: "pro", timezone: "Europe/Paris", bio: "Notes", createdAt: Date.now() - 100000 };
+    const userId = await store.run(ctx => ctx.db.insert("users", original));
+    const reportId = await store.run(ctx => ctx.db.insert("dailyReports", { userId, date, responses: entry, submittedAt: Date.now() }));
+    const accounts = [{ email: original.email, clerkId: original.clerkId },
+      { email: "studyonly@example.test", clerkId: "user_222" }];
+    await store.mutation(internal.users.stageLegacyAccounts, { accounts });
+    const provision = () => store.mutation(internal.users.provisionLegacyAccounts);
+    await expect(provision()).rejects.toThrow("hold");
+    vi.stubEnv("ACCOUNT_IMPORT_PENDING", "1");
+    try {
+      expect(await provision()).toEqual({ provisioned: 2 });
+      expect(await provision()).toEqual({ provisioned: 0 });
+      expect(await store.mutation(internal.users.stageLegacyAccounts, { accounts })).toEqual({ staged: 0 });
+      expect(await store.query(internal.users.migrationStatus, { cursor: null }))
+        .toEqual({ linked: 2, missing: 0, pending: 0, cursor: null });
+      const saved = await store.run(ctx => ctx.db.get("users", userId));
+      expect(saved).toMatchObject({ ...original, _id: userId, authId: expect.any(String) });
+      expect(await store.query(api.users.current)).toBeNull();
+      expect(await store.withIdentity({ subject: original.clerkId }).query(api.users.current)).toBeNull();
+      const newLogin = store.withIdentity({ subject: saved.authId });
+      expect(await newLogin.query(api.reports.getDailyReport, { userId, date })).toMatchObject({ _id: reportId, responses: entry });
+    } finally { vi.unstubAllEnvs(); }
+  });
+  it("fails the entire provisioning batch if there is an existing identity or changed email", async () => {
+    const store = convexTest(schema, modules);
+    const register = accountFactory(store);
+    const accounts = ["a", "b"].map(id => ({ email: id + "@example.test", clerkId: "user_" + id }));
+    await store.mutation(internal.users.stageLegacyAccounts, { accounts });
+    await register(accounts[1].email, "Someone", false);
+    vi.stubEnv("ACCOUNT_IMPORT_PENDING", "1");
+    try {
+      await expect(store.mutation(internal.users.provisionLegacyAccounts)).rejects.toThrow("Reconcile");
+      expect(await store.run(ctx => ctx.db.query("users").collect())).toHaveLength(0);
+      expect(await store.run(ctx => ctx.db.query("accountLinks").collect())).toHaveLength(2);
+    } finally { vi.unstubAllEnvs(); }
+  });
   it("preserves existing records and the learning subject only after a verified, unambiguous link", async () => {
     const store = convexTest(schema, modules);
     const register = accountFactory(store);

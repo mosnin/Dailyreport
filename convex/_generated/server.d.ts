@@ -31,9 +31,14 @@ type Env = {
   readonly CONVEX_CLOUD_URL: string;
   readonly CONVEX_SITE_URL: string;
   readonly ACCOUNT_IMPORT_PENDING: string | undefined;
+  readonly AGENTMAIL_API_KEY: string | undefined;
+  readonly AGENTMAIL_INBOX_ID: string | undefined;
   readonly BETTER_AUTH_SECRET: string;
   readonly CREEM_WEBHOOK_SECRET: string | undefined;
   readonly LOCAL_AUTH_MAILBOX: string | undefined;
+  readonly REPORTS_IDP_CLIENT_ID: string | undefined;
+  readonly REPORTS_IDP_CLIENT_SECRET: string | undefined;
+  readonly REPORTS_IDP_ISSUER: string | undefined;
   readonly RESEND_API_KEY: string | undefined;
   readonly RESEND_FROM_ADDRESS: string | undefined;
   readonly SITE_URL: string;

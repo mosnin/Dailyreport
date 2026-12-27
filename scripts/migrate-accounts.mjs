@@ -35,9 +35,10 @@ export function verifiedAccounts(users) {
 
 function run() {
   const args = process.argv.slice(2);
-  if (args.some(arg => !["--apply", "--prod", "--status"].includes(arg)) ||
-      (args.includes("--status") && args.includes("--apply")))
-    throw new Error("Use --apply or --status and optionally --prod. The default is a local dry run.");
+  if (args.some(arg => !["--apply", "--prod", "--status", "--provision"].includes(arg)) ||
+      (args.includes("--status") && args.includes("--apply")) ||
+      (args.includes("--provision") && !args.includes("--apply")))
+    throw new Error("Use --apply [--provision] or --status and optionally --prod. The default is a local dry run.");
   const production = args.includes("--prod");
   const target = production ? ["--prod"] : [];
   const convex = (...args) => {
@@ -74,6 +75,15 @@ function run() {
       if (processed < 100) break;
     }
     console.log(`Staged ${total} new links on the ${production ? "production" : "development"} deployment.`);
+  }
+  if (args.includes("--provision")) {
+    let total = 0;
+    for (;;) {
+      const { provisioned } = invoke("provisionLegacyAccounts", {});
+      total += provisioned;
+      if (provisioned < 25) break;
+    }
+    console.log(`Provisioned ${total} verified Better Auth accounts. No sessions issued.`);
   }
   let linked = 0, pending = 0, missing = 0, cursor = null;
   do {

@@ -1,12 +1,12 @@
 'use client'
 import { useEffect, useRef } from 'react'
 import { snapTo } from '../lib/craft/resizable-panels'
-export default function Resizer({ size, setSize }) {
+export default function Resizer({ size, setSize, defaultSize = 264, min = 240, max = 455 }) {
   const ref = useRef(),
     drag = useRef(),
     frame = useRef()
   const update = (x) => {
-    let n = Math.max(240, Math.min(455, x))
+    let n = Math.max(min, Math.min(max, x))
     setSize(snapTo(n, [264, 320, 400]) ?? n)
   }
   const reset = () => {
@@ -35,8 +35,8 @@ export default function Resizer({ size, setSize }) {
       aria-label="Resize panel"
       aria-orientation="vertical"
       aria-valuenow={size}
-      aria-valuemin={240}
-      aria-valuemax={455}
+      aria-valuemin={min}
+      aria-valuemax={max}
       onPointerDown={(e) => {
         e.currentTarget.setPointerCapture(e.pointerId)
         drag.current = { x: e.clientX, size }
@@ -49,19 +49,19 @@ export default function Resizer({ size, setSize }) {
       }}
       onPointerUp={() => (drag.current = null)}
       onPointerCancel={reset}
-      onDoubleClick={() => update(264)}
+      onDoubleClick={() => update(defaultSize)}
       onKeyDown={(e) => {
         const s = e.shiftKey ? 40 : 8
         const n = {
           ArrowLeft: size + s,
           ArrowRight: size - s,
-          Home: 240,
-          End: 455,
-          Enter: 264,
+          Home: min,
+          End: max,
+          Enter: defaultSize,
         }[e.key]
         if (n) {
           e.preventDefault()
-          setSize(Math.min(455, Math.max(240, n)))
+          setSize(Math.min(max, Math.max(min, n)))
         }
       }}
     />

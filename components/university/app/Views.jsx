@@ -2,7 +2,6 @@ import { useEffect, useState, useRef } from 'react'
 import {
   ArrowUpRight,
   ChevronRight,
-  X,
   Pencil,
   Download,
   Check,
@@ -105,7 +104,8 @@ function Attempt({ a, open = false }) {
           {date(a.at)} · {a.method}
         </span>
         <b>
-          {a.review === 'reject' ? 'Excluded' : passed(a) ? 'Passed' : 'Not passed'} · {score(a)}%
+          {a.review === 'reject' ? 'Excluded' : passed(a) ? 'Passed' : 'Not passed'} ·{' '}
+          {score(a)}%
         </b>
       </summary>
       <h4>{a.task}</h4>
@@ -128,16 +128,13 @@ function Attempt({ a, open = false }) {
     </details>
   )
 }
-export function Inspector({ graph, n, pick, dismiss, user, show, go, historical, attempt, trace }) {
+export function Inspector({ graph, n, pick, user, show, go, historical, attempt, trace }) {
   return (
     <section className="inspector scroll">
       <header>
         <small>{n.type}</small>
-        <button onClick={dismiss} aria-label="Close details">
-          <X />
-        </button>
       </header>
-      <div className="trail">
+      <div className="trail" role="navigation" aria-label="Curriculum path">
         {n.path.slice(0, -1).map((k) => (
           <button key={k} onClick={() => pick(graph.index.get(k))}>
             {graph.index.get(k).title}
@@ -145,12 +142,14 @@ export function Inspector({ graph, n, pick, dismiss, user, show, go, historical,
           </button>
         ))}
       </div>
-      <h2>{n.title}</h2>
+      <h2 tabIndex={-1}>{n.title}</h2>
       <Status n={n} />
       {n.phaseResult && <h3>{n.phaseResult}</h3>}
       <p className="context">{n.context}</p>
       {attempt &&
-        n.attempts.filter((a) => a.id === attempt).map((a) => <Attempt a={a} open key={a.id} />)}
+        n.attempts
+          .filter((a) => a.id === attempt)
+          .map((a) => <Attempt a={a} open key={a.id} />)}
       <button className="line" onClick={trace}>
         Focus connections <ArrowUpRight />
       </button>
@@ -308,13 +307,15 @@ export function Analytics({ state, root, roots, graph, pick, user, run, busy }) 
               </button>
             ))}
           <p>
-            {leaves.filter((n) => n.blocked.length).length} objectives have unmet prerequisites.
+            {leaves.filter((n) => n.blocked.length).length} objectives have unmet
+            prerequisites.
           </p>
         </article>
         <article>
           <h2>Learning transitions</h2>
           <p>
-            Across all fields, which methods followed an unsuccessful attempt on the same objective?
+            Across all fields, which methods followed an unsuccessful attempt on the same
+            objective?
           </p>
           {user ? (
             <>
@@ -405,7 +406,8 @@ export function Ledger({ root, state, user, graph, pick }) {
               .toReversed()
               .map((e) => (
                 <div className="row" key={e.id}>
-                  #{e.seq} {e.kind} · {e.data.nodes?.[0]?.title || e.data.changes?.title || e.actor}
+                  #{e.seq} {e.kind} ·{' '}
+                  {e.data.nodes?.[0]?.title || e.data.changes?.title || e.actor}
                   <small>{date(e.at)}</small>
                 </div>
               ))}
@@ -463,17 +465,19 @@ export function Agents({ user, show, run, refresh, busy, reports }) {
         {reports && (
           <>
             <p>
-              Connect an agent to daily reports, trackers, your study log and Applied IQ.
-              You choose the permissions for each area.
+              Connect an agent to daily reports, trackers, your study log and Applied IQ. You
+              choose the permissions for each area.
             </p>
-            <a className="primary" href="/agents">Open agent connections</a>
+            <a className="primary" href="/agents">
+              Open agent connections
+            </a>
             <h3>Curriculum only</h3>
             <p>Use the server and keys below for Applied IQ alone.</p>
           </>
         )}
         <p>
-          Use Streamable HTTP with a bearer token. For desktop clients using stdio, run node cli.mjs
-          mcp with EDUCATE_URL and EDUCATE_TOKEN in the client environment.
+          Use Streamable HTTP with a bearer token. For desktop clients using stdio, run node
+          cli.mjs mcp with EDUCATE_URL and EDUCATE_TOKEN in the client environment.
         </p>
         <pre>{url}/mcp</pre>
         <CopyText text={url + '/mcp'} label="Copy URL" />
@@ -543,8 +547,8 @@ export function Agents({ user, show, run, refresh, busy, reports }) {
       <article>
         <h2>Command line</h2>
         <p>
-          In the repository, install dependencies with npm ci. Set EDUCATE_TOKEN through your secret
-          manager.
+          In the repository, install dependencies with npm ci. Set EDUCATE_TOKEN through your
+          secret manager.
         </p>
         <pre>
           export EDUCATE_URL="{url}"{'\n'}node cli.mjs get_workspace{'\n'}node cli.mjs schema
@@ -624,7 +628,8 @@ export function Mermaid({ roots, graph }) {
         }
       })
       .catch(
-        () => alive && error('Diagram too large or unavailable. Export the Mermaid source below.'),
+        () =>
+          alive && error('Diagram too large or unavailable. Export the Mermaid source below.'),
       )
     return () => {
       alive = false

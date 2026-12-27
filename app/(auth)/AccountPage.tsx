@@ -1,13 +1,19 @@
+import { fetchQuery } from "convex/nextjs";
+import { api } from "@/convex/_generated/api";
 import { redirect } from "next/navigation";
 import { sessionToken, currentAccount } from "@/lib/auth-server";
 import { destination } from "@/lib/destination";
 import { AccountForm } from "./AccountForm";
 
-export type AccountParams = { searchParams: Promise<{ redirect_url?: string }> };
+export type AccountParams = { searchParams: Promise<{ redirect_url?: string; error?: string }> };
 
 export async function AccountPage({ signup, searchParams }: AccountParams & { signup: boolean }) {
-  const next = destination((await searchParams).redirect_url);
+  const params = await searchParams;
+  const next = destination(params.redirect_url);
   const token = await sessionToken();
   if (token && await currentAccount()) redirect(next);
-  return <AccountForm next={next} signup={signup} pending={!!token} />;
+  const method = process.env.NEXT_PUBLIC_CONVEX_URL
+    ? await fetchQuery(api.users.loginMethod).catch(() => "unavailable" as const)
+    : "unavailable";
+  return <AccountForm next={next} signup={signup} pending={!!token} method={method} failed={!!params.error} />;
 }

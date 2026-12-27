@@ -1,6 +1,6 @@
 # Reports
 
-Reports brings daily reflections, progress trackers and the Applied IQ curriculum together. Visitors see the welcome page adapted from [the Poggle-inspired design in educate](https://github.com/mosnin/educate/tree/3f06bcb/app/welcome). Signed-in users open Today. A link to a private page returns to that page after email verification, including the selected report date.
+Reports brings daily reflections, progress trackers and the Applied IQ curriculum together. Visitors see the welcome page adapted from [the Poggle-inspired design in educate](https://github.com/mosnin/educate/tree/3f06bcb/app/welcome). The root always shows the public website. Open workspace goes to Today after sign-in. A link to a private page returns to that page after email verification, including the selected report date.
 
 | Page | What to do |
 | --- | --- |

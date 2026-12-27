@@ -16,7 +16,15 @@ function curriculumView() {
   return /^#(table|pages|tree|mermaid|mastery|graph|curricula|analytics|evidence|agents)$/.test(hash) ? hash : "";
 }
 
-export function AccountForm({ signup, next, pending }: { signup: boolean; next: string; pending: boolean }) {
+type AccountFormProps = {
+  signup: boolean;
+  next: string;
+  pending: boolean;
+  method: "email" | "provider" | "unavailable";
+  failed: boolean;
+};
+
+export function AccountForm({ signup, next, pending, method, failed }: AccountFormProps) {
   const view = useSyncExternalStore(listenForView, curriculumView, () => "");
   const target = /^\/learn(?:\?|$)/.test(next) && !next.includes("#") ? next + view : next;
   const [email, setEmail] = useState("");
@@ -84,6 +92,44 @@ export function AccountForm({ signup, next, pending }: { signup: boolean; next: 
       <h1>Connect your existing account</h1>
       <p>Your email is verified. The site administrator needs to finish linking your previous Reports account. Your entries are unchanged.</p>
       <button className="accountContinue" onClick={async () => { if (await signOut()) window.location.replace("/"); }}>Sign out</button>
+    </section>
+  );
+
+  if (method === "unavailable") return (
+    <section className="accountCard">
+      <h1>Sign-in is temporarily unavailable</h1>
+      <p>We couldn’t reach the account service. Your saved entries are unchanged.</p>
+      <button className="accountContinue" onClick={() => window.location.reload()}>Retry</button>
+    </section>
+  );
+
+  async function verifyAccount() {
+    if (busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      const response = await authClient.signIn.social({
+        provider: "reports",
+        callbackURL: target,
+        errorCallbackURL: "/sign-in?redirect_url=" + encodeURIComponent(target),
+      });
+      if (response.error || !response.data?.url) throw new Error();
+    } catch {
+      setError("Couldn’t open sign-in. Please try again.");
+      setBusy(false);
+    }
+  }
+
+  if (method === "provider") return (
+    <section className="accountCard">
+      <h1>{signup ? "Create your account" : "Sign in to Reports"}</h1>
+      <p>{signup ? "Use one email for daily reports, trackers and Applied IQ." :
+        "Continue with the same email you used for your reports and curriculum."}</p>
+      {(error || failed) && <p role="alert">{error || "Sign-in was interrupted. Verify your email and try again."}</p>}
+      <button className="accountContinue" disabled={busy} onClick={verifyAccount}>
+        {busy ? "Opening sign-in…" : "Continue to sign in"} <ArrowRight size={18} />
+      </button>
+      <footer>Verify your email on accounts.reports.quest to continue.</footer>
     </section>
   );
 

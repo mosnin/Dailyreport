@@ -18,6 +18,7 @@ import type * as analytics from "../analytics.js";
 import type * as auth from "../auth.js";
 import type * as checklist from "../checklist.js";
 import type * as crons from "../crons.js";
+import type * as delivery from "../delivery.js";
 import type * as dreams from "../dreams.js";
 import type * as education from "../education.js";
 import type * as email from "../email.js";
@@ -64,6 +65,7 @@ declare const fullApi: ApiFromModules<{
   auth: typeof auth;
   checklist: typeof checklist;
   crons: typeof crons;
+  delivery: typeof delivery;
   dreams: typeof dreams;
   education: typeof education;
   email: typeof email;

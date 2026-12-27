@@ -1,6 +1,6 @@
 # Release Reports with Better Auth
 
-Start with an isolated preview. A public homepage works without a database, but sign-in requires a matching web build, Convex deployment and email delivery. The private curriculum also requires Applied IQ. The local inbox only handles fictional addresses. Use a verified sender for hosted environments.
+Start with an isolated preview. A public homepage works without a database, but sign-in requires a matching web build, Convex deployment and either email delivery or an OpenID Connect provider. The private curriculum also requires Applied IQ. The local inbox only handles fictional addresses. Use a verified sender for hosted environments.
 
 ## Configuration
 
@@ -15,10 +15,14 @@ Store secrets in the named service's private configuration. Only values prefixed
 | Convex | `SITE_URL` | Exact trusted browser origin, including the scheme and port. In production use `https://www.reports.quest` and redirect the apex to it. |
 | Convex | `BETTER_AUTH_SECRET` | Stable random secret, at least 32 bytes. Generate once. Retain it privately across deployments. |
 | Convex | `RESEND_API_KEY`, `RESEND_FROM_ADDRESS` | Transactional email credentials and a sender on a verified domain. Codes expire in five minutes. |
+| Convex | `AGENTMAIL_API_KEY`, `AGENTMAIL_INBOX_ID` | Alternative sender. Use a dedicated inbox belonging to Reports. Resend takes priority when both are configured. |
+| Convex | `REPORTS_IDP_ISSUER`, `REPORTS_IDP_CLIENT_ID`, `REPORTS_IDP_CLIENT_SECRET` | Temporary hosted verification while setting up a sender. Use the original Reports issuer. Require PKCE and the exact callback `https://www.reports.quest/api/auth/callback/reports`. Grant only openid, profile and email. |
 | Convex | `ACCOUNT_IMPORT_PENDING` | Temporarily set to `1` during the existing-account migration. Remove after verification. |
 | Next.js | `APPLIED_ISSUER_KEY`, `APPLIED_URL` | Existing Reports Ed25519 private key, base64 DER PKCS8, and the learning service origin. The default is `https://applied-iq.vercel.app`. Keep the key stable for linked grants. |
 | Applied IQ | `REPORTS_VERIFY_KEY`, `APPLIED_RECORD_KEY`, `EDUCATE_SIGNING_KEY` | Matching public key in base64 DER SPKI, separate 32-byte encryption key in base64, and existing evidence signing key. Preserve all three. |
 | Applied IQ | `NEO4J_URI`, `NEO4J_USERNAME`, `NEO4J_PASSWORD`, `NEO4J_DATABASE` | Dedicated Aura graph. Run `npm run graph:migrate` in educate for a new environment. Set `NEXT_PUBLIC_REPORTS_URL` there to the matching Reports origin. |
+
+Better Auth owns sessions in both modes. The hosted verification option requires signed ID tokens and a verified primary email. Configuring direct mail disables this provider automatically. First confirm mail delivery with a test account, then retire the temporary integration. Weekly email requires a sender and honors the user's preferences. The hosted identity provider only sends its own verification messages.
 
 Keep `LOCAL_AUTH_MAILBOX` unset outside local development. Avoid pasting secrets into build logs, URLs, PRs or chat. To inspect Convex settings without values, use `npx convex env list --prod --names-only`. For a new secret on an authorized production deployment **only if it does not exist**, use a secret manager or pipe `openssl rand -hex 48` into `npx convex env set --prod BETTER_AUTH_SECRET`.
 
@@ -47,13 +51,13 @@ npm run migrate:accounts < /secure/reports-users.json
 6. Rehearse with synthetic data on development using `npm run migrate:accounts -- --apply < /secure/test-users.json`. On the authorized production operator machine use the production flags below.
 
 ```sh
-npm run migrate:accounts -- --apply --prod < /secure/reports-users.json
+npm run migrate:accounts -- --apply --provision --prod < /secure/reports-users.json
 npm run migrate:accounts -- --status --prod
 ```
 
-The script writes only the verified ID and email pairs to a short-lived mode-0600 file. It appends them to the private `accountImport` buffer. Internal mutations reserve the mappings in batches of 100 and remove completed rows. Repeating the same export is safe. Conflicts stop a batch and retain it for reconciliation. Check that the import buffer is empty and review linked, reserved and unmatched counts. Status checks count existing legacy profiles. They cannot identify a missing Learn-only user absent from the export. Exit code 2 means a profile has no verified mapping. Resolve mismatches with verified provider records before granting access. Leave ineligible accounts unlinked.
+The script writes only the verified ID and email pairs to a short-lived mode-0600 file. It appends them to the private `accountImport` buffer. Internal mutations reserve the mappings in batches of 100 and remove completed rows. With `--provision`, the import hold is required. Batches of up to 25 reserved records create Better Auth identities and bind the original profiles in one transaction. No password or session is copied. Omitting the flag leaves reservations to be consumed after verified sign-in. Repeating the same export is safe. Conflicts stop a batch and retain it for reconciliation. Check that the import buffer is empty and review linked, reserved and unmatched counts. Status checks count existing legacy profiles. They cannot identify a missing Learn-only user absent from the export. Exit code 2 means a profile has no verified mapping. Resolve mismatches with verified provider records before granting access. Leave ineligible accounts unlinked.
 
-7. Once the mappings have been checked, remove the hold with `npx convex env remove --prod ACCOUNT_IMPORT_PENDING`. Use a controlled returning account to confirm that the same journal, tracker history, subscription and curriculum evidence reopen. A successful email verification consumes its reservation and binds the existing profile. An unmatched email already present on a profile is held for reconciliation. A new address starts empty.
+7. Once the mappings have been checked, remove the hold with `npx convex env remove --prod ACCOUNT_IMPORT_PENDING`. Use a controlled returning account to confirm that the same journal, tracker history, subscription and curriculum evidence reopen. An account that was only reserved consumes its reservation on the first verified sign-in. An unmatched email already present on a profile is held for reconciliation. A new address starts empty.
 8. Confirm a new account can create a report, log 30 of 40 minutes for a score of 75 and add a study entry. Create a scoped [MCP connection](mcp.md), check the results from both ends, verify that a read-only token cannot write, then revoke it. For curriculum access, check the linked grant disappears in Learn. Test billing in sandbox if enabled.
 9. Reopen traffic. Monitor sign-in delivery, pending profiles, failed saves, MCP failures and webhooks without logging credentials or report text. Remove obsolete Clerk environment values after the rollback window. Dispose of the private export according to your retention requirements.
 

@@ -1133,8 +1133,51 @@
   .bar span {
     height: 100%;
   }
+  aside[data-details] {
+    width: min(var(--width), 52%);
+    font-size: 14px;
+    border-left-color: #282828;
+  }
+  aside.readingMode {
+    position: absolute;
+    inset: 0;
+    z-index: 11;
+    width: 100%;
+    border: 0;
+  }
+  .readingMode .inspector {
+    width: min(100%, 760px);
+    margin-inline: auto;
+    padding-top: 32px;
+    font-size: 16px;
+  }
+  .detailTools {
+    display: flex;
+    align-items: center;
+    padding: 5px 10px;
+    gap: 3px;
+    flex: none;
+    border-bottom: 1px solid #272727;
+  }
+  .detailTools button {
+    min-height: 44px;
+    min-width: 44px;
+    justify-content: center;
+    gap: 9px;
+    color: #c8c8c8;
+    font-size: 13px;
+  }
+  .detailTools button:first-child {
+    margin-right: auto;
+    padding-inline: 10px;
+  }
+  .detailTools button:hover,
+  .detailTools button:focus-visible {
+    background: #1c1c1c;
+    color: #fff;
+  }
   .inspector {
-    padding: 18px 21px 55px;
+    padding: 22px 25px max(55px, env(safe-area-inset-bottom));
     overflow-wrap: anywhere;
     flex: 1;
   }
@@ -1150,9 +1193,40 @@
   .inspector header small {
     text-transform: capitalize;
   }
-  .inspector header button {
-    padding: 4px;
-    color: #aaa;
+  .inspector h2 {
+    font-size: 24px;
+    line-height: 1.22;
+    letter-spacing: -0.035em;
+    margin: 10px 0;
+  }
+  .inspector h2:focus {
+    outline: none;
+  }
+  .inspector .context {
+    font-size: inherit;
+    line-height: 1.65;
+    color: #c3c3c3;
+  }
+  .inspector button.row,
+  .inspector button.line,
+  .inspector button.outline {
+    min-height: 46px;
+    height: auto;
+    padding-block: 10px;
+    font-size: 14px;
+    white-space: normal;
+    text-align: left;
+    line-height: 1.45;
+  }
+  .inspector .trail button {
+    min-height: 36px;
+    color: #c7c7c7;
+    font-size: 13px;
+    text-align: left;
+    gap: 4px;
+  }
+  .inspector .trail:empty {
+    display: none;
   }
   .trail {
     display: flex;
@@ -1683,8 +1757,12 @@
     .sideHead {
       padding-right: 32px;
     }
-    aside:has(.inspector) .mobileClose {
-      display: none;
+    aside[data-details] {
+      width: min(100%, 510px);
+      max-width: 100%;
+    }
+    .inspector .trail button {
+      min-height: 44px;
     }
     .workspace span {
       font-size: 13px;
@@ -1828,8 +1906,8 @@
     .inspector {
       padding: 12px 16px 60px;
     }
-    .inspector header button {
-      padding: 9px;
+    .inspector .row .status {
+      min-width: fit-content;
     }
     .sidebody .selector,
     .sidebody .line,
