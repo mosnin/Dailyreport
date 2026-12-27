@@ -33,6 +33,7 @@ import type * as http from "../http.js";
 import type * as integrations from "../integrations.js";
 import type * as lifePatterns from "../lifePatterns.js";
 import type * as lifeScore from "../lifeScore.js";
+import type * as login from "../login.js";
 import type * as ownership from "../ownership.js";
 import type * as problems from "../problems.js";
 import type * as projects from "../projects.js";
@@ -80,6 +81,7 @@ declare const fullApi: ApiFromModules<{
   integrations: typeof integrations;
   lifePatterns: typeof lifePatterns;
   lifeScore: typeof lifeScore;
+  login: typeof login;
   ownership: typeof ownership;
   problems: typeof problems;
   projects: typeof projects;
