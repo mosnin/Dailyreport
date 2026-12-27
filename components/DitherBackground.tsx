@@ -19,7 +19,7 @@ export function DitherBackground() {
       style={{
         zIndex: 0,
         opacity: 0.56,
-        background: "#050608",
+        background: animate ? "#050608" : "radial-gradient(ellipse 62% 82% at 42% 17%, #29292f, #050608)",
         width: "100vw",
         height: "100dvh",
         isolation: "isolate",

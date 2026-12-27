@@ -4,7 +4,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { useConvexUser } from "@/hooks/useConvexUser";
 import { useTodayStatus } from "@/hooks/useTodayStatus";
-import { Flame } from "lucide-react";
+import { Flame, Search } from "lucide-react";
 
 export function Navbar() {
   const { convexUserId } = useConvexUser();
@@ -24,12 +24,22 @@ export function Navbar() {
         />
       </Link>
 
-      <nav aria-label="Workspace" className="q-switch">
-        <Link aria-current="page" href="/today">
-          Reports
-        </Link>
-        <a href="/learn">Learn</a>
-      </nav>
+      <div className="flex items-center gap-1">
+        <button
+          type="button"
+          aria-label="Search Reports and Learn"
+          className="grid size-10 place-items-center rounded-full text-muted-foreground hover:bg-white/10 hover:text-white"
+          onClick={() => window.dispatchEvent(new CustomEvent("open-command-palette"))}
+        >
+          <Search size={17} />
+        </button>
+        <nav aria-label="Workspace" className="q-switch">
+          <Link aria-current="page" href="/today">
+            Reports
+          </Link>
+          <a href="/learn">Learn</a>
+        </nav>
+      </div>
       {convexUserId && (
         <div className="hidden sm:flex items-center gap-2 text-xs font-medium">
           <span className="px-2 py-1 rounded-full bg-white/10 text-muted-foreground numeral">

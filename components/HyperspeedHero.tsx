@@ -7,6 +7,8 @@ const Hyperspeed = dynamic(() => import("./Hyperspeed"), { ssr: false });
 
 // Memoized at module scope so the WebGL scene is not recreated on re-render.
 const EFFECT_OPTIONS = {
+  onSpeedUp: () => {},
+  onSlowDown: () => {},
   distortion: "turbulentDistortion",
   length: 400,
   roadWidth: 9,
@@ -46,10 +48,16 @@ const EFFECT_OPTIONS = {
 export function HyperspeedHero() {
   const animate = useBackdropMotion();
   return (
-    <div className="absolute inset-0 z-0 overflow-hidden pointer-events-none">
-      {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
-      {animate && <Hyperspeed effectOptions={EFFECT_OPTIONS as any} />}
-      <div className="absolute inset-0 bg-gradient-to-b from-black/40 via-transparent to-neutral-950" />
+    <div
+      aria-hidden="true"
+      className="absolute inset-0 z-0 overflow-hidden pointer-events-none quest-highway"
+    >
+      {animate ? (
+        <Hyperspeed effectOptions={EFFECT_OPTIONS} />
+      ) : (
+        <div className="quest-highway-still" />
+      )}
+      <div className="absolute inset-0 quest-highway-shade" />
     </div>
   );
 }

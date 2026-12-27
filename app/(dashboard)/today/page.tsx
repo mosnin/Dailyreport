@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { useQuery, useMutation, useAction } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import { useConvexUser } from "@/hooks/useConvexUser";
@@ -11,7 +11,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { cn, todayString } from "@/lib/utils";
 import { BentoCard } from "@/components/bento/BentoCard";
 import { Workspace, type Item } from "@/components/workspace/Workspace";
-import { learningItems, type FieldSummary } from "@/components/workspace/learning";
+import { useLearningFields } from "@/hooks/useLearningFields";
+import { learningItems } from "@/components/workspace/learning";
 import { TrackerCreator } from "@/components/trackers/TrackerCreator";
 import { trackerColor } from "@/lib/trackers";
 import { toast } from "sonner";
@@ -30,32 +31,7 @@ export default function TodayPage() {
     convexUserId ? { userId: convexUserId, year: day.getFullYear(), month: day.getMonth() } : "skip",
   );
   const recent = useQuery(api.trackers.getSeries, convexUserId ? { userId: convexUserId, days: 7 } : "skip");
-  const [summary, setSummary] = useState<{ owner: string; fields: FieldSummary[] | null }>();
-  useEffect(() => {
-    if (!user?.id) return;
-    const owner = user.id;
-    const controller = new AbortController();
-    async function refresh() {
-      try {
-        const res = await fetch("/api/learning/summary", { cache: "no-store", signal: controller.signal });
-        if (!res.ok) throw Error();
-        const data = await res.json();
-        if (!Array.isArray(data.fields)) throw Error();
-        if (!controller.signal.aborted) setSummary({ owner, fields: data.fields });
-      } catch {
-        if (!controller.signal.aborted) setSummary({ owner, fields: null });
-      }
-    }
-    function restore() {
-      if (document.visibilityState === "visible") void refresh();
-    }
-    void refresh();
-    document.addEventListener("visibilitychange", restore);
-    return () => {
-      controller.abort();
-      document.removeEventListener("visibilitychange", restore);
-    };
-  }, [user?.id]);
+  const fields = useLearningFields(user?.id);
   const checklist = useQuery(
     api.trackers.getTodayChecklist,
     convexUserId ? { userId: convexUserId, date: today } : "skip",
@@ -153,7 +129,7 @@ export default function TodayPage() {
           trend,
       };
     }),
-    ...learningItems(summary && summary.owner === user?.id ? summary.fields : undefined),
+    ...learningItems(fields),
     {
       id: "practice",
       group: "Practice",

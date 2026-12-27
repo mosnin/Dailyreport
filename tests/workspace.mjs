@@ -59,3 +59,44 @@ test("curriculum summary stays separate and never substitutes sample fields", ()
     [78, "Curriculum", "Covered", "/learn?field=f"],
   );
 });
+
+import { boardItems, defaults, validOptions } from "../lib/desk.ts";
+
+test("existing layouts stay compatible and never start on an omitted item", () => {
+  const oldLayout = {
+    order: ["Tracker", "Tracker", "Curriculum", "Invalid"],
+    hidden: ["Practice", "Invalid"],
+  };
+  const old = validOptions(oldLayout);
+  assert.deepEqual(old.order, ["Tracker", "Curriculum", "Report", "Practice"]);
+  assert.deepEqual(old.omitted, []);
+  assert.deepEqual(old.hidden, ["Practice"]);
+  const updated = validOptions({ ...old, omitted: ["field-3", "field-3", {}, false], focus: "field-3" });
+  assert.deepEqual(updated.omitted, ["field-3"]);
+  assert.equal(updated.focus, "");
+  assert.deepEqual(validOptions(null), defaults);
+});
+
+test("graph and list selection leaves trackers and summary totals unchanged", () => {
+  const items = [
+    { id: "movement", group: "Tracker", score: 82 },
+    { id: "sleep", group: "Tracker", score: 99 },
+    { id: "report", group: "Report" },
+    { id: "field-3", group: "Curriculum", score: 32 },
+    { id: "field-5", group: "Curriculum", score: 11 },
+  ];
+  const custom = validOptions({ ...defaults, omitted: ["movement", "field-3"] });
+  assert.deepEqual(
+    boardItems(items, custom).map((t) => t.id),
+    ["report", "sleep", "field-5"],
+  );
+  assert.deepEqual(
+    boardItems(items, defaults).map((t) => t.id),
+    ["report", "movement", "sleep", "field-3", "field-5"],
+  );
+  assert.equal(items[0].score, 82);
+  assert.deepEqual(
+    boardItems(items, { ...custom, hidden: ["Tracker"] }).map((t) => t.id),
+    ["report", "field-5"],
+  );
+});

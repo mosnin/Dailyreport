@@ -11,6 +11,13 @@ Two workspaces share the existing Reports account.
 | [Sample](https://reports.quest/explore) | Try the editors and graph with fictional data. Sample answers reset on refresh. |
 | [Sample curriculum](https://reports.quest/explore/learn) | Explore an independent fictional graph and assessment timeline. |
 
+## Making it yours
+
+- In Today, use **Customize** to open with a preferred tracker or field. Put sections in order, switch between graph and list, and pick a node style. Expand **Graph and list items** to show fewer nodes without changing your totals.
+- In Daily report, open **Customize questions**. Essentials leaves the daily reflection and tomorrow’s plan. Add a prompt or choose **One at a time** for focus.
+- **Settings → Workspace** opens those same controls. The still background option applies to the browser, including the home page. The system reduced motion setting takes priority.
+- Search from the sidebar, the mobile magnifier or Control/Command + K. Select a tracker or field to open it directly. Field results are loaded from the signed-in Learn summary.
+
 ## What goes where
 
 Clerk authenticates Reports. The existing Convex schema stores reports, tracker definitions, entries, rituals and scores. The tracker engine computes the life score from scored trackers with data. Learning has its own evidence rubric. The Education study log remains separate at `/reports/education`.

@@ -12,14 +12,11 @@ import {
   CommandItem,
   CommandSeparator,
 } from "@/components/ui/command";
-import {
-  Search,
-  SlidersHorizontal,
-  Network,
-  Sparkles,
-  Plus,
-  PenLine,
-} from "lucide-react";
+import { Search, SlidersHorizontal, Network, Sparkles, Plus, PenLine } from "lucide-react";
+import { useConvexUser } from "@/hooks/useConvexUser";
+import { useLearningFields } from "@/hooks/useLearningFields";
+import { useQuery } from "convex/react";
+import { api } from "@/convex/_generated/api";
 import { NAV } from "@/lib/nav";
 
 const PAGES = [
@@ -29,26 +26,35 @@ const PAGES = [
 ];
 
 const ACTIONS = [
-  { label: "Write today's report",    href: "/reports/daily", icon: PenLine },
-  { label: "Create a tracker",        href: "/trackers", icon: Plus },
-  { label: "Log trackers",            href: "/log",      icon: PenLine },
-  { label: "Start affirmations",      href: "/affirmations", icon: Sparkles },
-  { label: "Search",                  href: "/search",   icon: Search },
-  { label: "Ask AI about your data",  href: "/chat",     icon: Sparkles },
+  { label: "Write today's report", href: "/reports/daily", icon: PenLine },
+  { label: "Create a tracker", href: "/trackers", icon: Plus },
+  { label: "Log trackers", href: "/log", icon: PenLine },
+  { label: "Start affirmations", href: "/affirmations", icon: Sparkles },
+  { label: "Search", href: "/search", icon: Search },
+  { label: "Ask AI about your data", href: "/chat", icon: Sparkles },
 ];
 
 export function CommandPalette() {
   const router = useRouter();
   const [open, setOpen] = useState(false);
+  const { clerkUser, convexUserId } = useConvexUser();
+  const fields = useLearningFields(open ? clerkUser?.id : undefined);
+  const overview = useQuery(
+    api.trackers.getOverview,
+    open && convexUserId ? { userId: convexUserId } : "skip",
+  );
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
+      if (document.querySelector("dialog[open]")) return;
       if ((e.key === "k" || e.key === "K") && (e.metaKey || e.ctrlKey)) {
         e.preventDefault();
         setOpen((v) => !v);
       }
     }
-    function openHandler() { setOpen(true); }
+    function openHandler() {
+      setOpen(true);
+    }
     window.addEventListener("keydown", onKey);
     window.addEventListener("open-command-palette", openHandler);
     return () => {
@@ -59,7 +65,7 @@ export function CommandPalette() {
 
   function go(href: string) {
     setOpen(false);
-    if(href==="/learn") window.location.assign(href);
+    if (href === "/learn" || href.startsWith("/learn?")) window.location.assign(href);
     else router.push(href);
   }
 
@@ -71,7 +77,7 @@ export function CommandPalette() {
       >
         <DialogTitle className="sr-only">Command palette</DialogTitle>
         <Command shouldFilter loop className="bg-transparent">
-          <CommandInput placeholder="Type a page, action, or search…" autoFocus />
+          <CommandInput placeholder="Search pages, trackers and curricula…" autoFocus />
           <CommandList className="max-h-[420px] overflow-y-auto p-2">
             <CommandEmpty>Nothing found.</CommandEmpty>
 
@@ -79,11 +85,7 @@ export function CommandPalette() {
               {PAGES.map((p) => {
                 const Icon = p.icon;
                 return (
-                  <CommandItem
-                    key={p.href}
-                    value={`page ${p.label}`}
-                    onSelect={() => go(p.href)}
-                  >
+                  <CommandItem key={p.href} value={`page ${p.label}`} onSelect={() => go(p.href)}>
                     <Icon className="w-4 h-4 text-muted-foreground/60" />
                     <span>{p.label}</span>
                   </CommandItem>
@@ -93,15 +95,40 @@ export function CommandPalette() {
 
             <CommandSeparator />
 
+            {overview && overview.trackers.length > 0 && (
+              <CommandGroup heading="Your trackers">
+                {overview.trackers.map((t) => (
+                  <CommandItem
+                    key={t._id}
+                    value={"tracker " + t.name + " " + t._id}
+                    onSelect={() => go("/trackers/" + t._id)}
+                  >
+                    <span className="truncate">{t.name}</span>
+                  </CommandItem>
+                ))}
+              </CommandGroup>
+            )}
+            {fields && fields.length > 0 && (
+              <CommandGroup heading="Curricula">
+                {fields.map((field) => (
+                  <CommandItem
+                    key={field.id}
+                    value={"learn " + field.title + " " + field.id}
+                    onSelect={() => go("/learn?field=" + encodeURIComponent(field.id))}
+                  >
+                    <span className="truncate">{field.title}</span>
+                    <span className="ml-auto text-xs text-muted-foreground">
+                      {field.complete} / {field.total} mastered
+                    </span>
+                  </CommandItem>
+                ))}
+              </CommandGroup>
+            )}
             <CommandGroup heading="Actions">
               {ACTIONS.map((a) => {
                 const Icon = a.icon;
                 return (
-                  <CommandItem
-                    key={a.label}
-                    value={`action ${a.label}`}
-                    onSelect={() => go(a.href)}
-                  >
+                  <CommandItem key={a.label} value={`action ${a.label}`} onSelect={() => go(a.href)}>
                     <Icon className="w-4 h-4 text-muted-foreground/60" />
                     <span>{a.label}</span>
                   </CommandItem>
