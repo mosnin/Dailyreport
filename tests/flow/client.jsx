@@ -3,13 +3,12 @@
 import { useState, useEffect, useCallback } from "react";
 import { getFunctionName } from "convex/server";
 const user = {
-  id: "test-owner",
-  firstName: "Test",
-  fullName: "Test Learner",
-  primaryEmailAddress: { emailAddress: "learner@example.test" },
+  id: TEST_SUBJECT,
+  name: "Test Learner",
+  email: "learner@example.test",
 };
-export const useUser = () => ({ isLoaded: true, isSignedIn: true, user });
-export const useClerk = () => ({ signOut: () => {} });
+export const authClient = { useSession: () => ({ isPending: false, data: { user } }) };
+export const signOut = () => {};
 export const useConvexAuth = () => ({ isAuthenticated: true, isLoading: false });
 export const usePathname = () => location.pathname;
 export const useSearchParams = () => new URLSearchParams(location.search);
@@ -62,10 +61,12 @@ export function useQuery(api, args) {
     const restore = (event) => {
       if (event.persisted) refresh();
     };
+    window.addEventListener("beforeunload", cancel);
     window.addEventListener("pagehide", cancel);
     window.addEventListener("pageshow", restore);
     return () => {
       cancel();
+      window.removeEventListener("beforeunload", cancel);
       window.removeEventListener("pagehide", cancel);
       window.removeEventListener("pageshow", restore);
       window.removeEventListener("saved", refresh);

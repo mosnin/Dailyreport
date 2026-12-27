@@ -41,7 +41,7 @@ export const getDigestData = internalQuery({
   args: { userId: v.id("users"), weekStartDate: v.string() },
   handler: async (ctx, args) => {
     const user = await ctx.db.get(args.userId);
-    if (!user) return null;
+    if (!user?.authId || user.emailOptOut || !user.onboardingComplete) return null;
 
     // Build date strings for Mon-Sun
     const monday = new Date(args.weekStartDate);
@@ -119,7 +119,7 @@ export const getUsersForDigest = internalQuery({
     const users = await ctx.db.query("users").collect();
     const eligible = [];
     for (const user of users) {
-      if (!user.onboardingComplete) continue;
+      if (!user.authId || !user.onboardingComplete) continue;
       if (user.emailOptOut) continue;
       // Check if already sent this week
       const sent = await ctx.db
@@ -140,7 +140,7 @@ export const getUsersForReminder = internalQuery({
     const users = await ctx.db.query("users").collect();
     const eligible = [];
     for (const user of users) {
-      if (!user.onboardingComplete) continue;
+      if (!user.authId || !user.onboardingComplete) continue;
       if (user.emailOptOut) continue;
       // Already sent reminder this week?
       const reminded = await ctx.db

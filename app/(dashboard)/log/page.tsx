@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { useQuery, useMutation } from "convex/react";
+import { useQuery, useMutation } from "@/lib/report-hooks";
 import { api } from "@/convex/_generated/api";
 import { useConvexUser } from "@/hooks/useConvexUser";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -10,7 +10,7 @@ import { BentoCard } from "@/components/bento/BentoCard";
 import { PageHeader } from "@/components/bento/PageHeader";
 import { TrackerLogForm } from "@/components/trackers/TrackerLogForm";
 import { TrackerMark } from "@/components/trackers/TrackerMark";
-import { trackerColor, scoreField } from "@/lib/trackers";
+import { trackerColor, scoreEntry } from "@/lib/trackers";
 import { todayString } from "@/lib/utils";
 import { cn } from "@/lib/utils";
 import { motion, AnimatePresence } from "motion/react";
@@ -27,41 +27,8 @@ export default function LogTodayPage() {
   const logEntry = useMutation(api.trackers.logEntry);
 
   const [step, setStep] = useState(0);
-  const [drafts, setDrafts] = useState<Record<string, Record<string, any>>>({});
-  const [saved, setSaved] = useState<Record<string, boolean>>({});
-  const [seeded, setSeeded] = useState(false);
+  const [drafts, setDrafts] = useState<Record<string, Record<string, unknown>>>({});
   const [saving, setSaving] = useState(false);
-
-  // Seed drafts from any values already logged today.
-  useEffect(() => {
-    if (seeded || due === undefined) return;
-    const init: Record<string, Record<string, any>> = {};
-    const done: Record<string, boolean> = {};
-    for (const t of due) {
-      init[t._id] = { ...(t.values ?? {}) };
-      if (t.done) done[t._id] = true;
-    }
-    setDrafts(init);
-    setSaved(done);
-    setSeeded(true);
-  }, [due, seeded]);
-
-  const liveScore = useMemo(() => {
-    if (!due || !due[step]) return null;
-    const t = due[step];
-    const values = drafts[t._id] ?? {};
-    let sum = 0;
-    let wsum = 0;
-    for (const f of t.fields as any[]) {
-      const w = f.weight ?? 0;
-      if (w <= 0) continue;
-      const s = scoreField(f, values[f.key]);
-      if (s === null) continue;
-      sum += s * w;
-      wsum += w;
-    }
-    return wsum > 0 ? Math.round(sum / wsum) : null;
-  }, [due, step, drafts]);
 
   if (!convexUserId || due === undefined) {
     return (
@@ -86,18 +53,25 @@ export default function LogTodayPage() {
     );
   }
 
-  const tracker = due[step];
+  const tracker = due[Math.min(step, due.length - 1)];
   const color = trackerColor(tracker.color);
-  const values = drafts[tracker._id] ?? {};
+  const edits = drafts[tracker._id];
+  const values = { ...tracker.values, ...edits };
+  const liveScore = scoreEntry(tracker.fields, values);
   const isLast = step === due.length - 1;
-  const allDone = due.every((t) => saved[t._id]);
+  const allDone = due.every((t) => t.done);
 
   async function saveCurrent(advance: boolean) {
     if (!convexUserId) return;
     setSaving(true);
     try {
-      await logEntry({ userId: convexUserId, trackerId: tracker._id, date: today, values: drafts[tracker._id] ?? {} });
-      setSaved((p) => ({ ...p, [tracker._id]: true }));
+      await logEntry({ userId: convexUserId, trackerId: tracker._id, date: today, values: edits ?? {}, merge: true });
+      setDrafts(current => {
+        if (current[tracker._id] !== edits) return current;
+        const next = { ...current };
+        delete next[tracker._id];
+        return next;
+      });
       if (advance && !isLast) {
         setStep((s) => s + 1);
       } else if (advance && isLast) {
@@ -128,12 +102,12 @@ export default function LogTodayPage() {
             onClick={() => setStep(i)}
             className={cn(
               "h-1.5 flex-1 rounded-full transition-colors",
-              i === step ? "" : saved[t._id] ? "" : "bg-muted"
+              i === step ? "" : t.done ? "" : "bg-muted"
             )}
             style={
               i === step
                 ? { background: color }
-                : saved[t._id]
+                : t.done
                 ? { background: "color-mix(in oklch, var(--primary) 50%, transparent)" }
                 : undefined
             }
@@ -158,7 +132,7 @@ export default function LogTodayPage() {
                   <h2 className="font-semibold leading-tight">{tracker.name}</h2>
                   <p className="text-xs text-muted-foreground">
                     Tracker {step + 1} of {due.length}
-                    {saved[tracker._id] && <span className="ml-2 text-primary">saved</span>}
+                    {tracker.done && !edits && <span className="ml-2 text-primary">saved</span>}
                   </p>
                 </div>
               </div>
@@ -171,7 +145,7 @@ export default function LogTodayPage() {
             </div>
 
             <TrackerLogForm
-              fields={tracker.fields as any}
+              fields={tracker.fields}
               values={values}
               onChange={(k, val) => setDrafts((p) => ({ ...p, [tracker._id]: { ...(p[tracker._id] ?? {}), [k]: val } }))}
               accent={color}

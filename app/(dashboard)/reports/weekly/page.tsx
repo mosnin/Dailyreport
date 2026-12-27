@@ -1,7 +1,7 @@
 "use client";
 
 import { Suspense } from "react";
-import { useQuery } from "convex/react";
+import { useQuery } from "@/lib/report-hooks";
 import { api } from "@/convex/_generated/api";
 import { useConvexUser } from "@/hooks/useConvexUser";
 import { WeeklyReportForm } from "@/components/reports/WeeklyReportForm";

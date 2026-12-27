@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import {customResponses} from "@/lib/reflection"
-import { useQuery } from "convex/react";
+import { useQuery } from "@/lib/report-hooks";
 import { api } from "@/convex/_generated/api";
 import { useConvexUser } from "@/hooks/useConvexUser";
 import { CalendarGrid } from "@/components/dashboard/CalendarGrid";
@@ -453,6 +453,7 @@ function ReportPanel({ userId, date, isEditable }: { userId: Id<"users">; date: 
               <DailyReportForm
                 userId={userId}
                 date={date}
+                submittedAt={existingReport?.submittedAt ?? null}
                 initialResponses={existingReport?.responses as Record<string, unknown> | undefined}
                 onSuccess={() => setEditing(false)}
               />

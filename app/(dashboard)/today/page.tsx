@@ -1,11 +1,10 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { useQuery, useMutation, useAction } from "convex/react";
+import { useQuery, useMutation, useAction } from "@/lib/report-hooks";
 import { api } from "@/convex/_generated/api";
 import { useConvexUser } from "@/hooks/useConvexUser";
 import { format, subDays } from "date-fns";
-import { useUser } from "@clerk/nextjs";
 import { useTodayStatus } from "@/hooks/useTodayStatus";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn, todayString } from "@/lib/utils";
@@ -19,9 +18,8 @@ import { toast } from "sonner";
 import Link from "next/link";
 
 export default function TodayPage() {
-  const { convexUserId } = useConvexUser();
-  const { user } = useUser();
-  const firstName = user?.firstName ?? user?.fullName?.split(" ")[0] ?? "";
+  const { convexUserId, convexUser, account } = useConvexUser();
+  const firstName = convexUser?.name?.split(" ")[0] ?? "";
   const today = todayString();
 
   const overview = useQuery(api.trackers.getOverview, convexUserId ? { userId: convexUserId } : "skip");
@@ -34,7 +32,7 @@ export default function TodayPage() {
   const priorMonth=useQuery(api.reports.getCalendarData,
     convexUserId && start.getMonth()!==day.getMonth()?{userId:convexUserId,year:start.getFullYear(),month:start.getMonth()}:"skip");
   const recent = useQuery(api.trackers.getSeries, convexUserId ? { userId: convexUserId, days: 7 } : "skip");
-  const fields = useLearningFields(user?.id);
+  const fields = useLearningFields(account?.id);
   const checklist = useQuery(
     api.trackers.getTodayChecklist,
     convexUserId ? { userId: convexUserId, date: today } : "skip",
@@ -123,7 +121,10 @@ export default function TodayPage() {
         color: trackerColor(t.color),
         href: "/trackers/" + t._id,
         action: status === "Due" ? "Log entry" : "Open tracker",
-        samples: recent?.series.map((row) => row[t._id] ?? null) ?? [],
+        samples: recent?.series.map(row => {
+          const sample = row[t._id];
+          return typeof sample === "number" ? sample : null;
+        }) ?? [],
         description:
           (t.cadence === "weekly" ? "Weekly" : "Daily") +
           " tracker with " +
@@ -166,6 +167,11 @@ export default function TodayPage() {
       reportDone={reportDone}
       streak={streak}
     >
+      <nav aria-label="Study and agent tools" className="flex flex-wrap items-center gap-x-6 gap-y-2 py-3">
+        <Link prefetch={false} href="/reports/education" className="q-link">Study log</Link>
+        <a href="/learn" className="q-link">Applied IQ</a>
+        <Link prefetch={false} href="/agents" className="q-link">Agent connections</Link>
+      </nav>
       {!trackers.length && (
         <section className="q-onboard">
           <BentoCard>

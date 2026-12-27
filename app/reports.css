@@ -401,63 +401,59 @@
   }
 }
 
-/* Clerk injects its own style sheet after the page has mounted. Scope these
-   overrides to the account forms so the shell stays black at every step. */
-.accountAccess .cl-logoBox,
-.accountAccess .cl-logoImage {
-  display: none !important;
+.accountAccess {
+  min-height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 28px;
+  padding: 32px 16px;
+  background: #000;
+  font-size: 14px;
 }
-.accountAccess .cl-cardBox,
-.accountAccess .cl-card,
-.accountAccess .cl-footer {
-  background: #000 !important;
-  box-shadow: none !important;
-  border-radius: 0 !important;
+.accountBrand, .accountContinue, .accountExamples, .accountCard footer {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
 }
-.accountAccess .cl-cardBox {
-  border: 1px solid #252525;
-  max-width: calc(100vw - 32px);
-  border-radius: 5px !important;
+.accountBrand { font-weight: 560; font-size: 19px; letter-spacing: -.04em; }
+.accountCard {
+  width: min(100%, 416px);
+  background: black;
+  border: 1px solid #292929;
+  padding: clamp(22px, 5vw, 36px);
+  border-radius: 5px;
 }
-.accountAccess .cl-footer {
-  border-top: 1px solid #202020;
-}
-.accountAccess .cl-headerTitle {
-  color: #ededed;
-  font-size: 20px;
-  font-weight: 500;
-  letter-spacing: -0.035em;
-}
-.accountAccess .cl-headerSubtitle {
-  color: #a4a4a4;
-  font-size: 13px;
-}
-.accountAccess .cl-formFieldInput {
-  background: #080808 !important;
-  box-shadow: none !important;
-  border: 1px solid #333;
+.accountCard h1 { font-size: 26px; font-weight: 500; letter-spacing: -.045em; }
+.accountCard p { color: #aaa; margin: 8px 0 24px; line-height: 1.55; overflow-wrap: anywhere; }
+.accountCard p[role=alert] { color: #f4a5a5; margin: 0 0 16px; }
+.accountCard label { display: block; font-size: 13px; margin: 0 0 18px; }
+.accountCard input {
+  display: block;
+  margin-top: 7px;
+  background: #060606;
+  border: 1px solid #393939;
   border-radius: 4px;
-  min-height: 38px;
+  width: 100%;
+  padding: 10px 12px;
+  font-size: 16px;
 }
-.accountAccess .cl-formFieldInput:focus {
-  border-color: #aaa;
-  outline: 1px solid #aaa;
-}
-.accountAccess .cl-formFieldInput[aria-invalid="true"] {
-  border-color: var(--destructive);
-}
-.accountAccess .cl-formButtonPrimary {
-  background: #ededed;
+.accountCard input[autocomplete=one-time-code] { letter-spacing: .38em; font: 21px var(--font-geist-mono), monospace; }
+.accountCard input:focus { outline: 1px solid #aaa; }
+.accountContinue {
+  width: 100%;
+  min-height: 46px;
   color: #080808;
-  box-shadow: none;
+  background: #eee;
   border-radius: 4px;
-  min-height: 36px;
+  font-weight: 550;
+  margin-top: 24px;
 }
-.accountAccess .cl-formButtonPrimary:hover {
-  background: #fff;
-}
-@media (max-width: 640px) {
-  .accountAccess .cl-formFieldInput {
-    font-size: 16px;
-  }
-}
+.accountCard button:disabled { opacity: .6; }
+.accountCard button:enabled { cursor: pointer; }
+.accountCard footer { color: #aaa; margin-top: 26px; flex-wrap: wrap; font-size: 13px; }
+.accountCard footer a, .accountCard footer button { color: #eee; }
+.accountCard footer :is(button:enabled, a):hover, .accountExamples a:hover { text-decoration: underline; }
+.accountExamples { color: #aaa; font-size: 12px; gap: 22px; }

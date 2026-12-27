@@ -1,20 +1,19 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
-import { useQuery, useMutation } from "convex/react";
+import { useQuery, useMutation } from "@/lib/report-hooks";
 import { api } from "@/convex/_generated/api";
 import { useConvexUser } from "@/hooks/useConvexUser";
 import { usePushSubscription } from "@/hooks/usePushSubscription";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "sonner";
-import { useClerk } from "@clerk/nextjs";
+import { signOut } from "@/lib/auth-client";
 import { BentoCard } from "@/components/bento/BentoCard";
 import { setStillBackground, useStillBackground } from "@/hooks/useBackdropMotion";
 import { cn } from "@/lib/utils";
 import { Check } from "lucide-react";
 import { motion } from "motion/react";
 import { fadeUp } from "@/lib/motion";
-import Image from "next/image";
 
 const PLATFORM_NAMES = {
   googlecalendar: "Google Calendar", gmail: "Gmail", clickup: "ClickUp",
@@ -86,8 +85,7 @@ function Toggle({ on, onToggle }: { on: boolean; onToggle: () => void }) {
 // ── Page ──────────────────────────────────────────────────────────────────
 
 export default function SettingsPage() {
-  const { convexUserId, convexUser, clerkUser, isLoading } = useConvexUser();
-  const { signOut } = useClerk();
+  const { convexUserId, convexUser, account, isLoading } = useConvexUser();
   const { subscribe, subscribed } = usePushSubscription(convexUserId);
   const updateTimezone = useMutation(api.users.updateTimezone);
   const updateEmailOptOut = useMutation(api.users.updateEmailOptOut);
@@ -227,28 +225,14 @@ export default function SettingsPage() {
       {/* ── Identity card ── */}
       <motion.div {...fadeUp(0.06)}>
         <BentoCard className="flex items-center gap-4">
-          {clerkUser?.imageUrl ? (
-            <Image
-              src={clerkUser.imageUrl}
-              alt={clerkUser.fullName ?? "You"}
-              width={48}
-              height={48}
-              className="w-12 h-12 rounded-full object-cover shrink-0"
-            />
-          ) : (
-            <div className="w-12 h-12 rounded-full bg-white/10 text-foreground flex items-center justify-center text-lg font-semibold shrink-0">
-              {(clerkUser?.firstName?.[0] ?? clerkUser?.primaryEmailAddress?.emailAddress?.[0] ?? "?").toUpperCase()}
-            </div>
-          )}
+          <div className="w-12 h-12 rounded-full bg-white/10 text-foreground flex items-center justify-center text-lg font-semibold shrink-0">
+            {(convexUser?.name?.[0] || account?.email?.[0] || "?").toUpperCase()}
+          </div>
           <div className="min-w-0">
             <p className="font-semibold text-foreground leading-tight break-words">
-              {clerkUser?.fullName ?? clerkUser?.primaryEmailAddress?.emailAddress ?? "Your account"}
+              {convexUser?.name || account?.name || "Your account"}
             </p>
-            {clerkUser?.fullName && (
-              <p className="text-sm text-muted-foreground truncate mt-0.5">
-                {clerkUser.primaryEmailAddress?.emailAddress}
-              </p>
-            )}
+            <p className="text-sm text-muted-foreground truncate mt-0.5">{account?.email}</p>
           </div>
         </BentoCard>
       </motion.div>
@@ -261,6 +245,9 @@ export default function SettingsPage() {
           </Row>
           <Row label="Daily report" sub="Choose prompts and add your own.">
             <a className="q-link" href="/reports/daily#questions">Edit questions</a>
+          </Row>
+          <Row label="Agent connections" sub="Choose what your MCP clients can read and change.">
+            <a className="q-link" href="/agents">Connect an agent</a>
           </Row>
           <Row label="Applied IQ" sub="Manage your curriculum, evidence and agents.">
             <a className="q-link" href="/learn">Open Applied IQ</a>
@@ -351,7 +338,7 @@ export default function SettingsPage() {
           <div className="flex flex-wrap items-center justify-between gap-2 py-3.5">
             <div>
               <p className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider mb-0.5">Email</p>
-              <p className="text-sm wrap-anywhere">{convexUser?.email || clerkUser?.primaryEmailAddress?.emailAddress || "-"}</p>
+              <p className="text-sm wrap-anywhere">{convexUser?.email || account?.email || "-"}</p>
             </div>
             <button
               onClick={handleSaveProfile}
@@ -516,7 +503,7 @@ export default function SettingsPage() {
       {/* ── Sign out ── */}
       <motion.div {...fadeUp(0.42)} className="pt-4">
         <button
-          onClick={() => signOut({ redirectUrl: "/" })}
+          onClick={() => signOut()}
           className="w-full py-3 rounded-xl border border-border text-sm font-medium text-muted-foreground hover:text-destructive hover:border-destructive/40 transition-colors"
         >
           Sign out

@@ -1,9 +1,9 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { useClerk } from "@clerk/nextjs";
+import { signOut } from "@/lib/auth-client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useQuery } from "convex/react";
+import { useQuery } from "@/lib/report-hooks";
 import {
   Network,
   Menu,
@@ -30,12 +30,11 @@ import { useConvexUser } from "@/hooks/useConvexUser";
 export function ReportBar() {
   const { convexUserId, convexUser } = useConvexUser();
   const data = useQuery(api.trackers.getOverview, convexUserId ? { userId: convexUserId } : "skip");
-  const { signOut } = useClerk();
   return (
     <Bar
       admin={convexUser?.role === "admin"}
       trackers={data?.trackers}
-      signOut={() => void signOut({ redirectUrl: "/" })}
+      signOut={() => void signOut()}
     />
   );
 }
@@ -93,7 +92,7 @@ function Bar({
         <button aria-label="Workspace menu" ref={button} aria-expanded={open} onClick={() => toggle(!open)}>
           {open ? <X /> : <Menu />}
         </button>
-        <a href={graph}>Applied IQ</a>
+        <a href={preview ? "/" : "/today"}>Reports</a>
         {preview && <small>Sample</small>}
       </div>
       <nav aria-label="Reports">
@@ -114,7 +113,7 @@ function Bar({
           </>
         ) : (
           entries.map(({ href, icon: Icon, label }) => (
-            <Link href={href} onClick={close} key={href} aria-current={path === href ? "page" : undefined}>
+            <Link prefetch={false} href={href} onClick={close} key={href} aria-current={path === href ? "page" : undefined}>
               <Icon />
               {label}
             </Link>
@@ -127,7 +126,7 @@ function Bar({
           Graph
         </a>
         {preview ? (
-          <Link href="/sign-in?redirect_url=%2Freports%2Fdaily" prefetch={false}>
+          <Link prefetch={false} href="/sign-in?redirect_url=%2Freports%2Fdaily">
             Sign in
           </Link>
         ) : (
@@ -143,10 +142,10 @@ function Bar({
             >
               <Search />
             </button>
-            <Link href="/calendar" title="Calendar" aria-label="Calendar" onClick={close}>
+            <Link prefetch={false} href="/calendar" title="Calendar" aria-label="Calendar" onClick={close}>
               <CalendarDays />
             </Link>
-            <Link href="/settings" title="Settings" aria-label="Settings" onClick={close}>
+            <Link prefetch={false} href="/settings" title="Settings" aria-label="Settings" onClick={close}>
               <Settings2 />
             </Link>
           </>
@@ -173,7 +172,7 @@ function Bar({
               <a href="#example-report">Report editor</a>
               <a href="#builder">Tracker builder</a>
               <a href="#example-rituals">Rituals</a>
-              <Link href="/sign-up" prefetch={false}>
+              <Link prefetch={false} href="/sign-up">
                 Create account
               </Link>
             </>
@@ -183,7 +182,7 @@ function Bar({
                 <div key={group.label}>
                   <small>{group.label}</small>
                   {group.items.map(({ href, label, icon: Icon }) => (
-                    <Link aria-current={path === href ? "page" : undefined} key={href} href={href}>
+                    <Link prefetch={false} aria-current={path === href ? "page" : undefined} key={href} href={href}>
                       <Icon />
                       {label}
                     </Link>
@@ -192,19 +191,19 @@ function Bar({
               ))}
               {!!trackers?.length && <small>Your trackers</small>}
               {trackers?.map((t) => (
-                <Link key={t._id} href={"/trackers/" + t._id}>
+                <Link prefetch={false} key={t._id} href={"/trackers/" + t._id}>
                   <ArrowUpRight />
                   {t.name}
                 </Link>
               ))}
               <small>Account</small>
               {admin && (
-                <Link href="/admin">
+                <Link prefetch={false} href="/admin">
                   <ShieldAlert />
                   Admin
                 </Link>
               )}
-              <Link href="/settings">
+              <Link prefetch={false} href="/settings">
                 <Settings2 />
                 Settings
               </Link>

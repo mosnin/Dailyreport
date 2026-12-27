@@ -15,7 +15,7 @@ import {
 import { Search, SlidersHorizontal, Network, Sparkles, Plus, PenLine } from "lucide-react";
 import { useConvexUser } from "@/hooks/useConvexUser";
 import { useLearningFields } from "@/hooks/useLearningFields";
-import { useQuery } from "convex/react";
+import { useQuery } from "@/lib/report-hooks";
 import { api } from "@/convex/_generated/api";
 import { NAV } from "@/lib/nav";
 
@@ -37,8 +37,8 @@ const ACTIONS = [
 export function CommandPalette() {
   const router = useRouter();
   const [open, setOpen] = useState(false);
-  const { clerkUser, convexUserId } = useConvexUser();
-  const fields = useLearningFields(open ? clerkUser?.id : undefined);
+  const { account, convexUserId } = useConvexUser();
+  const fields = useLearningFields(open ? account?.id : undefined);
   const overview = useQuery(
     api.trackers.getOverview,
     open && convexUserId ? { userId: convexUserId } : "skip",

@@ -1,9 +1,9 @@
-import { auth } from "@clerk/nextjs/server";
+import { currentAccount } from "@/lib/auth-server";
 import { NextResponse } from "next/server";
 
 export async function GET(req: Request) {
-  const { userId } = await auth();
-  if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const account = await currentAccount();
+  if (!account) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const { searchParams } = new URL(req.url);
   const platform = searchParams.get("platform")?.toUpperCase();
@@ -27,7 +27,7 @@ export async function GET(req: Request) {
       body: JSON.stringify({
         integrationId: platform,
         redirectUri,
-        userUuid: userId,
+        userUuid: account.externalId,
         data: { redirectParams: `platform=${platform.toLowerCase()}` },
       }),
     });

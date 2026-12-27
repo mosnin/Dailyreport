@@ -1,0 +1,17 @@
+name: reports-development
+services:
+  learning:
+    image: neo4j:5.26-community
+    environment:
+      NEO4J_AUTH: neo4j/${NEO4J_PASSWORD:?Run npm run learn:local first}
+    ports:
+      - "127.0.0.1:7474:7474"
+    volumes:
+      - learning-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1:7474/"]
+      interval: 3s
+      timeout: 4s
+      retries: 30
+volumes:
+  learning-data:

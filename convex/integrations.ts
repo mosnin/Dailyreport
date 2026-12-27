@@ -1,3 +1,4 @@
+import { requireOwner } from "./ownership";
 import { mutation, query, internalQuery } from "./_generated/server";
 import { v } from "convex/values";
 
@@ -19,9 +20,7 @@ export const saveIntegration = mutation({
     metadata: v.optional(v.any()),
   },
   handler: async (ctx, args) => {
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity) throw new Error("Unauthenticated");
-
+    await requireOwner(ctx, args.userId);
     const existing = await ctx.db
       .query("integrations")
       .withIndex("by_user_platform", (q) =>
@@ -56,9 +55,7 @@ export const removeIntegration = mutation({
     platform: PLATFORM,
   },
   handler: async (ctx, args) => {
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity) throw new Error("Unauthenticated");
-
+    await requireOwner(ctx, args.userId);
     const existing = await ctx.db
       .query("integrations")
       .withIndex("by_user_platform", (q) =>
@@ -75,6 +72,7 @@ export const removeIntegration = mutation({
 export const getUserIntegrations = query({
   args: { userId: v.id("users") },
   handler: async (ctx, args) => {
+    await requireOwner(ctx, args.userId);
     return ctx.db
       .query("integrations")
       .withIndex("by_user", (q) => q.eq("userId", args.userId))

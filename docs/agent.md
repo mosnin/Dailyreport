@@ -1,5 +1,7 @@
 # The AI Agent
 
+> Historical documentation for the Modal agent. Use the [Reports MCP guide](mcp.md) to connect a client to the current app.
+
 **Last updated:** May 2, 2026
 **Version:** 1.0
 

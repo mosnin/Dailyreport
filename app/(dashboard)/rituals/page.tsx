@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { useQuery, useMutation } from "convex/react";
+import { useQuery, useMutation } from "@/lib/report-hooks";
+import type { Id } from "@/convex/_generated/dataModel";
 import { api } from "@/convex/_generated/api";
 import { useConvexUser } from "@/hooks/useConvexUser";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -47,7 +48,7 @@ export default function RitualsPage() {
   const allDone = totalCount > 0 && completedCount === totalCount;
   const progress = totalCount > 0 ? completedCount / totalCount : 0;
 
-  async function handleToggle(ritualId: string) {
+  async function handleToggle(ritualId: Id<"rituals">) {
     if (!convexUserId || editing) return;
     await toggleRitual({ userId: convexUserId, date: today, ritualId });
   }
@@ -60,10 +61,10 @@ export default function RitualsPage() {
     setNewTitle("");
   }
 
-  async function handleUpdate(ritualId: string) {
+  async function handleUpdate(ritualId: Id<"rituals">) {
     const title = editingTitle.trim();
     if (!title) return;
-    await updateRitual({ ritualId: ritualId as any, title });
+    await updateRitual({ ritualId, title });
     setEditingId(null);
   }
 
@@ -192,7 +193,7 @@ export default function RitualsPage() {
                               Edit
                             </button>
                             <button
-                              onClick={() => removeRitual({ ritualId: ritual._id as any })}
+                              onClick={() => removeRitual({ ritualId: ritual._id })}
                               className="opacity-0 group-hover:opacity-100 transition-opacity text-xs text-muted-foreground/50 hover:text-destructive p-1 shrink-0"
                             >
                               Delete

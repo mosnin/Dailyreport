@@ -1,0 +1,40 @@
+.agentPage { max-width: 1040px; margin: 0 auto; scroll-margin-top: 88px; }
+.agentPage header { padding: 8px 0 28px; }
+.agentPage h1 { font-size: clamp(28px, 3vw, 38px); font-weight: 520; letter-spacing: -.045em; }
+.agentPage h2 { font-size: 19px; line-height: 1.35; font-weight: 520; letter-spacing: -.03em; }
+.agentPage p { color: #aaa; max-width: 65ch; margin-top: 8px; line-height: 1.55; }
+.agentPage p[role=alert] { color: #fcabab; }
+.agentPage small { display: block; font-size: 12px; margin-top: 3px; color: #999; }
+.agentPage button:disabled, .agentPage select:disabled { opacity: .5; }
+.agentPage form > .q-action { min-height: 40px; padding: 0 20px; margin-top: 18px; }
+.agentPage input, .agentPage select { padding: 9px 11px; background: #090909; border: 1px solid #333; }
+.agentName { display: grid; gap: 7px; margin: 22px 0; }
+.agentName input { min-width: 0; width: 100%; }
+.agentColumns { display: grid; grid-template-columns: 1.2fr 1fr; column-gap: 5%; }
+.agentColumns > *, .agentList { border-top: 1px solid #292929; padding-block: 24px; min-width: 0; }
+.agentScope, .agentRow, .agentValue { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+.agentScope { padding: 16px 0; border-top: 1px solid #1e1e1e; }
+.agentScope select { width: 185px; flex: none; font-size: 13px; }
+.agentRow { flex-wrap: wrap; font-size: 13px; overflow-wrap: anywhere; }
+.agentRow button:hover, .copyButton:hover, .agentLearn:hover { color: white; text-decoration: underline; }
+.agentValue, .agentSnippet { display: flex; margin: 13px 0 20px; border: 1px solid #262626; border-radius: 4px; padding: 12px; }
+.agentValue code, .agentSnippet { overflow-wrap: anywhere; font-size: 12px; color: #e8e8e8; }
+.agentToken .agentSnippet { padding: 18px; font-size: 14px; }
+.agentToken p[role=status] { margin-top: 20px; color: #ececec; }
+.agentPage svg { width: 15px; height: 15px; }
+.agentPage .copyButton, .agentLearn { display: inline-flex; font-size: 13px; gap: 6px; align-items: center; flex: none; }
+.agentSetup details { border-top: 1px solid #252525; padding: 15px 0; }
+.agentSetup summary { list-style: disclosure-closed inside; }
+.agentSetup details[open] summary { list-style-type: disclosure-open; }
+.agentLearn { margin-top: 16px; }
+.agentList { margin-top: 12px; }
+.agentList > .agentRow { padding: 18px 0; border-bottom: 1px solid #242424; }
+.agentList strong { font-size: 15px; font-weight: 500; }
+@media (max-width: 840px) {
+  .agentColumns { grid-template-columns: 1fr; }
+}
+@media (max-width: 480px) {
+  .agentScope { display: grid; grid-template-columns: 1fr; justify-content: stretch; gap: 9px; }
+  .agentScope select { width: 100%; font-size: 16px; }
+  .agentPage form > .q-action { width: 100%; justify-content: center; }
+}

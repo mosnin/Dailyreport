@@ -1,3 +1,4 @@
+import { requireOwner } from "./ownership";
 import { mutation, query, internalMutation } from "./_generated/server";
 import { v } from "convex/values";
 
@@ -36,21 +37,13 @@ const CATEGORY = v.union(
   v.literal("weekly")
 );
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-async function assertOwner(ctx: any, userId: string) {
-  const identity = await ctx.auth.getUserIdentity();
-  if (!identity) throw new Error("Not authenticated");
-  const user = await ctx.db.get(userId);
-  if (!user || user.clerkId !== identity.subject) throw new Error("Unauthorized");
-}
-
 export const getCurrentSummary = query({
   args: { userId: v.id("users") },
   handler: async (ctx, args) => {
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) return null;
     const user = await ctx.db.get(args.userId);
-    if (!user || user.clerkId !== identity.subject) return null;
+    if (!user || user.authId !== identity.subject) return null;
 
     const categories: GoalCategory[] = ["yearly", "quarterly", "monthly", "weekly"];
     const result: Record<string, { total: number; completed: number; periodKey: string }> = {};
@@ -84,7 +77,7 @@ export const list = query({
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) return [];
     const user = await ctx.db.get(args.userId);
-    if (!user || user.clerkId !== identity.subject) return [];
+    if (!user || user.authId !== identity.subject) return [];
 
     return ctx.db
       .query("goals")
@@ -107,7 +100,7 @@ export const add = mutation({
     title: v.string(),
   },
   handler: async (ctx, args) => {
-    await assertOwner(ctx, args.userId);
+    await requireOwner(ctx, args.userId);
     return ctx.db.insert("goals", {
       userId: args.userId,
       category: args.category,
@@ -124,7 +117,7 @@ export const toggle = mutation({
   handler: async (ctx, args) => {
     const goal = await ctx.db.get(args.goalId);
     if (!goal) return;
-    await assertOwner(ctx, goal.userId);
+    await requireOwner(ctx, goal.userId);
     await ctx.db.patch(args.goalId, { completed: !goal.completed });
   },
 });
@@ -134,7 +127,7 @@ export const updateTitle = mutation({
   handler: async (ctx, args) => {
     const goal = await ctx.db.get(args.goalId);
     if (!goal) return;
-    await assertOwner(ctx, goal.userId);
+    await requireOwner(ctx, goal.userId);
     await ctx.db.patch(args.goalId, { title: args.title });
   },
 });
@@ -144,7 +137,7 @@ export const remove = mutation({
   handler: async (ctx, args) => {
     const goal = await ctx.db.get(args.goalId);
     if (!goal) return;
-    await assertOwner(ctx, goal.userId);
+    await requireOwner(ctx, goal.userId);
     await ctx.db.delete(args.goalId);
   },
 });

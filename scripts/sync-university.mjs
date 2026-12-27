@@ -16,7 +16,7 @@ const paths = [
   ...["canvas-navigation", "table-behaviors", "resizable-panels"].map((name) => "lib/craft/" + name + ".js"),
   "lib/explore/navigation.js",
   ...["cue", "gpu", "spatial", "terrain"].map((name) => "lib/lab/" + name + ".js"),
-  ...["uiarc", "inter", "d3-force-3d", "mermaid", "lucide-react", "dompurify", "DOMPurify-MPL"].map(
+  ...["uiarc", "inter", "geist", "d3-force-3d", "mermaid", "lucide-react", "dompurify", "DOMPurify-MPL"].map(
     (name) => "licenses/" + name + ".txt",
   ),
 ];

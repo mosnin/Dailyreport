@@ -51,7 +51,9 @@ export async function build() {
     getFile("woff2"),
     readFile(new URL("./black.css", import.meta.url), "utf8"),
   ]);
-  const siteOnly = process.env.REPORTS_SITE_ONLY === "1";
+  const siteOnly =
+    process.env.REPORTS_SITE_ONLY === "1" &&
+    process.env.NEXT_PUBLIC_REPORTS_BACKEND !== "private";
   const adapted = adapt(original.toString("utf8"));
   const code = siteOnly
     ? adapted.replaceAll('"/agents"', '"/connect"')

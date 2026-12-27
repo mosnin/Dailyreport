@@ -1,17 +1,30 @@
+import { scoreEntry } from "../lib/trackers";
+import { requireOwner } from "./ownership";
+import type { QueryCtx, MutationCtx } from "./_generated/server";
+import type { Id, Doc } from "./_generated/dataModel";
 import { mutation, query } from "./_generated/server";
 import { v } from "convex/values";
-
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-async function assertOwner(ctx: any, userId: string) {
-  const identity = await ctx.auth.getUserIdentity();
-  if (!identity) throw new Error("Not authenticated");
-  const user = await ctx.db.get(userId);
-  if (!user || user.clerkId !== identity.subject) throw new Error("Unauthorized");
-}
 
 const clamp = (x: number, lo = 0, hi = 100) => Math.max(lo, Math.min(hi, x));
 const DAY = 86400000;
 const dayStr = (ms: number) => new Date(ms).toISOString().split("T")[0];
+
+// Convert local calendar days to UTC noon before applying whole-day windows.
+// A recorded date stays on that day across midnight and DST transitions.
+function referenceDay(timeZone?: string) {
+  if (timeZone) {
+    try {
+      const parts = new Intl.DateTimeFormat("en-US", {
+        timeZone, year: "numeric", month: "2-digit", day: "2-digit",
+      }).formatToParts(new Date());
+      const d = Object.fromEntries(parts.map(p => [p.type, p.value]));
+      return Date.UTC(+d.year, +d.month - 1, +d.day, 12);
+    } catch {
+      // A missing or retired zone on an older profile falls back to UTC.
+    }
+  }
+  return Date.now();
+}
 
 const FIELD = v.object({
   key: v.string(),
@@ -35,64 +48,11 @@ const FIELD = v.object({
 
 // ── Scoring ────────────────────────────────────────────────────────────────
 
-// Normalize a single field value to 0-100 (or null when unscored / empty).
-export function scoreField(field: any, value: any): number | null {
-  if (value === undefined || value === null || value === "") return null;
-  if ((field.weight ?? 0) <= 0 || field.type === "text") return null;
-
-  if (field.type === "boolean") {
-    const on = value === true || value === "true";
-    return field.direction === "lower" ? (on ? 0 : 100) : on ? 100 : 0;
-  }
-
-  const num = Number(value);
-  if (Number.isNaN(num)) return null;
-
-  if (field.type === "scale") {
-    const min = field.min ?? 1;
-    const max = field.max ?? 10;
-    const t = (num - min) / Math.max(max - min, 1);
-    return clamp((field.direction === "lower" ? 1 - t : t) * 100);
-  }
-
-  // number | duration
-  const dir = field.direction ?? "higher";
-  if (dir === "lower") {
-    const target = field.target ?? 0;
-    if (num <= target) return 100;
-    const ref = (field.max ?? target * 2) - target || 1;
-    return clamp(100 - ((num - target) / ref) * 100);
-  }
-  if (dir === "target") {
-    const target = field.target ?? num;
-    const range = (field.max ?? target * 1.5) - (field.min ?? 0) || 1;
-    return clamp(100 - (Math.abs(num - target) / range) * 100);
-  }
-  // higher is better
-  const target = field.target ?? field.max ?? num;
-  if (target <= 0) return num > 0 ? 100 : 0;
-  return clamp((num / target) * 100);
-}
-
-export function scoreEntry(fields: any[], values: any): number {
-  let sum = 0;
-  let wsum = 0;
-  for (const f of fields) {
-    const w = f.weight ?? 0;
-    if (w <= 0) continue;
-    const s = scoreField(f, values?.[f.key]);
-    if (s === null) continue;
-    sum += s * w;
-    wsum += w;
-  }
-  return wsum > 0 ? Math.round(clamp(sum / wsum)) : 0;
-}
-
-function currentScore(entries: any[], cadence: string, endMs: number) {
+function currentScore(entries: Doc<"trackerEntries">[], cadence: string, endMs: number) {
   const windowDays = cadence === "weekly" ? 56 : 14;
   const startStr = dayStr(endMs - windowDays * DAY);
   const endStr = dayStr(endMs);
-  const recent = entries.filter((e) => e.date >= startStr && e.date <= endStr);
+  const recent = entries.filter((e) => e.scored !== false && e.date >= startStr && e.date <= endStr);
   if (recent.length === 0) return { score: 0, needsData: true };
   const avg = recent.reduce((a, e) => a + e.score, 0) / recent.length;
   return { score: Math.round(clamp(avg)), needsData: false };
@@ -101,7 +61,7 @@ function currentScore(entries: any[], cadence: string, endMs: number) {
 // Consecutive-period logging streak ending at `endMs`. The current period can be
 // unlogged without breaking the streak yet (grace), so the count only drops once
 // a whole day/week is missed.
-function computeStreak(entries: any[], cadence: string, endMs: number) {
+function computeStreak(entries: Doc<"trackerEntries">[], cadence: string, endMs: number) {
   if (entries.length === 0) return 0;
   const dates = new Set(entries.map((e) => e.date));
   if (cadence === "weekly") {
@@ -136,7 +96,7 @@ export const list = query({
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) return [];
     const user = await ctx.db.get(args.userId);
-    if (!user || user.clerkId !== identity.subject) return [];
+    if (!user || user.authId !== identity.subject) return [];
     const rows = await ctx.db.query("trackers").withIndex("by_user", (q) => q.eq("userId", args.userId)).collect();
     const filtered = args.includeArchived ? rows : rows.filter((r) => !r.archived);
     return filtered.sort((a, b) => a.order - b.order);
@@ -151,7 +111,7 @@ export const get = query({
     const tracker = await ctx.db.get(args.trackerId);
     if (!tracker) return null;
     const user = await ctx.db.get(tracker.userId);
-    if (!user || user.clerkId !== identity.subject) return null;
+    if (!user || user.authId !== identity.subject) return null;
     return tracker;
   },
 });
@@ -166,7 +126,7 @@ export const create = mutation({
     fields: v.array(FIELD),
   },
   handler: async (ctx, args) => {
-    await assertOwner(ctx, args.userId);
+    await requireOwner(ctx, args.userId);
     const existing = await ctx.db.query("trackers").withIndex("by_user", (q) => q.eq("userId", args.userId)).collect();
     const now = Date.now();
     return ctx.db.insert("trackers", {
@@ -196,7 +156,7 @@ export const update = mutation({
   handler: async (ctx, args) => {
     const tracker = await ctx.db.get(args.trackerId);
     if (!tracker) return;
-    await assertOwner(ctx, tracker.userId);
+    await requireOwner(ctx, tracker.userId);
     const { trackerId, ...patch } = args;
     const clean = Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined));
     await ctx.db.patch(trackerId, { ...clean, updatedAt: Date.now() });
@@ -208,7 +168,7 @@ export const remove = mutation({
   handler: async (ctx, args) => {
     const tracker = await ctx.db.get(args.trackerId);
     if (!tracker) return;
-    await assertOwner(ctx, tracker.userId);
+    await requireOwner(ctx, tracker.userId);
     const entries = await ctx.db.query("trackerEntries").withIndex("by_tracker_date", (q) => q.eq("trackerId", args.trackerId)).collect();
     for (const e of entries) await ctx.db.delete(e._id);
     await ctx.db.delete(args.trackerId);
@@ -217,29 +177,37 @@ export const remove = mutation({
 
 // ── Entries ────────────────────────────────────────────────────────────────
 
+export async function saveTrackerEntry(ctx: MutationCtx, tracker: Doc<"trackers">, args: {
+  userId: Id<"users">; trackerId: Id<"trackers">; date: string; values: Record<string, unknown>; merge?: boolean;
+}) {
+  const existing = await ctx.db
+    .query("trackerEntries")
+    .withIndex("by_tracker_date", (q) => q.eq("trackerId", args.trackerId).eq("date", args.date))
+    .unique();
+  const values = args.merge ? { ...existing?.values, ...args.values } : args.values;
+  const computed = scoreEntry(tracker.fields, values);
+  const scored = computed !== null;
+  const score = computed ?? 0;
+  if (existing) {
+    await ctx.db.patch(existing._id, { values, score, scored });
+    return existing._id;
+  }
+  return ctx.db.insert("trackerEntries", {
+    userId: args.userId,
+    trackerId: args.trackerId,
+    date: args.date,
+    values, score, scored,
+    createdAt: Date.now(),
+  });
+}
+
 export const logEntry = mutation({
-  args: { userId: v.id("users"), trackerId: v.id("trackers"), date: v.string(), values: v.any() },
+  args: { userId: v.id("users"), trackerId: v.id("trackers"), date: v.string(), values: v.any(), merge: v.optional(v.boolean()) },
   handler: async (ctx, args) => {
-    await assertOwner(ctx, args.userId);
+    await requireOwner(ctx, args.userId);
     const tracker = await ctx.db.get(args.trackerId);
     if (!tracker || tracker.userId !== args.userId) throw new Error("Forbidden");
-    const score = scoreEntry(tracker.fields, args.values);
-    const existing = await ctx.db
-      .query("trackerEntries")
-      .withIndex("by_tracker_date", (q) => q.eq("trackerId", args.trackerId).eq("date", args.date))
-      .unique();
-    if (existing) {
-      await ctx.db.patch(existing._id, { values: args.values, score });
-      return existing._id;
-    }
-    return ctx.db.insert("trackerEntries", {
-      userId: args.userId,
-      trackerId: args.trackerId,
-      date: args.date,
-      values: args.values,
-      score,
-      createdAt: Date.now(),
-    });
+    return saveTrackerEntry(ctx, tracker, args);
   },
 });
 
@@ -251,7 +219,7 @@ export const getEntry = query({
     const tracker = await ctx.db.get(args.trackerId);
     if (!tracker) return null;
     const user = await ctx.db.get(tracker.userId);
-    if (!user || user.clerkId !== identity.subject) return null;
+    if (!user || user.authId !== identity.subject) return null;
     return ctx.db
       .query("trackerEntries")
       .withIndex("by_tracker_date", (q) => q.eq("trackerId", args.trackerId).eq("date", args.date))
@@ -267,9 +235,9 @@ export const getEntries = query({
     const tracker = await ctx.db.get(args.trackerId);
     if (!tracker) return [];
     const user = await ctx.db.get(tracker.userId);
-    if (!user || user.clerkId !== identity.subject) return [];
+    if (!user || user.authId !== identity.subject) return [];
     const days = Math.min(args.days ?? 60, 365);
-    const cutoff = dayStr(Date.now() - days * DAY);
+    const cutoff = dayStr(referenceDay(user.timezone) - days * DAY);
     const rows = await ctx.db
       .query("trackerEntries")
       .withIndex("by_tracker_date", (q) => q.eq("trackerId", args.trackerId).gte("date", cutoff))
@@ -279,51 +247,56 @@ export const getEntries = query({
 });
 
 // Overview for the hub + dashboard: every tracker with its current score + composite.
+export async function trackerOverview(ctx: QueryCtx, args: { userId: Id<"users">; timeZone?: string }) {
+  const trackers = (await ctx.db.query("trackers").withIndex("by_user", (q) => q.eq("userId", args.userId)).collect())
+    .filter((t) => !t.archived)
+    .sort((a, b) => a.order - b.order);
+
+  const now = referenceDay(args.timeZone);
+  const items = [];
+  const present: number[] = [];
+  for (const t of trackers) {
+    const entries = await ctx.db
+      .query("trackerEntries")
+      .withIndex("by_tracker_date", (q) => q.eq("trackerId", t._id))
+      .collect();
+    const cur = currentScore(entries, t.cadence, now);
+    const prev = currentScore(entries, t.cadence, now - (t.cadence === "weekly" ? 56 : 14) * DAY);
+    const lastEntry = entries.reduce((m, e) => (e.date > m ? e.date : m), "");
+    const scored = t.fields.some((f) => (f.weight ?? 0) > 0);
+    if (scored && !cur.needsData) present.push(cur.score);
+    items.push({
+      _id: t._id,
+      name: t.name,
+      color: t.color,
+      cadence: t.cadence,
+      score: cur.score,
+      needsData: cur.needsData || !scored,
+      trend: cur.needsData || prev.needsData ? 0 : cur.score - prev.score,
+      streak: computeStreak(entries, t.cadence, now),
+      lastEntry,
+      fieldCount: t.fields.length,
+    });
+  }
+  const composite = present.length ? Math.round(present.reduce((a, b) => a + b, 0) / present.length) : 0;
+  return {
+    trackers: items,
+    asOf: dayStr(now),
+    composite,
+    credit: Math.round(300 + (composite / 100) * 550),
+    hasScored: present.length > 0,
+  };
+}
+
 export const getOverview = query({
   args: { userId: v.id("users") },
   handler: async (ctx, args) => {
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) return null;
     const user = await ctx.db.get(args.userId);
-    if (!user || user.clerkId !== identity.subject) return null;
+    if (!user || user.authId !== identity.subject) return null;
 
-    const trackers = (await ctx.db.query("trackers").withIndex("by_user", (q) => q.eq("userId", args.userId)).collect())
-      .filter((t) => !t.archived)
-      .sort((a, b) => a.order - b.order);
-
-    const now = Date.now();
-    const items = [];
-    const present: number[] = [];
-    for (const t of trackers) {
-      const entries = await ctx.db
-        .query("trackerEntries")
-        .withIndex("by_tracker_date", (q) => q.eq("trackerId", t._id))
-        .collect();
-      const cur = currentScore(entries, t.cadence, now);
-      const prev = currentScore(entries, t.cadence, now - (t.cadence === "weekly" ? 56 : 14) * DAY);
-      const lastEntry = entries.reduce((m, e) => (e.date > m ? e.date : m), "");
-      const scored = t.fields.some((f) => (f.weight ?? 0) > 0);
-      if (scored && !cur.needsData) present.push(cur.score);
-      items.push({
-        _id: t._id,
-        name: t.name,
-        color: t.color,
-        cadence: t.cadence,
-        score: cur.score,
-        needsData: cur.needsData || !scored,
-        trend: cur.needsData || prev.needsData ? 0 : cur.score - prev.score,
-        streak: computeStreak(entries, t.cadence, now),
-        lastEntry,
-        fieldCount: t.fields.length,
-      });
-    }
-    const composite = present.length ? Math.round(present.reduce((a, b) => a + b, 0) / present.length) : 0;
-    return {
-      trackers: items,
-      composite,
-      credit: Math.round(300 + (composite / 100) * 550),
-      hasScored: present.length > 0,
-    };
+    return trackerOverview(ctx, { ...args, timeZone: user.timezone });
   },
 });
 
@@ -334,11 +307,11 @@ export const getTodayChecklist = query({
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) return [];
     const user = await ctx.db.get(args.userId);
-    if (!user || user.clerkId !== identity.subject) return [];
+    if (!user || user.authId !== identity.subject) return [];
     const trackers = (await ctx.db.query("trackers").withIndex("by_user", (q) => q.eq("userId", args.userId)).collect())
       .filter((t) => !t.archived && t.cadence === "daily")
       .sort((a, b) => a.order - b.order);
-    const now = Date.now();
+    const now = referenceDay(user.timezone);
     const items = [];
     for (const t of trackers) {
       const entries = await ctx.db
@@ -351,7 +324,7 @@ export const getTodayChecklist = query({
         name: t.name,
         color: t.color,
         done: entry != null,
-        score: entry?.score ?? null,
+        score: entry?.scored === false ? null : entry?.score ?? null,
         streak: computeStreak(entries, t.cadence, now),
       });
     }
@@ -367,7 +340,7 @@ export const getDueToday = query({
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) return [];
     const user = await ctx.db.get(args.userId);
-    if (!user || user.clerkId !== identity.subject) return [];
+    if (!user || user.authId !== identity.subject) return [];
     const trackers = (await ctx.db.query("trackers").withIndex("by_user", (q) => q.eq("userId", args.userId)).collect())
       .filter((t) => !t.archived && t.cadence === "daily")
       .sort((a, b) => a.order - b.order);
@@ -384,7 +357,7 @@ export const getDueToday = query({
         cadence: t.cadence,
         fields: t.fields,
         values: entry?.values ?? {},
-        score: entry?.score ?? null,
+        score: entry?.scored === false ? null : entry?.score ?? null,
         done: entry != null,
       });
     }
@@ -399,14 +372,14 @@ export const getSeries = query({
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) return { series: [], trackers: [] };
     const user = await ctx.db.get(args.userId);
-    if (!user || user.clerkId !== identity.subject) return { series: [], trackers: [] };
+    if (!user || user.authId !== identity.subject) return { series: [], trackers: [] };
 
     const days = Math.min(args.days ?? 30, 120);
     const trackers = (await ctx.db.query("trackers").withIndex("by_user", (q) => q.eq("userId", args.userId)).collect())
       .filter((t) => !t.archived && t.fields.some((f) => (f.weight ?? 0) > 0))
       .sort((a, b) => a.order - b.order);
 
-    const entriesByTracker: Record<string, any[]> = {};
+    const entriesByTracker: Record<string, Doc<"trackerEntries">[]> = {};
     for (const t of trackers) {
       entriesByTracker[t._id] = await ctx.db
         .query("trackerEntries")
@@ -414,11 +387,11 @@ export const getSeries = query({
         .collect();
     }
 
-    const now = Date.now();
-    const series: any[] = [];
+    const now = referenceDay(user.timezone);
+    const series: Array<Record<string, string | number | null>> = [];
     for (let i = days - 1; i >= 0; i--) {
       const endMs = now - i * DAY;
-      const row: any = {
+      const row: Record<string, string | number | null> = {
         date: dayStr(endMs),
         label: new Date(endMs).toLocaleDateString("en-US", { month: "short", day: "numeric" }),
       };

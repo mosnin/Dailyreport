@@ -10,7 +10,7 @@ export const getDailyScores = query({
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) return null;
     const user = await ctx.db.get(args.userId);
-    if (!user || user.clerkId !== identity.subject) return null;
+    if (!user || user.authId !== identity.subject) return null;
 
     const numDays = Math.min(args.days ?? 60, 90);
     const today = new Date();

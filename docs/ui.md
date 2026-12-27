@@ -12,7 +12,7 @@
 - **Animation:** `motion/react` (`AnimatePresence`, `motion.div`, `fadeUp` helper from `lib/motion.ts`)
 - **Icons:** `lucide-react`
 - **State / data:** Convex real-time (`useQuery`, `useMutation` from `convex/react`)
-- **Auth:** Clerk (`useUser`, `useClerk`, `useConvexUser` hook)
+- **Auth:** Better Auth (`authClient.useSession`, `useConvexUser`)
 
 ---
 
@@ -130,7 +130,7 @@ useQuery(api.goals.getCurrentSummary, convexUserId ? { userId: convexUserId } : 
 ```
 
 ### `useConvexUser` hook (`hooks/useConvexUser.ts`)
-Returns `{ convexUserId, convexUser, isLoading }`. On first mount, calls `api.users.getOrCreate` with the Clerk identity to upsert the Convex user record. Every page that needs the Convex user ID uses this hook.
+Returns the session account, stable Convex profile, profile ID and loading state. The server creates or links the profile on verified sign-in through `api.users.ensure`. The hook subscribes to `api.users.current` and hides any profile whose auth subject differs from the current session.
 
 ---
 
@@ -150,15 +150,17 @@ import { fadeUp } from "@/lib/motion";
 
 ## Auth Integration
 
-All dashboard pages are protected by `middleware.ts` (`clerkMiddleware`). Public routes: `/`, `/sign-in(.*)`, `/sign-up(.*)`.
+The homepage renders the welcome page for guests and redirects signed-in users to Today. The dashboard layout and Learn protect server renders with `requireAccount()`. `proxy.ts` supplies the path for the return from sign-in. Only safe, same-site destinations are allowed.
 
-The Clerk JWT is passed to Convex via `ConvexWithClerkProvider` (`components/ConvexWithClerkProvider.tsx`), which wraps the app with `ConvexProviderWithClerk`. Convex validates the JWT against the Clerk JWKS endpoint configured in `convex/auth.config.ts`.
+`ReportsProvider` connects Better Auth and Convex. `AccountBoundary` clears private views when the user signs out or switches accounts. The Convex functions independently check ownership. Server API handlers call `currentAccount()` and return 401 when the account is absent.
 
-Server-side auth (API routes):
 ```typescript
-import { auth } from "@clerk/nextjs/server";
-const { userId } = await auth(); // Clerk userId (clerkId), not Convex ID
+import { currentAccount } from "@/lib/auth-server";
+const account = await currentAccount();
+if (!account) return Response.json({ error: "Unauthorized" }, { status: 401 });
 ```
+
+See [account migration](release.md) for the legacy profile mapping and [MCP](mcp.md) for agent authorization.
 
 ---
 

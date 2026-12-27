@@ -1,13 +1,6 @@
+import { requireOwner } from "./ownership";
 import { mutation, query, internalQuery, internalMutation } from "./_generated/server";
 import { v } from "convex/values";
-
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-async function assertOwner(ctx: any, userId: string) {
-  const identity = await ctx.auth.getUserIdentity();
-  if (!identity) throw new Error("Not authenticated");
-  const user = await ctx.db.get(userId);
-  if (!user || user.clerkId !== identity.subject) throw new Error("Unauthorized");
-}
 
 // ── Public queries ─────────────────────────────────────────────────────────
 
@@ -18,7 +11,7 @@ export const getAllProblems = query({
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) return [];
     const user = await ctx.db.get(args.userId);
-    if (!user || user.clerkId !== identity.subject) return [];
+    if (!user || user.authId !== identity.subject) return [];
 
     const reports = await ctx.db
       .query("dailyReports")
@@ -153,7 +146,7 @@ export const setProblemStatus = mutation({
     solvedManually: v.optional(v.boolean()),
   },
   handler: async (ctx, args) => {
-    await assertOwner(ctx, args.userId);
+    await requireOwner(ctx, args.userId);
 
     const key = args.problemTitle.trim().toLowerCase();
     const existing = await ctx.db

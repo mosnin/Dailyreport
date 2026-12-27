@@ -44,8 +44,16 @@ with sync_playwright() as p:
     visit("/")
     expect(page.locator("#hero-title")).to_contain_text("Keep a daily report.")
     expect(page.locator("canvas[data-renderer]")).to_have_count(0)
-    visit("/explore")
     try:
+        expect(link("Start a daily report")).to_have_attribute("href","/sign-up?redirect_url=%2Freports%2Fdaily")
+        expect(link("Agent connections")).to_have_attribute("href","/agents")
+        for width in (1440,1024,768,390,320):
+            page.set_viewport_size({"width":width,"height":900})
+            fits()
+            if width in (1440,390): shot("welcome-"+str(width))
+        page.set_viewport_size({"width":1430,"height":920})
+        visit("/explore")
+        print("OK marketing and explicit sample navigation",flush=True)
         canvas=page.locator("canvas[data-renderer]").first
         canvas.wait_for(timeout=60000)
         expect(canvas).to_have_attribute("data-layout","Clusters")

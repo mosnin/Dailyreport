@@ -462,6 +462,19 @@ export function Agents({ user, show, run, refresh, busy, reports }) {
     <div className="scroll agents">
       <article>
         <h2>Connect over MCP</h2>
+        {reports && (
+          <>
+            <p>
+              Connect an agent to daily reports, trackers, your study log and Applied IQ. You
+              choose the permissions for each area.
+            </p>
+            <a className="primary" href="/agents">
+              Open agent connections
+            </a>
+            <h3>Curriculum only</h3>
+            <p>Use the server and keys below for Applied IQ alone.</p>
+          </>
+        )}
         <p>
           Use Streamable HTTP with a bearer token. For desktop clients using stdio, run node
           cli.mjs mcp with EDUCATE_URL and EDUCATE_TOKEN in the client environment.

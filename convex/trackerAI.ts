@@ -1,3 +1,4 @@
+import { requireActionOwner } from "./ownership";
 import { action, query, internalMutation } from "./_generated/server";
 import { api, internal } from "./_generated/api";
 import { v } from "convex/values";
@@ -19,8 +20,7 @@ export const design = action({
     ctx,
     args
   ): Promise<{ reply: string; tracker: any | null }> => {
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity) throw new Error("Not authenticated");
+    await requireActionOwner(ctx, args.userId);
 
     const system = `You design personal "trackers" for a life-analytics app. A tracker is a custom thing a user measures over time (e.g. fitness, sobriety, a startup's metrics, learning Spanish, sleep, mood, savings). You return a tracker definition that the app renders into a log form, a 0-100 score, and charts.
 
@@ -114,7 +114,7 @@ export const getCoachInsight = query({
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) return null;
     const user = await ctx.db.get(args.userId);
-    if (!user || user.clerkId !== identity.subject) return null;
+    if (!user || user.authId !== identity.subject) return null;
     return ctx.db
       .query("trackerInsights")
       .withIndex("by_user_date", (q) => q.eq("userId", args.userId).eq("date", args.date))
@@ -166,9 +166,9 @@ export const coach = action({
     ctx,
     args
   ): Promise<{ headline: string; body: string; tone: string; focusTrackerId: string | null } | null> => {
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity) throw new Error("Not authenticated");
+    await requireActionOwner(ctx, args.userId);
 
+    if (!process.env.OPENAI_API_KEY) return null;
     const overview: any = await ctx.runQuery(api.trackers.getOverview, { userId: args.userId });
     const trackers: any[] = overview?.trackers ?? [];
     if (trackers.length === 0) return null;
@@ -240,7 +240,7 @@ export const getRecommendations = query({
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) return null;
     const user = await ctx.db.get(args.userId);
-    if (!user || user.clerkId !== identity.subject) return null;
+    if (!user || user.authId !== identity.subject) return null;
     return ctx.db
       .query("trackerRecommendations")
       .withIndex("by_user_date", (q) => q.eq("userId", args.userId).eq("date", args.date))
@@ -282,8 +282,7 @@ export const recommend = action({
     ctx,
     args
   ): Promise<{ summary: string; items: Array<{ title: string; detail: string; focus?: string }> } | null> => {
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity) throw new Error("Not authenticated");
+    await requireActionOwner(ctx, args.userId);
 
     const overview: any = await ctx.runQuery(api.trackers.getOverview, { userId: args.userId });
     const trackers: any[] = overview?.trackers ?? [];

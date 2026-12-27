@@ -26,3 +26,10 @@ tsconfig.tsbuildinfo
 
 # Generated from the owner-supplied marketing theme at build time
 /public/reports-site/
+
+# Private import material, local test databases and operator key backups
+/scripts/private/release/
+/.reports-data/
+*.key
+*.sqlite
+*.sqlite-*

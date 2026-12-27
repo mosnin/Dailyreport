@@ -35,7 +35,8 @@ export function useReportDraft<T>(
   });
   const [recovery, setRecovery] = useState<T | null>(() => {
     if (!key || !initial) return null;
-    const edit = readDraft(key, true);
+    // A new draft may already exist when a different client saves this date.
+    const edit = readDraft(key, true) ?? readDraft(key, false);
     return edit ? hydrate(edit) : null;
   });
   const [storageError, warn] = useState(false);

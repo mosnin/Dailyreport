@@ -1,13 +1,6 @@
+import { requireOwner } from "./ownership";
 import { mutation, query } from "./_generated/server";
 import { v } from "convex/values";
-
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-async function assertOwner(ctx: any, userId: string) {
-  const identity = await ctx.auth.getUserIdentity();
-  if (!identity) throw new Error("Not authenticated");
-  const user = await ctx.db.get(userId);
-  if (!user || user.clerkId !== identity.subject) throw new Error("Unauthorized");
-}
 
 const SOURCE = v.union(v.literal("manual"), v.literal("clickup"), v.literal("trello"));
 
@@ -17,7 +10,7 @@ export const list = query({
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) return [];
     const user = await ctx.db.get(args.userId);
-    if (!user || user.clerkId !== identity.subject) return [];
+    if (!user || user.authId !== identity.subject) return [];
     const rows = await ctx.db
       .query("projects")
       .withIndex("by_user", (q) => q.eq("userId", args.userId))
@@ -35,7 +28,7 @@ export const get = query({
     const project = await ctx.db.get(args.projectId);
     if (!project) return null;
     const user = await ctx.db.get(project.userId);
-    if (!user || user.clerkId !== identity.subject) return null;
+    if (!user || user.authId !== identity.subject) return null;
     const updates = await ctx.db
       .query("projectUpdates")
       .withIndex("by_project", (q) => q.eq("projectId", args.projectId))
@@ -56,7 +49,7 @@ export const create = mutation({
     dueDate: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
-    await assertOwner(ctx, args.userId);
+    await requireOwner(ctx, args.userId);
     const now = Date.now();
     return ctx.db.insert("projects", {
       userId: args.userId,
@@ -89,7 +82,7 @@ export const update = mutation({
   handler: async (ctx, args) => {
     const project = await ctx.db.get(args.projectId);
     if (!project) return;
-    await assertOwner(ctx, project.userId);
+    await requireOwner(ctx, project.userId);
     const { projectId, ...patch } = args;
     const clean = Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined));
     await ctx.db.patch(projectId, { ...clean, updatedAt: Date.now() });
@@ -101,7 +94,7 @@ export const remove = mutation({
   handler: async (ctx, args) => {
     const project = await ctx.db.get(args.projectId);
     if (!project) return;
-    await assertOwner(ctx, project.userId);
+    await requireOwner(ctx, project.userId);
     const updates = await ctx.db
       .query("projectUpdates")
       .withIndex("by_project", (q) => q.eq("projectId", args.projectId))
@@ -122,7 +115,7 @@ export const addUpdate = mutation({
     note: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
-    await assertOwner(ctx, args.userId);
+    await requireOwner(ctx, args.userId);
     const project = await ctx.db.get(args.projectId);
     if (!project || project.userId !== args.userId) throw new Error("Forbidden");
     const id = await ctx.db.insert("projectUpdates", {
@@ -149,7 +142,7 @@ export const recentUpdates = query({
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) return [];
     const user = await ctx.db.get(args.userId);
-    if (!user || user.clerkId !== identity.subject) return [];
+    if (!user || user.authId !== identity.subject) return [];
     const days = Math.min(args.days ?? 30, 180);
     const cutoff = new Date(Date.now() - days * 86400000).toISOString().split("T")[0];
     const rows = await ctx.db
@@ -178,7 +171,7 @@ export const syncFromConnector = mutation({
     ),
   },
   handler: async (ctx, args) => {
-    await assertOwner(ctx, args.userId);
+    await requireOwner(ctx, args.userId);
     const now = Date.now();
     let created = 0;
     let updated = 0;

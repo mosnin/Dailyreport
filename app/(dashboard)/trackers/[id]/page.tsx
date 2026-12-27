@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { useQuery, useMutation } from "convex/react";
+import { useQuery, useMutation } from "@/lib/report-hooks";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { useConvexUser } from "@/hooks/useConvexUser";
@@ -13,13 +13,13 @@ import { PageHeader } from "@/components/bento/PageHeader";
 import { AreaTrend } from "@/components/charts/Charts";
 import { TrackerLogForm } from "@/components/trackers/TrackerLogForm";
 import { TrackerCreator } from "@/components/trackers/TrackerCreator";
-import { trackerColor, scoreLabel, contributions, type TrackerDraft } from "@/lib/trackers";
+import { trackerColor, scoreLabel, contributions, scoreEntry, type TrackerDraft, type TrackerField } from "@/lib/trackers";
 import { todayString } from "@/lib/utils";
 import { toast } from "sonner";
 import { Flame } from "lucide-react";
 import Link from "next/link";
 
-function formatValue(field: any, v: any): string {
+function formatValue(field: TrackerField, v: unknown): string {
   if (v === undefined || v === null || v === "") return "-";
   if (field.type === "boolean") return v === true || v === "true" ? "Yes" : "No";
   return `${v}${field.unit ? " " + field.unit : ""}`;
@@ -37,19 +37,14 @@ export default function TrackerDetailPage() {
   const logEntry = useMutation(api.trackers.logEntry);
   const removeTracker = useMutation(api.trackers.remove);
 
-  const [values, setValues] = useState<Record<string, any>>({});
-  const [prefilled, setPrefilled] = useState(false);
+  const overview = useQuery(api.trackers.getOverview, convexUserId ? { userId: convexUserId } : "skip");
+  const [edits, setEdits] = useState<Record<string, unknown>>({});
+  const values = useMemo(() => ({ ...todayEntry?.values, ...edits }), [todayEntry, edits]);
   const [saving, setSaving] = useState(false);
   const [editing, setEditing] = useState(false);
 
-  useEffect(() => {
-    if (prefilled || todayEntry === undefined) return;
-    if (todayEntry?.values) setValues(todayEntry.values);
-    setPrefilled(true);
-  }, [todayEntry, prefilled]);
-
   const breakdown = useMemo(
-    () => (tracker ? contributions(tracker.fields as any, values) : []),
+    () => (tracker ? contributions(tracker.fields, values) : []),
     [tracker, values]
   );
 
@@ -66,63 +61,45 @@ export default function TrackerDetailPage() {
 
   const color = trackerColor(tracker.color);
   const rows = entries ?? [];
-  const windowDays = tracker.cadence === "weekly" ? 56 : 14;
-  const cutoff = new Date(Date.now() - windowDays * 86400000).toISOString().split("T")[0];
-  const recent = rows.filter((e: any) => e.date >= cutoff);
-  const score = recent.length ? Math.round(recent.reduce((a: number, e: any) => a + e.score, 0) / recent.length) : null;
-
-  // Consecutive-day logging streak (grace for the current, possibly-unlogged day).
-  const dayStr = (ms: number) => new Date(ms).toISOString().split("T")[0];
-  const loggedDates = new Set(rows.map((e: any) => e.date));
-  let streak = 0;
-  {
-    let cursor = Date.now();
-    if (!loggedDates.has(dayStr(cursor))) cursor -= 86400000;
-    while (loggedDates.has(dayStr(cursor))) {
-      streak++;
-      cursor -= 86400000;
-    }
-  }
-  const liveScore = breakdown.length
-    ? Math.round(
-        breakdown.reduce((a, b) => a + (b.score ?? 0) * (b.weightPct / 100), 0)
-      )
-    : null;
-
-  const chartData = rows.map((e: any) => ({
+  const measured = rows.filter(row => row.scored !== false);
+  const summary = overview?.trackers.find(t => t._id === trackerId);
+  const score = !summary || summary.needsData ? null : summary.score;
+  const streak = summary?.streak ?? 0;
+  const liveScore = scoreEntry(tracker.fields, values);
+  const chartData = measured.map(e => ({
     label: new Date(e.date + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" }),
     score: e.score,
   }));
 
-  // ── Per-tracker analytics ──────────────────────────────────────────────────
-  const nowMs = Date.now();
-  const since = (days: number) => dayStr(nowMs - days * 86400000);
-  const last30 = rows.filter((e: any) => e.date >= since(30));
-  const avg30 = last30.length ? Math.round(last30.reduce((a: number, e: any) => a + e.score, 0) / last30.length) : null;
-  const logged30 = last30.length;
+  const nowMs = Date.parse((overview?.asOf ?? todayString()) + "T12:00:00Z");
+  const since = (days: number) => new Date(nowMs - (days - 1) * 86400000).toISOString().slice(0, 10);
+  const average = (entries: typeof rows) => entries.length
+    ? entries.reduce((sum, row) => sum + row.score, 0) / entries.length : null;
+  const mean = average(measured.filter(e => e.date >= since(30)));
+  const avg30 = mean === null ? null : Math.round(mean);
+  const logged30 = rows.filter(e => e.date >= since(30)).length;
   const consistency = tracker.cadence === "weekly" ? null : Math.min(100, Math.round((logged30 / 30) * 100));
-  const best = rows.reduce((m: any, e: any) => (!m || e.score > m.score ? e : m), null as any);
-  const last7 = rows.filter((e: any) => e.date >= since(7));
-  const prev7 = rows.filter((e: any) => e.date >= since(14) && e.date < since(7));
-  const avg7 = last7.length ? last7.reduce((a: number, e: any) => a + e.score, 0) / last7.length : null;
-  const avgPrev7 = prev7.length ? prev7.reduce((a: number, e: any) => a + e.score, 0) / prev7.length : null;
+  const best = measured.reduce<(typeof rows)[number] | null>((m, e) => !m || e.score > m.score ? e : m, null);
+  const avg7 = average(measured.filter(e => e.date >= since(7)));
+  const avgPrev7 = average(measured.filter(e => e.date >= since(14) && e.date < since(7)));
   const momentum = avg7 != null && avgPrev7 != null ? Math.round(avg7 - avgPrev7) : null;
-  const history = [...rows].sort((a: any, b: any) => b.date.localeCompare(a.date)).slice(0, 21);
-  const scoredFields = (tracker.fields as any[]).filter((f) => f.type !== "text");
+  const history = [...rows].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 21);
+  const scoredFields = tracker.fields.filter(f => f.type !== "text");
 
   const draft: TrackerDraft = {
     name: tracker.name,
     color: tracker.color,
     description: tracker.description,
     cadence: tracker.cadence,
-    fields: tracker.fields as any,
+    fields: tracker.fields,
   };
 
   async function save() {
     if (!convexUserId) return;
     setSaving(true);
     try {
-      await logEntry({ userId: convexUserId, trackerId, date: todayString(), values });
+      await logEntry({ userId: convexUserId, trackerId, date: todayString(), values: edits, merge: true });
+      setEdits(current => current === edits ? {} : current);
       toast.success("Logged");
     } catch {
       toast.error("Could not save.");
@@ -176,7 +153,7 @@ export default function TrackerDetailPage() {
           {streak > 1 && (
             <p className="mt-2 flex items-center gap-1 text-xs font-medium text-muted-foreground">
               <Flame className="h-3.5 w-3.5" style={{ color }} />
-              {streak}-day streak
+              {streak}-{tracker.cadence === "weekly" ? "week" : "day"} streak
             </p>
           )}
         </BentoCard>
@@ -187,7 +164,7 @@ export default function TrackerDetailPage() {
             <h2 className="font-semibold">Log {tracker.cadence === "weekly" ? "this week" : "today"}</h2>
             {liveScore != null && <span className="text-sm numeral text-muted-foreground">today: <span className="font-semibold text-foreground">{liveScore}</span></span>}
           </div>
-          <TrackerLogForm fields={tracker.fields as any} values={values} onChange={(k, v) => setValues((p) => ({ ...p, [k]: v }))} accent={color} />
+          <TrackerLogForm fields={tracker.fields} values={values} onChange={(k, v) => setEdits((p) => ({ ...p, [k]: v }))} accent={color} />
           <button onClick={save} disabled={saving} className="mt-5 w-full rounded-full bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-50">
             {saving ? "Saving..." : todayEntry ? "Update entry" : "Save entry"}
           </button>
@@ -262,7 +239,7 @@ export default function TrackerDetailPage() {
           <p className="text-sm text-muted-foreground">No entries yet. Log above to start your history.</p>
         ) : (
           <div className="divide-y divide-border/40">
-            {history.map((e: any) => {
+            {history.map((e) => {
               const preview = scoredFields
                 .filter((f) => e.values?.[f.key] !== undefined && e.values?.[f.key] !== "")
                 .slice(0, 4)
@@ -275,7 +252,7 @@ export default function TrackerDetailPage() {
                   </div>
                   <p className="flex-1 min-w-0 truncate text-xs text-muted-foreground">{preview || "Logged"}</p>
                   <span className="shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold numeral" style={{ color, background: `color-mix(in oklch, ${color} 14%, transparent)` }}>
-                    {e.score}
+                    {e.scored === false ? "Unscored" : e.score}
                   </span>
                 </div>
               );

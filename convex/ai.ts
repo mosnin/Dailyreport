@@ -1,5 +1,6 @@
 "use node";
 
+import { requireActionOwner } from "./ownership";
 import { action, internalAction } from "./_generated/server";
 import { internal } from "./_generated/api";
 import { v } from "convex/values";
@@ -91,6 +92,7 @@ function reportToText(responses: unknown): string {
 export const embedDailyReport = internalAction({
   args: { reportId: v.id("dailyReports") },
   handler: async (ctx, args) => {
+    if (!process.env.OPENAI_API_KEY) return;
     try {
       const report = await ctx.runQuery(internal.aiInternal.getDailyReportInternal, {
         reportId: args.reportId,
@@ -111,6 +113,7 @@ export const embedDailyReport = internalAction({
 export const embedWeeklyReport = internalAction({
   args: { reportId: v.id("weeklyReports") },
   handler: async (ctx, args) => {
+    if (!process.env.OPENAI_API_KEY) return;
     try {
       const report = await ctx.runQuery(internal.aiInternal.getWeeklyReportInternal, {
         reportId: args.reportId,
@@ -138,6 +141,7 @@ function getMondayForDate(dateStr: string): string {
 export const generateWeeklyInsight = internalAction({
   args: { userId: v.id("users"), weekStartDate: v.string() },
   handler: async (ctx, args) => {
+    if (!process.env.OPENAI_API_KEY) return;
     const [reports, priorHistory] = await Promise.all([
       ctx.runQuery(internal.aiInternal.getWeekReportsForInsight, {
         userId: args.userId,
@@ -223,8 +227,7 @@ ${priorScoresText ? `\nPrior weeks for momentum calibration:\n${priorScoresText}
 export const analyzeProgress = action({
   args: { userId: v.id("users") },
   handler: async (ctx, args) => {
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity) throw new Error("Not authenticated");
+    await requireActionOwner(ctx, args.userId);
 
     const [reports, existingInsights] = await Promise.all([
       ctx.runQuery(internal.aiInternal.getRecentReportsForInsights, { userId: args.userId }),
@@ -335,6 +338,7 @@ export const semanticSearch = action({
   },
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   handler: async (ctx, args): Promise<any[]> => {
+    await requireActionOwner(ctx, args.userId);
     await ctx.runMutation(internal.rateLimits.checkAndConsume, { userId: args.userId, action: "semanticSearch" });
     const limit = args.limit ?? 8;
     let embedding: number[];
@@ -390,6 +394,7 @@ export const generateAffirmations = action({
   },
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   handler: async (ctx, args): Promise<any> => {
+    await requireActionOwner(ctx, args.userId);
     await ctx.runMutation(internal.rateLimits.checkAndConsume, { userId: args.userId, action: "affirmations" });
     const [dreams, goals, reports, styles] = await Promise.all([
       ctx.runQuery(internal.aiInternal.getAllDreams, { userId: args.userId }),
@@ -482,6 +487,7 @@ export const insightsChat = action({
   },
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   handler: async (ctx, args): Promise<any> => {
+    await requireActionOwner(ctx, args.userId);
     await ctx.runMutation(internal.rateLimits.checkAndConsume, { userId: args.userId, action: "insightsChat" });
     const reports = await ctx.runQuery(internal.aiInternal.getRecentReportsForInsights, {
       userId: args.userId,
@@ -576,6 +582,7 @@ export const analyzeProblemResolution = action({
   args: { userId: v.id("users") },
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   handler: async (ctx, args): Promise<{ analyzed: number }> => {
+    await requireActionOwner(ctx, args.userId);
     const reports = await ctx.runQuery(internal.problems.getReportsForAnalysis, {
       userId: args.userId,
     });
@@ -698,6 +705,7 @@ export const generateOnboardingAffirmations = action({
     yearlyGoal: v.string(),
   },
   handler: async (ctx, args) => {
+    await requireActionOwner(ctx, args.userId);
     const dreamLines = Object.entries(args.dreams)
       .filter(([, v]) => v?.trim())
       .map(([cat, v]) => `- [${cat}] ${v}`);
@@ -868,8 +876,7 @@ Respond with exactly this JSON:
 export const regenerateWeeklyInsight = action({
   args: { userId: v.id("users") },
   handler: async (ctx, args) => {
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity) throw new Error("Not authenticated");
+    await requireActionOwner(ctx, args.userId);
     await ctx.runMutation(internal.rateLimits.checkAndConsume, { userId: args.userId, action: "regenerateWeeklyInsight" });
     const now = new Date();
     const day = now.getDay();
@@ -884,6 +891,7 @@ export const regenerateWeeklyInsight = action({
 export const generateVisualizations = action({
   args: { userId: v.id("users"), date: v.optional(v.string()), force: v.optional(v.boolean()) },
   handler: async (ctx, args) => {
+    await requireActionOwner(ctx, args.userId);
     await ctx.runMutation(internal.rateLimits.checkAndConsume, { userId: args.userId, action: "generateVisualizations" });
     const today = args.date ?? new Date().toISOString().split("T")[0];
     await doGenerateVisualizations(ctx, args.userId, today, args.force ?? false);
@@ -894,6 +902,7 @@ export const generateInspirations = action({
   args: { userId: v.id("users"), force: v.optional(v.boolean()) },
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   handler: async (ctx, args): Promise<any> => {
+    await requireActionOwner(ctx, args.userId);
     const today = new Date().toISOString().split("T")[0];
 
     if (!args.force) {
@@ -1030,8 +1039,7 @@ Respond with this exact JSON:
 export const generateMorningBrief = action({
   args: { userId: v.id("users") },
   handler: async (ctx, args): Promise<string | null> => {
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity) throw new Error("Not authenticated");
+    await requireActionOwner(ctx, args.userId);
 
     const today = new Date().toISOString().split("T")[0];
 
@@ -1247,8 +1255,7 @@ export const fetchCalendarEventsInternal = internalAction({
 export const fetchCalendarEvents = action({
   args: { userId: v.id("users"), date: v.string() },
   handler: async (ctx, args): Promise<{ title: string; time: string }[]> => {
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity) throw new Error("Not authenticated");
+    await requireActionOwner(ctx, args.userId);
     return ctx.runAction(internal.ai.fetchCalendarEventsInternal, args);
   },
 });
@@ -1267,6 +1274,7 @@ export const chat = action({
     history: v.array(v.object({ role: v.string(), content: v.string() })),
   },
   handler: async (ctx, args) => {
+    await requireActionOwner(ctx, args.userId);
     await ctx.runMutation(internal.rateLimits.checkAndConsume, { userId: args.userId, action: "chat" });
     const embedding = await getEmbedding(args.message);
 
@@ -1331,8 +1339,8 @@ export const chat = action({
 export const generateSubmitCallback = action({
   args: { userId: v.id("users"), reportText: v.string(), date: v.string() },
   handler: async (ctx, args): Promise<string> => {
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity) return "";
+    await requireActionOwner(ctx, args.userId);
+    if (!process.env.OPENAI_API_KEY) return "";
 
     const openai = getOpenAI();
     try {
@@ -1378,15 +1386,14 @@ export const analyzeGoalHealth = action({
     dark: string[];
     encouragement: string;
   }> => {
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity) throw new Error("Not authenticated");
+    await requireActionOwner(ctx, args.userId);
 
     const [goals, recentDates] = await Promise.all([
       ctx.runQuery(internal.aiInternal.getActiveGoalsForHealth, { userId: args.userId }),
       ctx.runQuery(internal.aiInternal.getRecentReportDatesForGoalHealth, { userId: args.userId }),
     ]);
 
-    if (!goals.length) return { touched: [], dark: [], encouragement: "Keep building your goals." };
+    if (!goals.length || !process.env.OPENAI_API_KEY) return { touched: [], dark: [], encouragement: "Keep building your goals." };
 
     const openai = getOpenAI();
 
@@ -1518,6 +1525,7 @@ Return JSON: { "bullets": ["bullet 1", "bullet 2", "bullet 3"] }`,
 export const analyzeEnergy = action({
   args: { userId: v.id("users") },
   handler: async (ctx, args) => {
+    await requireActionOwner(ctx, args.userId);
     const reports = await ctx.runQuery(internal.aiInternal.getRecentReportsForEnergy, {
       userId: args.userId,
       limit: 90,
@@ -1601,6 +1609,7 @@ Rules:
 export const parseGoalsFromText = action({
   args: { userId: v.id("users"), text: v.string() },
   handler: async (ctx, args): Promise<{ title: string; category: "weekly" | "monthly" | "quarterly" | "yearly" }[]> => {
+    await requireActionOwner(ctx, args.userId);
     const openai = getOpenAI();
     const today = new Date().toISOString().split("T")[0];
     const completion = await openai.chat.completions.create({
@@ -1654,6 +1663,7 @@ Rewrite titles as clean action phrases. No periods. Max 10 goals total.`,
 export const parseVisionToAffirmations = action({
   args: { userId: v.id("users"), text: v.string() },
   handler: async (ctx, args): Promise<string[]> => {
+    await requireActionOwner(ctx, args.userId);
     const openai = getOpenAI();
     const completion = await openai.chat.completions.create({
       model: "gpt-4o",

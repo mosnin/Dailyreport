@@ -2,19 +2,18 @@
 // account, mail service, scheduled AI call or remote database is used.
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { convexTest } from "convex-test";
-import { api } from "../convex/_generated/api";
+import { accountFactory } from "./identity";
+import { api, internal } from "../convex/_generated/api";
 import schema from "../convex/schema";
 const modules = import.meta.glob("../convex/**/*.*s");
 const fixture = async () => {
   const store = convexTest(schema, modules);
-  const owner = store.withIdentity({ subject: "test-owner" });
-  const other = store.withIdentity({ subject: "test-peer" });
-  const userId = await owner.mutation(api.users.getOrCreate, {
-    name: "Learner",
-    email: "learner@example.test",
-  });
-  const peerId = await other.mutation(api.users.getOrCreate, { name: "Peer", email: "peer@example.test" });
-  return { store, owner, other, userId, peerId };
+  const register = accountFactory(store);
+  const { owner, claims } = await register("learner@example.test", "Learner");
+  const { owner: other } = await register("peer@example.test", "Peer");
+  const userId = (await owner.mutation(api.users.ensure, {}))._id;
+  const peerId = (await other.mutation(api.users.ensure, {}))._id;
+  return { store, owner, other, userId, peerId, claims };
 };
 const date = "2026-09-15";
 const entry = {
@@ -38,11 +37,11 @@ afterEach(() => {
 });
 describe("Daily Report transactions", () => {
   it("creates a day, opens it in another session, edits it and retains custom responses and adjacent days", async () => {
-    const { store, owner, userId } = await fixture();
+    const { store, owner, userId, claims } = await fixture();
     const query = { userId, date };
     expect(await owner.query(api.reports.getDailyReport, query)).toBeNull();
     const id = await owner.mutation(api.reports.submitDaily, { ...query, responses: entry });
-    const anotherSession = store.withIdentity({ subject: "test-owner" });
+    const anotherSession = store.withIdentity(claims);
     const first = await anotherSession.query(api.reports.getDailyReport, query);
     expect(first.responses).toEqual(entry);
     await anotherSession.mutation(api.reports.submitDaily, {
@@ -108,5 +107,89 @@ describe("Daily Report transactions", () => {
         (t) => t._id === trackerId && t.done,
       ),
     ).toBe(true);
+  });
+});
+
+describe("Better Auth profile migration", () => {
+  it("pre-provisions verified users transactionally, retaining historical keys and requiring a new login", async () => {
+    const store = convexTest(schema, modules);
+    accountFactory(store);
+    const original = { clerkId: "user_789", email: "return@example.test", name: "Long time user",
+      plan: "pro", timezone: "Europe/Paris", bio: "Notes", createdAt: Date.now() - 100000 };
+    const userId = await store.run(ctx => ctx.db.insert("users", original));
+    const reportId = await store.run(ctx => ctx.db.insert("dailyReports", { userId, date, responses: entry, submittedAt: Date.now() }));
+    const accounts = [{ email: original.email, clerkId: original.clerkId },
+      { email: "studyonly@example.test", clerkId: "user_222" }];
+    await store.mutation(internal.users.stageLegacyAccounts, { accounts });
+    const provision = () => store.mutation(internal.users.provisionLegacyAccounts);
+    await expect(provision()).rejects.toThrow("hold");
+    vi.stubEnv("ACCOUNT_IMPORT_PENDING", "1");
+    try {
+      expect(await provision()).toEqual({ provisioned: 2 });
+      expect(await provision()).toEqual({ provisioned: 0 });
+      expect(await store.mutation(internal.users.stageLegacyAccounts, { accounts })).toEqual({ staged: 0 });
+      expect(await store.query(internal.users.migrationStatus, { cursor: null }))
+        .toEqual({ linked: 2, missing: 0, pending: 0, cursor: null });
+      const saved = await store.run(ctx => ctx.db.get("users", userId));
+      expect(saved).toMatchObject({ ...original, _id: userId, authId: expect.any(String) });
+      expect(await store.query(api.users.current)).toBeNull();
+      expect(await store.withIdentity({ subject: original.clerkId }).query(api.users.current)).toBeNull();
+      const newLogin = store.withIdentity({ subject: saved.authId });
+      expect(await newLogin.query(api.reports.getDailyReport, { userId, date })).toMatchObject({ _id: reportId, responses: entry });
+    } finally { vi.unstubAllEnvs(); }
+  });
+  it("fails the entire provisioning batch if there is an existing identity or changed email", async () => {
+    const store = convexTest(schema, modules);
+    const register = accountFactory(store);
+    const accounts = ["a", "b"].map(id => ({ email: id + "@example.test", clerkId: "user_" + id }));
+    await store.mutation(internal.users.stageLegacyAccounts, { accounts });
+    await register(accounts[1].email, "Someone", false);
+    vi.stubEnv("ACCOUNT_IMPORT_PENDING", "1");
+    try {
+      await expect(store.mutation(internal.users.provisionLegacyAccounts)).rejects.toThrow("Reconcile");
+      expect(await store.run(ctx => ctx.db.query("users").collect())).toHaveLength(0);
+      expect(await store.run(ctx => ctx.db.query("accountLinks").collect())).toHaveLength(2);
+    } finally { vi.unstubAllEnvs(); }
+  });
+  it("preserves existing records and the learning subject only after a verified, unambiguous link", async () => {
+    const store = convexTest(schema, modules);
+    const register = accountFactory(store);
+    const account = { clerkId: "user_123", email: "existing@example.test" };
+    const userId = await store.run(ctx => ctx.db.insert("users", {
+      ...account, name: "Existing", plan: "pro", createdAt: Date.now(),
+    }));
+    await store.run(ctx => ctx.db.insert("dailyReports", { userId, date, responses: entry, submittedAt: Date.now() }));
+    const user = await register(account.email, "Returning");
+    expect(await user.ensure()).toBeNull();
+    expect(await user.owner.query(api.reports.getDailyReport, { userId, date })).toBeNull();
+    const stage = (...accounts) => store.mutation(internal.users.stageLegacyAccounts, { accounts });
+    expect(await stage(account)).toEqual({ staged: 1 });
+    expect(await stage(account)).toEqual({ staged: 0 });
+    await expect(stage({ ...account, clerkId: "user_other" })).rejects.toThrow("Conflicting");
+    await expect(stage({ ...account, email: "other@example.test" })).rejects.toThrow("Conflicting");
+    const linked = await user.ensure();
+    expect(linked).toMatchObject({ ...account, _id: userId, name: "Existing", plan: "pro", authId: user.claims.subject });
+    expect(await user.ensure()).toEqual(linked);
+    expect(await stage(account)).toEqual({ staged: 0 });
+    expect((await user.owner.query(api.reports.getDailyReport, { userId, date })).responses).toEqual(entry);
+    expect(await store.withIdentity({ subject: account.clerkId }).query(api.users.current, {})).toBeNull();
+  });
+  it("requires a verified account, even when a legacy subject is reserved", async () => {
+    const store = convexTest(schema, modules);
+    const register = accountFactory(store);
+    const email = "learning@example.test";
+    await store.mutation(internal.users.stageLegacyAccounts, { accounts: [{ email, clerkId: "user_456" }] });
+    const user = await register(email, "Existing", false);
+    await expect(user.ensure()).rejects.toThrow("Verified email required");
+    await expect(store.mutation(api.users.ensure, {})).rejects.toThrow();
+    expect(await store.run(ctx => ctx.db.query("users").first())).toBeNull();
+  });
+  it("keeps the original learning subject for users without a journal", async () => {
+    const store = convexTest(schema, modules);
+    const register = accountFactory(store);
+    const email = "learning@example.test";
+    await store.mutation(internal.users.stageLegacyAccounts, { accounts: [{ email, clerkId: "user_456" }] });
+    const user = await register(email, "Existing");
+    expect(await user.ensure()).toMatchObject({ email, clerkId: "user_456", authId: user.claims.subject });
   });
 });

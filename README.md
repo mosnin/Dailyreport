@@ -1,68 +1,87 @@
-# Applied IQ at reports.quest
+# Reports
 
-The Orbit knowledge graph, curriculum library and Daily Report live in one Next.js application. Sign in once using your existing Reports account.
+Reports brings daily reflections, progress trackers and the Applied IQ curriculum together. Visitors see [the live Poggle theme adapted for Reports](scripts/marketing/README.md) with a black palette and an interactive journal. The root always shows the public website. The Open workspace link goes to Today after sign-in. A link to a private page returns to that page after email verification, including the selected report date.
 
-| Route | Purpose |
+| Page | What to do |
 | --- | --- |
-| [Home](https://www.reports.quest/) | Open your graph or see a clearly marked example when signed out. |
-| [Curriculum](https://www.reports.quest/learn) | Create or import a field, inspect assessments, view diagrams and issue agent tokens. |
-| [Daily report](https://www.reports.quest/reports/daily) | Write, save and edit a report for today or a previous day. |
-| [Weekly report](https://www.reports.quest/reports/weekly) | Review the week starting Monday, including any previous week. |
-| [Calendar](https://www.reports.quest/calendar) | Reopen a date and update its report. |
-| [Today](https://www.reports.quest/today) | Review habits, trackers, reports and curriculum summaries. |
-| [Trackers](https://www.reports.quest/trackers) | Create a tracker and preview its scoring. |
-| [Sample graph](https://www.reports.quest/explore) | Explore ten example fields and simulated assessments. |
-| [Sample report](https://www.reports.quest/explore/report) | Try the editor without a write to your account. Sample answers reset on reload. |
+| [Welcome](https://www.reports.quest/welcome) | See how a daily report, a tracker and an assessment work together. |
+| [Today](https://www.reports.quest/today) | Review the day, see scores and open a curriculum. |
+| [Daily report](https://www.reports.quest/reports/daily) | Write a reflection and tomorrow’s plan. Add questions or use the two essentials. |
+| [Calendar](https://www.reports.quest/calendar) | Reopen or edit a saved day. |
+| [Weekly report](https://www.reports.quest/reports/weekly) | Review the week starting Monday. |
+| [Trackers](https://www.reports.quest/trackers) | Create measurable daily or weekly goals and preview their scoring. |
+| [Study log](https://www.reports.quest/reports/education) | Log practice time, personal ratings and notes. |
+| [Applied IQ](https://www.reports.quest/learn) | Build a curriculum, view evidence and review individual assessments. |
+| [Agent connections](https://www.reports.quest/agents) | Issue, test or revoke a scoped MCP connection. |
+| [Sample graph](https://www.reports.quest/explore) and [sample report](https://www.reports.quest/explore/report) | Try the workspace with fictional examples. No account writes. |
 
-## Exploring a curriculum
+## First session
 
-Use the arrow beside **Graph** to choose Clusters, Force, Matrix, Timeline, Terrain, Radial, Hierarchy or Geographic. Use **Color by** to switch between field, mastery and monochrome. Inspect a point, filter the depth of the tree, focus a path or save the view. **Table** and **Pages** show the same fields as a sortable list and a semantic tree. The workspace menu includes evidence, analytics, Mermaid, history and **Agents & CLI**.
+1. Sign in with your existing Reports email. Follow the hosted verification prompt or, if you see the code form, enter the six-digit code within five minutes. Better Auth starts your session and returns you to the page you requested.
+2. Write today's report. Use a tracker for something measurable, such as 40 minutes of practice. Logging 30 minutes gives that entry a score of 75.
+3. Open Applied IQ and choose a curriculum template or create a field. New accounts start without assessment evidence. An agent can teach a concept, test it against a rubric and record what it observed. You review the evidence.
+4. Under **Agent connections**, grant access to the areas your assistant needs. [Connect a client](docs/mcp.md) and try the daily check-in or progress review.
 
-A new account has no curriculum or assessments. Start with **New curriculum** to design a field, add a template or import a reviewed page. Templates include examination criteria without sample grades. See [Applied IQ](https://github.com/mosnin/educate/tree/main) for the assessment contract and agent configuration.
+A daily report and a study log never award mastery. Tracker scores use measured fields and weights. A zero is a measurement. New notes-only entries have no score. The same scoring code powers the web editor and the MCP tools.
 
-## Making it yours
+## Run locally
 
-- In Today, use **Customize workspace** to set the starting item, reorder sections, hide items, switch between the graph and list or reduce motion. Filters preserve the underlying totals.
-- In Daily report, choose **Customize questions**. Essentials keeps the daily reflection and tomorrow's plan. Add a prompt or choose **One at a time** to focus. Both required responses must be filled before saving. The editor stays open so you can update your answers.
-- Use the report date control or Calendar to revisit a day. The weekly editor also accepts a date and selects the corresponding Monday. Earlier weeks stay editable.
-- In the report workspace use Search or Control/Command + K to find a tracker, field or report. In the curriculum it searches the tree.
+Use Node 24 and Python Playwright for the browser tests. Run `npm ci` once. For local builds, configure the [licensed theme input](scripts/marketing/README.md) in `.env.local` using `REPORTS_THEME_DIR` or `REPORTS_THEME_ORIGIN`. Run `npm run dev` to view the public site. Open `http://localhost:3000` in your browser.
 
-## What goes where
-
-Clerk authenticates Reports. The existing Convex schema stores reports, tracker definitions, entries, rituals and scores. The tracker engine computes the life score from scored trackers with data. Learning has its own evidence rubric. The Education study log remains separate at `/reports/education`.
-
-Layout choices, preferred report questions and fresh report drafts use local browser storage scoped by account. Draft keys include the intended report date or Monday. Unsubmitted changes to already saved reports use session storage. Returning in the same tab offers a choice to restore or discard the edit. A successful save clears the draft. On a shared computer, clear site data when you finish. Submitted questions and answers are saved with their report. Hiding an optional question preserves filled responses. Editing tracker settings preserves old field keys and types. Weights are relative and zero is unscored.
-
-The same React curriculum client runs directly in both repositories. `components/university` contains the browser modules, their licenses and a checksummed source manifest. To update it, edit the sibling `educate` checkout, run `node scripts/sync-university.mjs` here and commit the result. The application builds independently from that snapshot. There is no HTML or asset proxy.
-
-A same-origin request to `/api/learning/*` needs a Reports session. The server creates a signed, short-lived request using a pseudonymous account identifier and the requested operation. It forwards no report text or tracker history. Clerk runs locally in the app to refresh the session. Learn returns an aggregate curriculum summary to Today. More detail stays in Learn. Agent keys issued in Learn apply only to the learning APIs. No agent key gives access to Reports.
-
-## Run and verify
-
-Use Node 24. Supply a development Clerk publishable key and secret, and the corresponding Convex client URL in an ignored local environment file. The public demo does not require any learner records.
+Production uses the [private Vercel storage adapter](docs/private-storage.md). For the Convex development path, start an anonymous Convex server in one shell.
 
 ```sh
-npm ci
-npm test
-npx tsc --noEmit
-npm run build
-# Requires Python Playwright and a local browser
-npm run test:reports
-npm run start
-# In another shell with Python Playwright and Chromium
-REPORTS_URL=http://localhost:3000 python tests/browser.py
-# If you also have the sibling educate checkout
-UNIVERSITY_URL=http://localhost:3000/explore python ../educate/scripts/browser.py
-# Use a deployment with Clerk enabled. The check only opens public forms.
-REPORTS_URL=https://www.reports.quest python tests/account.py
+CONVEX_AGENT_MODE=anonymous npx convex dev
 ```
 
-The public suite uses temporary browser storage without authenticated writes. Set BROWSER to chromium, webkit or firefox and SCREENSHOTS to save captures. The report persistence tests run the actual Convex functions locally using convex-test. The signed browser tests use a disposable identity, real forms, compiled styles and a local HTTP adapter. They exercise reloads, failed writes, draft recovery, an unavailable AI service, calendar edits, weekly submissions and independent browser sessions. They never sign in to a real account.
+Once Convex has created `.env.local`, keep it running. On a fresh deployment it will wait for the required settings. In a second shell, configure local Better Auth and start the app.
 
-## Deployment
+```sh
+npm run auth:local
+npm run dev -- --hostname localhost --port 3000
+```
 
-Deploy the `main` branch of this repo to the existing Vercel Dailyreport project. Keep its Clerk and Convex values. The production build retains the existing Convex deploy command. Frontend previews reuse the configured preview URL to avoid allocating a Convex deployment per branch. Set `DEPLOY_CONVEX_PREVIEW=1` for a branch that changes Convex.
+For manual testing, run `npm run inbox` in a third shell. Use an address such as `learner@example.test`. Open `http://127.0.0.1:3225/` on the same computer and refresh to read the code. Only use synthetic accounts. The temporary inbox binds to loopback, retains codes in memory for five minutes and accepts only the reserved example.test domain. The setup command checks for a local anonymous deployment and preserves an existing secret. Stop the inbox before running the automated live test, which provides its own receiver.
 
-The production Learn gateway uses `APPLIED_ISSUER_KEY` in Reports only. Its matching verification key belongs in Applied IQ. Keep private keys out of public environment variables and preview builds. Configure a separate test pair to exercise a test backend. The default service origin is `https://applied-iq.vercel.app`. Configure storage, migrations, agent scopes and backups as described in [Applied IQ](https://github.com/mosnin/educate#daily-report-integration). Do not rotate record encryption or signing keys without migrating existing data.
+The journal, trackers, study log and their MCP tools work without OpenAI or Applied IQ credentials. A missing curriculum service shows as unavailable. Sample data is never substituted for the user's record.
 
-When deploying, check that the public sample and its diagram load, signed-out requests for private records are refused, and clicking Learn from Today opens the expected user's curriculum. Check the live agent workflow with a new test identity and revoke the test key afterward. Restore the previous Vercel deployment if a release fails. Deployment rollback does not revert personal data.
+### Add a private test curriculum
+
+Use the matching `educate` checkout beside this project. The Reports client already contains the shared UI. The second checkout supplies the assessment and evidence service. For an existing hosted test deployment see [configuration](docs/release.md#configuration). For a fresh local pair, use Node 24 and Docker Compose. Run these commands from the Reports directory after the local Convex setup.
+
+```sh
+npm --prefix ../educate ci
+npm run learn:local
+npm run learn:db
+npm --prefix ../educate run graph:migrate
+npm --prefix ../educate run dev -- --hostname 127.0.0.1 --port 3112
+```
+
+Leave the service running. Start or restart the Reports development server in its own shell to load the matching keys. Open `http://localhost:3000/learn` in Reports, then use `/agents` to grant curriculum access. Test the full integration with `CHECK_LEARN=1 npm run test:live` after stopping the manual inbox.
+
+The setup command pairs fresh, ignored `.env.local` files. It refuses to replace an existing configuration. Keep both files private. Compose runs a loopback-only Neo4j service at port 7474 with a named development volume. Run `npm run learn:stop` to stop the database without deleting its data. Keep the same keys to reopen existing records.
+
+## Verification
+
+```sh
+npm test
+npm run test:private
+npx tsc --noEmit
+npx tsc --noEmit -p convex/tsconfig.json
+npm run build
+npm run test:reports
+# With Convex and the web server running, and the manual inbox stopped
+npm run test:live
+REPORTS_URL=http://localhost:3000 python tests/account.py
+REPORTS_URL=http://localhost:3000 python tests/browser.py
+```
+
+`npm test` runs the Convex functions and Better Auth component with disposable identities. It checks account linking, scoped tools, scoring, billing, migration and the curriculum source manifest. The compiled report test uses Python Playwright with a local transport. The live test creates a synthetic user on anonymous local Convex, signs in, writes a report, exercises both MCP transports and revokes its grants. It leaves the synthetic profile and report in that local database. Set `CHECK_LEARN=1` only for a matching, isolated local Applied IQ test service. Run live tests sequentially and leave a minute between runs to respect email rate limits. Use `BROWSER=firefox` or `BROWSER=webkit` to switch engines. Set `SCREENSHOTS` to a private output directory for non-secret captures.
+
+## Data and deployment
+
+Better Auth manages sessions. The private adapter stores its account database and changes in encrypted, versioned objects. The alternative Convex deployment hosts sessions in its Better Auth component. The stable Reports profile ID owns the journal, tracker history, subscriptions and scores. The browser stores layout choices and new drafts by profile and date. Session storage holds edits to saved reports. A successful save clears the draft. If someone saves a newer revision, the editor keeps your text available for review. Clear site data after using a shared computer.
+
+The curriculum client is a checked-in snapshot. Edit the upstream browser modules in the sibling `educate` repository, then run `node scripts/sync-university.mjs` and commit the copied modules, licenses and manifest. The Reports server signs short-lived, operation-specific assertions for the learning service. The service receives a pseudonymous subject and the selected operation. The Reports API never forwards browser cookies or the user's journal to Applied IQ.
+
+Read the [private storage runbook](docs/private-storage.md) before changing the production backend. The [Convex runbook](docs/release.md) applies to deployments still on Convex. The production branch is `main`.

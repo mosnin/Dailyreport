@@ -80,8 +80,8 @@ export function fieldMeaning(field: TrackerField): string {
 
 const clamp = (x: number, lo = 0, hi = 100) => Math.max(lo, Math.min(hi, x));
 
-// Pure mirror of convex/trackers.ts scoreField, for legible UI breakdowns.
-export function scoreField(field: TrackerField, value: any): number | null {
+// The browser preview, Convex and MCP all use this scoring function.
+export function scoreField(field: TrackerField, value: unknown): number | null {
   if (value === undefined || value === null || value === "") return null;
   if ((field.weight ?? 0) <= 0 || field.type === "text") return null;
   if (field.type === "boolean") {
@@ -113,8 +113,20 @@ export function scoreField(field: TrackerField, value: any): number | null {
   return clamp((num / target) * 100);
 }
 
+export function scoreEntry(fields: TrackerField[], values: Record<string, unknown>): number | null {
+  let sum = 0;
+  let weights = 0;
+  for (const field of fields) {
+    const score = scoreField(field, values?.[field.key]);
+    if (score === null) continue;
+    sum += score * field.weight;
+    weights += field.weight;
+  }
+  return weights > 0 ? Math.round(clamp(sum / weights)) : null;
+}
+
 /** Per-field contribution breakdown for a single entry's values. */
-export function contributions(fields: TrackerField[], values: Record<string, any>) {
+export function contributions(fields: TrackerField[], values: Record<string, unknown>) {
   const scored = fields.filter((f) => (f.weight ?? 0) > 0);
   const wsum = scored.reduce((a, f) => a + (f.weight ?? 0), 0) || 1;
   return scored.map((f) => {

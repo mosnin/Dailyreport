@@ -1,13 +1,6 @@
+import { requireOwner } from "./ownership";
 import { mutation, query } from "./_generated/server";
 import { v } from "convex/values";
-
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-async function assertOwner(ctx: any, userId: string) {
-  const identity = await ctx.auth.getUserIdentity();
-  if (!identity) throw new Error("Not authenticated");
-  const user = await ctx.db.get(userId);
-  if (!user || user.clerkId !== identity.subject) throw new Error("Unauthorized");
-}
 
 const TYPE = v.union(v.literal("skill"), v.literal("fear"));
 const STATUS = v.union(v.literal("active"), v.literal("achieved"), v.literal("paused"));
@@ -18,7 +11,7 @@ export const list = query({
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) return [];
     const user = await ctx.db.get(args.userId);
-    if (!user || user.clerkId !== identity.subject) return [];
+    if (!user || user.authId !== identity.subject) return [];
     const rows = await ctx.db
       .query("growthItems")
       .withIndex("by_user", (q) => q.eq("userId", args.userId))
@@ -37,7 +30,7 @@ export const add = mutation({
     linkedGoalId: v.optional(v.id("goals")),
   },
   handler: async (ctx, args) => {
-    await assertOwner(ctx, args.userId);
+    await requireOwner(ctx, args.userId);
     const now = Date.now();
     return ctx.db.insert("growthItems", {
       userId: args.userId,
@@ -67,7 +60,7 @@ export const update = mutation({
   handler: async (ctx, args) => {
     const row = await ctx.db.get(args.id);
     if (!row) return;
-    await assertOwner(ctx, row.userId);
+    await requireOwner(ctx, row.userId);
     const { id, ...patch } = args;
     const clean = Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined));
     await ctx.db.patch(id, { ...clean, updatedAt: Date.now() });
@@ -79,7 +72,7 @@ export const remove = mutation({
   handler: async (ctx, args) => {
     const row = await ctx.db.get(args.id);
     if (!row) return;
-    await assertOwner(ctx, row.userId);
+    await requireOwner(ctx, row.userId);
     await ctx.db.delete(args.id);
   },
 });

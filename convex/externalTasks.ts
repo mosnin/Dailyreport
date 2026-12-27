@@ -1,3 +1,4 @@
+import { requireOwner } from "./ownership";
 import { mutation, query } from "./_generated/server";
 import { v } from "convex/values";
 
@@ -26,6 +27,7 @@ export const syncTasks = mutation({
     tasks: v.array(TASK_OBJECT),
   },
   handler: async (ctx, args) => {
+    await requireOwner(ctx, args.userId);
     const tasks = args.tasks.slice(0, 100);
     for (const task of tasks) {
       const existing = await ctx.db
@@ -67,6 +69,7 @@ export const syncTasks = mutation({
 export const getTasksByUser = query({
   args: { userId: v.id("users") },
   handler: async (ctx, args) => {
+    await requireOwner(ctx, args.userId);
     const tasks = await ctx.db
       .query("externalTasks")
       .withIndex("by_user", (q) => q.eq("userId", args.userId))
@@ -81,9 +84,7 @@ export const markTaskComplete = mutation({
     taskId: v.id("externalTasks"),
   },
   handler: async (ctx, args) => {
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity) throw new Error("Unauthenticated");
-
+    await requireOwner(ctx, args.userId);
     const task = await ctx.db.get(args.taskId);
     if (!task) throw new Error("Task not found");
     if (task.userId !== args.userId) throw new Error("Forbidden");

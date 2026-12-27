@@ -6,12 +6,13 @@ import { createServer } from "node:http";
 import { promisify } from "node:util";
 import { execFile } from "node:child_process";
 import { resolve } from "node:path";
+import { accountFactory } from "../identity";
 import { api } from "../../convex/_generated/api";
 import schema from "../../convex/schema";
 
 const modules = import.meta.glob("../../convex/**/*.*s");
 const queries = [
-  "users:getByClerkId",
+  "users:current",
   "users:getStats",
   "affirmations:getTodaySession",
   "visualizations:getForDate",
@@ -28,9 +29,11 @@ const queries = [
   "trackerAI:getCoachInsight",
   "aiInternal:getWeekDraftPublic",
 ];
-const mutations = ["users:getOrCreate", "reports:submitDaily", "reports:submitWeekly", "rituals:toggle"];
+const mutations = ["users:updateTimezone", "reports:submitDaily", "reports:submitWeekly", "rituals:toggle"];
 
 it("saves through the report UI and reopens the same journal across independent browser sessions", async () => {
+  const store = convexTest(schema, modules);
+  const { owner, claims } = await accountFactory(store)("learner@example.test", "Test Learner");
   const client = resolve("tests/flow/client.jsx");
   const { outputFiles } = await build({
     entryPoints: ["tests/flow/main.jsx"],
@@ -42,10 +45,11 @@ it("saves through the report UI and reopens the same journal across independent 
       "@": process.cwd(),
       "next/link": client,
       "next/navigation": client,
-      "@clerk/nextjs": client,
+      "@/lib/auth-client": client,
       "convex/react": client,
+      "@/lib/report-hooks": client,
     },
-    define: { "process.env.NODE_ENV": '"production"' },
+    define: { "process.env.NODE_ENV": '"production"', TEST_SUBJECT: JSON.stringify(claims.subject) },
   });
   const files = new Map([["/client.js", outputFiles.find((f) => f.path.endsWith(".js")).contents]]);
   const styles = [];
@@ -65,8 +69,7 @@ it("saves through the report UI and reopens the same journal across independent 
   // Disable timers used by the Convex scheduler. No jobs, outbound messages
   // or external services run during these tests.
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-  const store = convexTest(schema, modules);
-  const owner = store.withIdentity({ subject: "test-owner" });
+  await owner.mutation(api.users.ensure, {});
   const issues = [];
   const server = createServer(async (req, res) => {
     const path = req.url.split("?")[0];
