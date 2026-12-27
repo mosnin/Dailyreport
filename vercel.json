@@ -1,6 +1,6 @@
 {
   "framework": "nextjs",
-  "buildCommand": "npx convex deploy --cmd 'next build'",
+  "buildCommand": "bash scripts/vercel-build.sh",
   "outputDirectory": ".next",
   "installCommand": "npm install"
 }

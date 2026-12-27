@@ -1,22 +1,17 @@
 import type { Metadata, Viewport } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { GeistSans as geist } from "geist/font/sans";
+import { GeistMono as geistMono } from "geist/font/mono";
 import "./globals.css";
-import { ClerkProvider } from "@clerk/nextjs";
-import { ConvexWithClerkProvider } from "@/components/ConvexWithClerkProvider";
+import "./workspace.css";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { Toaster } from "@/components/ui/sonner";
 
-const geist = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
-const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
-
 export const metadata: Metadata = {
-  title: "Daily Report",
-  description: "Track, score, and find the patterns across every dimension of your life.",
+  title: "reports.quest · Daily Report and Applied IQ",
+  description: "Capture a day, track what matters and map your curriculum with Applied IQ.",
   manifest: "/manifest.json",
   icons: {
-    icon: [
-      { url: "/favicon.png", type: "image/png" },
-    ],
+    icon: [{ url: "/favicon.png", type: "image/png" }],
     apple: [{ url: "/favicon.png" }],
   },
   appleWebApp: { capable: true, statusBarStyle: "black-translucent", title: "Daily Report" },
@@ -24,32 +19,32 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f7f5f0" },
+    { media: "(prefers-color-scheme: light)", color: "#101116" },
     { media: "(prefers-color-scheme: dark)", color: "#1a1b22" },
   ],
   width: "device-width",
   initialScale: 1,
-  maximumScale: 1,
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <ClerkProvider>
-      <html lang="en" className={`dark ${geist.variable} ${geistMono.variable} h-full antialiased`} style={{ colorScheme: "dark" }} suppressHydrationWarning>
-        <body className="min-h-full bg-background text-foreground">
-          <ThemeProvider>
-            <ConvexWithClerkProvider>
-              {children}
-              <Toaster />
-            </ConvexWithClerkProvider>
-          </ThemeProvider>
-          <script
-            dangerouslySetInnerHTML={{
-              __html: `if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js');`,
-            }}
-          />
-        </body>
-      </html>
-    </ClerkProvider>
+    <html
+      lang="en"
+      className={`dark ${geist.variable} ${geistMono.variable} h-full antialiased`}
+      style={{ colorScheme: "dark" }}
+      suppressHydrationWarning
+    >
+      <body className="min-h-full bg-background text-foreground">
+        <ThemeProvider>
+          {children}
+          <Toaster />
+        </ThemeProvider>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js');`,
+          }}
+        />
+      </body>
+    </html>
   );
 }

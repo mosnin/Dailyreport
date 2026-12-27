@@ -64,6 +64,7 @@ export function weightLabel(weight: number): string {
 /** What "good" looks like for a field, in plain words (replaces direction/target jargon). */
 export function fieldMeaning(field: TrackerField): string {
   if (field.type === "text" || (field.weight ?? 0) <= 0) return "kept as a note";
+  if(field.type==="boolean")return field.direction==="lower"?"no counts":"yes counts"
   const unit = field.unit ? ` ${field.unit}` : "";
   switch (field.direction) {
     case "lower":

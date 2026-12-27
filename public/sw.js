@@ -1,4 +1,4 @@
-const CACHE_NAME = "dailyreport-v4";
+const CACHE_NAME = "dailyreport-v5";
 const STATIC_ASSETS = ["/manifest.json", "/icons/icon-192.png", "/icons/icon-512.png"];
 
 self.addEventListener("install", (event) => {
@@ -25,7 +25,7 @@ self.addEventListener("fetch", (event) => {
 });
 
 self.addEventListener("push", (event) => {
-  let data = { title: "DailyReport", body: "Time to fill your report!", url: "/dashboard" };
+  let data = { title: "DailyReport", body: "Time to fill your report!", url: "/today" };
   try {
     data = { ...data, ...event.data.json() };
   } catch {}
@@ -42,7 +42,7 @@ self.addEventListener("push", (event) => {
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const url = event.notification.data?.url ?? "/dashboard";
+  const url = event.notification.data?.url ?? "/today";
   event.waitUntil(
     clients
       .matchAll({ type: "window", includeUncontrolled: true })

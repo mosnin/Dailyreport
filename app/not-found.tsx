@@ -9,8 +9,8 @@ export default function NotFound() {
         <p className="text-sm text-muted-foreground">
           This page doesn&apos;t exist or has been moved.
         </p>
-        <Link href="/dashboard">
-          <Button>Go to dashboard</Button>
+        <Link href="/today">
+          <Button>Back to Today</Button>
         </Link>
       </div>
     </div>

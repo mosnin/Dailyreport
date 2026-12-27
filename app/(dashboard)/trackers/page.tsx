@@ -19,14 +19,14 @@ export default function TrackersPage() {
   return (
     <div className="space-y-4 pb-6">
       <PageHeader
-        eyebrow="Trackers"
-        title="Measure anything"
-        subtitle="Build on top of your daily report. Describe what you want to track and AI builds the log, the scoring and the charts."
+        eyebrow="Reports"
+        title="Trackers"
+        subtitle="Choose what you want to measure, how often and how it counts."
       />
 
       <BentoCard delay={0.02}>
         <h2 className="font-semibold mb-1">Create a tracker</h2>
-        <p className="text-sm text-muted-foreground mb-3">Pick a template or tell the AI what you care about. It designs the fields and the scoring for you.</p>
+        <p className="text-sm text-muted-foreground mb-3">Start from scratch, pick a template or ask AI to draft one. You can edit every field before saving.</p>
         {convexUserId && <TrackerCreator userId={convexUserId} />}
       </BentoCard>
 

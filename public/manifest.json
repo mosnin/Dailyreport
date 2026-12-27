@@ -1,12 +1,12 @@
 {
-  "name": "DailyReport",
-  "short_name": "DailyReport",
-  "description": "Accountability through daily and weekly reporting",
-  "start_url": "/dashboard",
+  "name": "reports.quest",
+  "short_name": "reports.quest",
+  "description": "A daily report, custom trackers and your Applied IQ curriculum",
+  "start_url": "/today",
   "display": "standalone",
   "orientation": "portrait",
   "theme_color": "#0f172a",
-  "background_color": "#faf9f7",
+  "background_color": "#101116",
   "icons": [
     {
       "src": "/icons/icon-192.png",

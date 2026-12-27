@@ -125,8 +125,9 @@ export default function EducationReportPage() {
       <div className="space-y-4 pb-6">
         <PageHeader
           eyebrow="Daily report"
-          title="Education"
-          subtitle="Log what you learned and keep your skills compounding."
+          title="Study log"
+          subtitle="Record time and notes here. Open Learn to map a curriculum and review evidence of mastery."
+        action={<a className="q-action" href="/learn">Open Learn</a>}
         />
         <Skeleton className="h-64 rounded-3xl" />
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
@@ -142,8 +143,9 @@ export default function EducationReportPage() {
     <div className="space-y-4 pb-6">
       <PageHeader
         eyebrow="Daily report"
-        title="Education"
-        subtitle="Log what you learned and keep your skills compounding."
+        title="Study log"
+        subtitle="Record time and notes here. Open Learn to map a curriculum and review evidence of mastery."
+        action={<a className="q-action" href="/learn">Open Learn</a>}
       />
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 sm:gap-4">
