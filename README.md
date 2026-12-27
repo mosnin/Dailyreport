@@ -53,6 +53,8 @@ npm run start
 REPORTS_URL=http://localhost:3000 python tests/browser.py
 # If you also have the sibling educate checkout
 UNIVERSITY_URL=http://localhost:3000/explore python ../educate/scripts/browser.py
+# Use a deployment with Clerk enabled. The check only opens public forms.
+REPORTS_URL=https://www.reports.quest python tests/account.py
 ```
 
 The public suite uses temporary browser storage without authenticated writes. Set BROWSER to chromium, webkit or firefox and SCREENSHOTS to save captures. The report persistence tests run the actual Convex functions locally using convex-test. The signed browser tests use a disposable identity, real forms, compiled styles and a local HTTP adapter. They exercise reloads, failed writes, draft recovery, an unavailable AI service, calendar edits, weekly submissions and independent browser sessions. They never sign in to a real account.

@@ -1,0 +1,61 @@
+"""Read-only checks against the public account forms of a Clerk-enabled deployment.
+
+No credentials, submissions or email requests. The test visits both forms and
+verifies that switching to sign-up and back preserves the requested report.
+"""
+from pathlib import Path
+import os
+from urllib.parse import urljoin, urlsplit, parse_qs
+from playwright.sync_api import expect, sync_playwright
+
+origin = os.environ["REPORTS_URL"].rstrip("/")
+engine = os.getenv("BROWSER", "chromium")
+shots = os.getenv("SCREENSHOTS")
+errors = []
+report = "/reports/daily?date=2026-09-15"
+
+with sync_playwright() as p:
+    options = {}
+    if engine == "chromium" and Path("/usr/bin/chromium").exists():
+        options["executable_path"] = os.getenv("CHROMIUM", "/usr/bin/chromium")
+    browser = getattr(p, engine).launch(**options)
+    page = browser.new_page(
+        viewport={"width": 1300, "height": 850},
+        reduced_motion="reduce",
+        ignore_https_errors=os.environ.get("ALLOW_LOCAL_CERT") == "1",
+    )
+    page.set_default_timeout(35000)
+    page.on("pageerror", lambda e: errors.append(str(e).split("?")[0][:100]))
+
+    def form(signup, destination, name):
+        path = "/sign-up" if signup else "/sign-in"
+        page.wait_for_url(origin + path + "**")
+        page.locator(".cl-formFieldInput").first.wait_for()
+        expect(page.locator(".cl-headerTitle").first).to_have_text("Create your account" if signup else "Sign in")
+        if destination:
+            target = parse_qs(urlsplit(page.url).query)["redirect_url"][0]
+            assert urljoin(origin, target) == origin + destination
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+        expect(page.locator(".cl-logoBox")).to_be_hidden()
+        for selector in [".cl-card", ".cl-footer", ".cl-cardBox"]:
+            element = page.locator(selector).first
+            expect(element).to_have_css("background-color", "rgb(0, 0, 0)")
+            expect(element).to_have_css("background-image", "none")
+        if shots:
+            Path(shots).mkdir(parents=True, exist_ok=True)
+            page.screenshot(path=Path(shots) / (engine + "-" + name + ".png"))
+        print(engine, name, "passed", flush=True)
+
+    page.goto(origin + report, wait_until="domcontentloaded")
+    form(False, report, "report-entry")
+    page.get_by_role("link", name="Sign up", exact=True).click()
+    form(True, report, "registration")
+    page.get_by_role("link", name="Sign in", exact=True).click()
+    form(False, report, "return-to-sign-in")
+    page.set_viewport_size({"width": 360, "height": 800})
+    page.goto(origin + "/learn", wait_until="domcontentloaded")
+    form(False, "/learn", "phone-entry")
+    page.goto(origin + "/signup", wait_until="domcontentloaded")
+    form(True, None, "phone-registration")
+    assert not errors, errors
+    browser.close()
