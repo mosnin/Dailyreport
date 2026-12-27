@@ -1,82 +1,30 @@
-# Daily Report - Design System
+# Applied IQ interface
 
-This is the design system. Read it once. Then write code that disappears into it.
+## Surfaces
 
-The product is a **life-analytics dashboard**, not a notebook. Dark, vibrant, tile-based. Big numerals, bold sans, lots of negative space. Every surface is a bento tile. Color carries meaning - each life area owns a hue.
+Use solid black (#000) for the application, its canvas and journal. The graph and its labels are the focus. Keep off-white text on black, subdued secondary copy, one-pixel neutral rules and flat charcoal controls. Reserve color for data, warnings and outcomes. Keep a text equivalent for color-coded statuses.
 
-> The old warm "notebook" aesthetic (Lora serif, cream paper, ruled lines, violet) has been fully removed. Do not reintroduce it.
+No gradients, translucent panels, backdrop blur, illuminated borders, animated backgrounds or splash artwork. Keep the dark theme fixed. Avoid oversized headings, decorative cards and ornamental icons. Use labels or a Lucide icon with a precise accessible name for each action.
 
----
+## Curriculum
 
-## Stack & Libraries
+The compact header contains the workspace menu, Graph, Table, Pages, the report link and tools. On narrow screens retain the report and search controls. The canvas fills the remaining height. On desktop retain the resizable inspector. Use the mobile panel on narrow screens. Preserve pointer, keyboard, touch, reduced motion and canvas fallback behavior.
 
-- **Framework**: Next.js 16 (App Router), React 19
-- **Styling**: Tailwind v4 - configured via `@theme inline` inside `app/globals.css`. No `tailwind.config.js`.
-- **Components**: ShadCN/UI v4 over `@base-ui/react` primitives (in `components/ui/`)
-- **Icons**: `lucide-react` only.
-- **Animation**: `motion` (Framer Motion).
-- **Theme**: `next-themes` - **default is dark**. Light is a supported secondary.
-- **Charts**: `recharts`, always via the wrappers in `components/charts/Charts.tsx`.
-- **Toasts**: `sonner`.
-- **Fonts**: `Geist Sans` (everything) + `Geist Mono` (numerals where useful). One family. `font-heading` = Geist with tight tracking.
+Edit the graph in the sibling educate project. Its scoped styles live in app/university.css. Run the synchronization script from this project, then test all eight layouts. Node fill can represent fields, mastery or monochrome. Keep labels legible and the background black at every zoom. Simulated data must always be labeled.
 
----
+## Daily Report
 
-## Color System
+Use the same header proportions, typography and background in the report editor, Today, Calendar and account forms. Constrain the editor to a single readable column. Use sections, concise headings, progress rules, focused input and a clear Save or Update action. Inline errors should preserve the work. The saved receipt appears only after a successful write. Keep dates, questions and navigation usable on a phone.
 
-`oklch`. Dark-first. The defining move: **each life area has its own accent**, exposed as a CSS variable and usable inline (`style={{ color: "var(--health)" }}`) and as a Tailwind color (`text-health`, `bg-finance`, …).
+Use Inter Variable for body text and controls. Use tabular figures in numerical columns. Use Geist Mono for identifiers. Avoid relying on hover. Preserve visible keyboard focus. Avoid mandatory transitions and respect reduced motion.
 
-| Area | Var | Hue |
-|---|---|---|
-| Health | `--health` | emerald |
-| Goals | `--goals` | violet |
-| Finance | `--finance` | amber |
-| Emotional | `--emotional` | rose |
-| Progress | `--progress` | sky |
-| Execution | `--execution` | orange |
-| Brand / primary | `--primary` | yellow |
+## Files
 
-Core tokens: `--background`, `--foreground`, `--card`, `--muted`, `--muted-foreground`, `--accent`, `--border`, `--ring`, `--sidebar*`, `--chart-1…6`. Always use tokens - never raw grays.
+- `app/globals.css` provides global tokens and font assignments.
+- `app/reports.css` styles the report header, editor, date controls and shared surfaces.
+- `app/workspace.css` styles the tracker list, customization controls, dialogs and Today graph.
+- `components/bento/BentoCard.tsx` preserves legacy layout props while rendering plain sections.
+- `components/university/app/university.css` is the generated copy of the scoped curriculum styles.
+- `components/layout/ReportBar.tsx` and `lib/nav.ts` define report destinations.
 
-`--radius` is `1.25rem` (bento needs big radii).
-
----
-
-## The bento language
-
-Everything is a tile. Use the primitives - don't hand-roll card chrome.
-
-- **`BentoCard`** (`components/bento/BentoCard.tsx`) - the atomic surface. Props: `tint?` (a CSS color var → vibrant solid tile with dark text), `href?`, `onClick?`, `className?`, `delay?`. Renders padding (`p-5`), border, radius (`1.75rem`), inner highlight + drop shadow, and an entrance animation. Override padding with `!p-6` when wrapping forms.
-- **`BentoGrid`** - responsive `grid-cols-2 lg:grid-cols-4`. Most pages just use a raw `grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4` and size tiles with `col-span-2`, `lg:row-span-2`, etc.
-- **`ScoreRing`** - circular gauge. `value` (0-100), `color`, `size?`, `stroke?`, `track?`, centered children.
-- **`PageHeader`** - every page opens with `<PageHeader eyebrow title subtitle? action? />`.
-- **Charts** (`components/charts/Charts.tsx`): `LineTrend`, `AreaTrend`, `ScatterPlot`, `RadarScores`. Theme-aware; pass series colors as area vars.
-
-`lib/areas.ts` is the source of truth for area → {label, color, icon, blurb, href}. `lib/nav.ts` is the source of truth for navigation (sidebar, bottom bar, command palette all read it).
-
----
-
-## Typography
-
-- Headings / big numbers: `font-heading font-bold tracking-tight`.
-- Display numerals: add the `numeral` class (`tabular-nums` + tight tracking). Always on scores, counts, money, dates.
-- Body: `text-sm`. Muted/meta: `text-xs text-muted-foreground`.
-- Section eyebrow: `text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground/60`.
-
----
-
-## Patterns
-
-- **Page shell**: `<div className="space-y-4 pb-6">` → `<PageHeader/>` → bento grid(s).
-- **Inputs**: `w-full bg-background border border-border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring`.
-- **Primary button**: `bg-primary text-primary-foreground rounded-full px-4 py-2 text-sm font-semibold`. Or a tinted action: `style={{ background: "var(--area)" }}` + `text-[oklch(0.2_0.03_264)]`.
-- **Loading**: `Skeleton` with `rounded-3xl` until `convexUserId` and the main query resolve.
-- **Guard queries**: `useQuery(api.x.y, convexUserId ? { userId: convexUserId, … } : "skip")`.
-- **Empty states**: a muted BentoCard with a one-line hint + a link to the relevant report.
-
----
-
-## Banned
-
-- The notebook aesthetic (serif headings, ruled `writing-lines`/`notebook-lines`, cream backgrounds). These CSS classes are now no-ops.
-- Mixing icon libraries. Hardcoded grays. Card chrome built by hand instead of `BentoCard`.
+Use the browser checks documented in README.md. Check desktop and phone widths, keyboard navigation, graph labels, table scrolling, saved responses, error recovery and the transition between the journal and graph.

@@ -2,13 +2,13 @@
 
 import { useState, useRef } from "react";
 import { useMutation, useAction } from "convex/react";
+import { useReportDraft, clearDraft } from "./ReportDraft";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { toast } from "sonner";
 import { todayString } from "@/lib/utils";
-import { Plus, Trash2, CheckCircle, XCircle, ArrowRight, Target, AlertTriangle } from "lucide-react";
+import { Plus, Trash2, CheckCircle, XCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { motion, AnimatePresence } from "motion/react";
 import { useWorkspaceDialog } from "@/hooks/useWorkspaceDialog";
 import { ReportSettings } from "./ReportSettings";
 import {
@@ -96,12 +96,7 @@ function JournalSection({
   children: React.ReactNode;
 }) {
   return (
-    <motion.div
-      className="space-y-5 py-8 border-t border-border/30 first:border-t-0 first:pt-0"
-      initial={{ opacity: 0, y: 12 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.18 }}
-    >
+    <div className="space-y-5 py-8 border-t border-border/30 first:border-t-0 first:pt-0">
       <div>
         <span className="text-[10px] font-semibold tracking-[0.18em] text-muted-foreground/35 uppercase">
           {String(number).padStart(2, "0")}
@@ -109,7 +104,7 @@ function JournalSection({
         <p className="font-heading text-[1.15rem] font-medium leading-snug text-foreground mt-1.5">{title}</p>
       </div>
       {children}
-    </motion.div>
+    </div>
   );
 }
 
@@ -148,162 +143,8 @@ type GoalHealthResult = {
   encouragement: string;
 };
 
-// ── Goal Health Panel ──────────────────────────────────────────────────────
-
-function GoalHealthPanel({
-  result,
-  loading,
-  onContinue,
-}: {
-  result: GoalHealthResult | null;
-  loading: boolean;
-  onContinue: () => void;
-}) {
-  return (
-    <motion.div
-      key="goal-health"
-      initial={{ opacity: 0, y: 24 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: -16 }}
-      transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
-      className="min-h-[420px] flex flex-col gap-8"
-    >
-      {/* Saved header */}
-      <div className="flex items-center gap-2.5">
-        <motion.div
-          initial={{ scale: 0.6, opacity: 0 }}
-          animate={{ scale: 1, opacity: 1 }}
-          transition={{ delay: 0.15, duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
-        >
-          <CheckCircle className="w-5 h-5 text-emerald-500" />
-        </motion.div>
-        <span className="text-sm font-medium text-emerald-600 dark:text-emerald-400">Report saved</span>
-      </div>
-
-      {/* Loading skeleton */}
-      {loading && (
-        <div className="space-y-4">
-          <div className="text-xs font-semibold uppercase tracking-widest text-muted-foreground/40 mb-4">
-            Analyzing your goals…
-          </div>
-          {[1, 2, 3].map((i) => (
-            <motion.div
-              key={i}
-              className="h-10 rounded-xl bg-muted/40"
-              animate={{ opacity: [0.4, 0.7, 0.4] }}
-              transition={{ duration: 1.4, repeat: Infinity, delay: i * 0.15 }}
-            />
-          ))}
-        </div>
-      )}
-
-      {/* Results */}
-      {!loading && result && (
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ duration: 0.35, delay: 0.1 }}
-          className="space-y-7"
-        >
-          {/* Goals touched */}
-          {result.touched.length > 0 && (
-            <div className="space-y-3">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground/45">
-                Worked on today
-              </p>
-              <div className="space-y-2">
-                {result.touched.map((item, i) => (
-                  <motion.div
-                    key={i}
-                    initial={{ opacity: 0, x: -10 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    transition={{ delay: 0.05 * i, duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
-                    className="flex items-start gap-3 py-2.5 px-3.5 rounded-xl bg-emerald-500/7 border border-emerald-500/15"
-                  >
-                    <Target className="w-3.5 h-3.5 text-emerald-500 mt-0.5 shrink-0" />
-                    <div className="min-w-0">
-                      <p className="text-[13px] font-medium text-foreground leading-snug">{item.goalTitle}</p>
-                      {item.evidence && (
-                        <p className="text-[11px] text-muted-foreground/60 mt-0.5 leading-snug">
-                          {item.evidence}
-                        </p>
-                      )}
-                    </div>
-                  </motion.div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Goals going dark */}
-          {result.dark.length > 0 && (
-            <div className="space-y-3">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground/45">
-                Going quiet
-              </p>
-              <div className="space-y-2">
-                {result.dark.map((goalTitle, i) => (
-                  <motion.div
-                    key={i}
-                    initial={{ opacity: 0, x: -10 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    transition={{ delay: 0.05 * i + 0.1, duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
-                    className="flex items-center gap-3 py-2.5 px-3.5 rounded-xl bg-amber-500/7 border border-amber-500/15"
-                  >
-                    <AlertTriangle className="w-3.5 h-3.5 text-amber-500 shrink-0" />
-                    <p className="text-[13px] font-medium text-foreground leading-snug">{goalTitle}</p>
-                  </motion.div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* No goals matched at all */}
-          {result.touched.length === 0 && result.dark.length === 0 && (
-            <p className="text-sm text-muted-foreground/60">
-              No active goals were matched in today&apos;s report.
-            </p>
-          )}
-
-          {/* Encouragement */}
-          {result.encouragement && (
-            <motion.p
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ delay: 0.3, duration: 0.5 }}
-              className="text-[15px] italic text-muted-foreground leading-relaxed border-l-2 border-primary/20 pl-4"
-            >
-              {result.encouragement}
-            </motion.p>
-          )}
-        </motion.div>
-      )}
-
-      {/* Continue button */}
-      {!loading && (
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ delay: loading ? 0 : 0.5, duration: 0.4 }}
-          className="mt-auto pt-2"
-        >
-          <motion.button
-            type="button"
-            onClick={onContinue}
-            whileTap={{ scale: 0.98 }}
-            className="w-full flex items-center justify-center gap-2 py-4 rounded-2xl bg-foreground text-background font-heading text-[15px] font-medium hover:bg-foreground/90 transition-colors"
-          >
-            Continue
-            <ArrowRight className="w-4 h-4" />
-          </motion.button>
-        </motion.div>
-      )}
-    </motion.div>
-  );
-}
-
-// ── Main form ──────────────────────────────────────────────────────────────
-
+// A successful write must never depend on a coaching action. Keep the editor
+// mounted and attach advice only to the revision that requested it.
 const DRAFT_KEY_PREFIX = "dailyreport-draft-";
 
 export function DailyReportForm({
@@ -317,73 +158,113 @@ export function DailyReportForm({
   onSuccess?: () => void;
   date?: string;
 }) {
-  const draftKey = DRAFT_KEY_PREFIX + userId + "-" + (dateProp ?? todayString());
+  const reportDate = dateProp ?? todayString();
+  const draftKey = DRAFT_KEY_PREFIX + userId + "-" + reportDate;
   const [saving, setSaving] = useState(false);
-  const [loadingHealth, setLoadingHealth] = useState(false);
-  const [goalHealth, setGoalHealth] = useState<GoalHealthResult | null>(null);
+  const [status, setStatus] = useState<"idle" | "saved" | "failed" | "edited">("idle");
+  const [analysis, setAnalysis] = useState<GoalHealthResult | null>(null);
+  const [note, setNote] = useState("");
+  const [analyzing, setAnalyzing] = useState(false);
+  const version = useRef(0);
+  const writing = useRef(false);
   const submitDaily = useMutation(api.reports.submitDaily);
-  const analyzeGoalHealthAction = useAction(api.ai.analyzeGoalHealth);
+  const analyzeGoals = useAction(api.ai.analyzeGoalHealth);
+  const callback = useAction(api.ai.generateSubmitCallback);
+
+  function dirty() {
+    version.current++;
+    setStatus("edited");
+    setAnalysis(null);
+    setNote("");
+    setAnalyzing(false);
+  }
 
   async function save(r: DailyReportResponses) {
+    if (writing.current) return;
+    writing.current = true;
+    const request = ++version.current;
     setSaving(true);
     try {
-      await submitDaily({
-        userId,
-        date: dateProp ?? todayString(),
-        responses: { ...initialResponses, ...r },
-      });
-      try {
-        localStorage.removeItem(draftKey);
-      } catch {}
-      // Show goal health panel
-      setLoadingHealth(true);
-      const reportText = [
-        r.dayActivity,
-        r.tomorrowPlan,
-        r.emotionalDrain,
-        ...r.problemsSolvedToday,
-        ...r.problemsToSolve.map((p) => `${p.title} ${p.solutions}`),
-        ...r.dailyGoals,
-      ].join(" ");
-      analyzeGoalHealthAction({ userId, reportText })
-        .then((result) => {
-          setGoalHealth(result);
-          setLoadingHealth(false);
-        })
-        .catch(() => {
-          setLoadingHealth(false);
-          onSuccess?.();
-        });
+      await submitDaily({ userId, date: reportDate, responses: { ...initialResponses, ...r } });
     } catch {
-      toast.error("Failed to save. Please try again.");
+      setStatus("failed");
+      return;
     } finally {
+      writing.current = false;
       setSaving(false);
     }
+    if (request !== version.current) return;
+    clearDraft(draftKey);
+    setStatus("saved");
+    setNote("");
+    setAnalysis(null);
+    onSuccess?.();
+    if (onSuccess) return;
+    const reportText = [
+      r.dayActivity,
+      r.tomorrowPlan,
+      r.emotionalDrain,
+      ...r.problemsSolvedToday,
+      ...r.problemsToSolve.map((p) => p.title + " " + p.solutions),
+      ...r.dailyGoals,
+    ]
+      .filter(Boolean)
+      .join(" ");
+    setAnalyzing(true);
+    void Promise.allSettled([
+      analyzeGoals({ userId, reportText }),
+      callback({ userId, reportText, date: reportDate }),
+    ]).then(([goals, message]) => {
+      if (request !== version.current) return;
+      if (goals.status === "fulfilled") setAnalysis(goals.value);
+      if (message.status === "fulfilled") setNote(message.value);
+      setAnalyzing(false);
+    });
   }
-
-  // ── Render ────────────────────────────────────────────────────────────────
-
-  // Show goal health panel while loading or after result arrives
-  if (loadingHealth || goalHealth) {
-    return (
-      <AnimatePresence mode="wait">
-        <GoalHealthPanel result={goalHealth} loading={loadingHealth} onContinue={() => onSuccess?.()} />
-      </AnimatePresence>
-    );
-  }
-
   return (
-    <ReportEditor
-      initialResponses={initialResponses}
-      draftKey={draftKey}
-      layoutKey={"reports-quest:questions:v1:" + userId}
-      saving={saving}
-      save={save}
-    />
+    <>
+      <ReportEditor
+        initialResponses={initialResponses}
+        draftKey={draftKey}
+        layoutKey={"reports-quest:questions:v1:" + userId}
+        saving={saving}
+        save={save}
+        onDirty={dirty}
+        saved={status === "saved"}
+      />
+      {status === "edited" && !saving && (
+        <p className="mt-4 text-sm text-muted-foreground">Unsaved changes</p>
+      )}
+      {status === "failed" && (
+        <p role="alert" className="mt-4 text-sm text-neutral-300">
+          Could not save this report. Your answers are still here. Please try again.
+        </p>
+      )}
+      {status === "saved" && (
+        <section className="saveReceipt">
+          <p role="status">Report saved · {reportDate}</p>
+          {analyzing && <small>Checking goals…</small>}
+          {(analysis || note) && (
+            <details>
+              <summary>Reflection and goals</summary>
+              {note && <p>{note}</p>}
+              {analysis?.touched.map((g, i) => (
+                <p key={i}>
+                  <b>{g.goalTitle}</b> · {g.evidence}
+                </p>
+              ))}
+              {!!analysis?.dark.length && <p>Other active goals · {analysis.dark.join(", ")}</p>}
+              {analysis?.encouragement && <p>{analysis.encouragement}</p>}
+            </details>
+          )}
+        </section>
+      )}
+    </>
   );
 }
-
 export function ReportEditor({
+  onDirty,
+  saved = false,
   initialResponses,
   draftKey,
   layoutKey,
@@ -396,6 +277,8 @@ export function ReportEditor({
   layoutKey?: string;
   saving?: boolean;
   save: (r: DailyReportResponses) => void;
+  onDirty?: () => void;
+  saved?: boolean;
   preview?: boolean;
 }) {
   const top = useRef<HTMLDivElement>(null);
@@ -426,27 +309,16 @@ export function ReportEditor({
       top.current?.querySelector<HTMLElement>("[data-active='true']")?.focus({ preventScroll: true });
     });
   }
-  const isFreshForm = !initialResponses;
-
-  const [r, setR] = useState<DailyReportResponses>(() => {
-    if (initialResponses) return hydrateResponses(initialResponses);
-    if (!draftKey) return defaultResponses();
-    try {
-      const saved = localStorage.getItem(draftKey);
-      if (saved) return hydrateResponses(JSON.parse(saved));
-    } catch {}
-    return defaultResponses();
-  });
+  const {
+    data: r,
+    update: change,
+    prompt,
+    storageError,
+  } = useReportDraft(draftKey, initialResponses, hydrateResponses, defaultResponses, onDirty);
+  if (prompt) return prompt;
 
   function set<K extends keyof DailyReportResponses>(key: K, value: DailyReportResponses[K]) {
-    const next = { ...r, [key]: value };
-    setR(next);
-    if (!isFreshForm || !draftKey) return;
-    try {
-      localStorage.setItem(draftKey, JSON.stringify(next));
-    } catch {
-      warn(true);
-    }
+    change({ ...r, [key]: value });
   }
 
   // ── Field helpers ─────────────────────────────────────────────────────────
@@ -858,7 +730,7 @@ export function ReportEditor({
               Customize questions
             </button>
           </div>
-          {volatile && (
+          {(volatile || storageError) && (
             <p role="status" className="text-sm text-amber-200">
               Browser storage is off. Submit before leaving this page.
             </p>
@@ -926,7 +798,7 @@ export function ReportEditor({
                   ? "Saving…"
                   : preview
                     ? "Preview report"
-                    : initialResponses
+                    : initialResponses || saved
                       ? "Update report"
                       : "Save report"}
             </button>

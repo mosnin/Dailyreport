@@ -30,6 +30,9 @@ export default function TodayPage() {
     api.reports.getCalendarData,
     convexUserId ? { userId: convexUserId, year: day.getFullYear(), month: day.getMonth() } : "skip",
   );
+  const start = subDays(day,6);
+  const priorMonth=useQuery(api.reports.getCalendarData,
+    convexUserId && start.getMonth()!==day.getMonth()?{userId:convexUserId,year:start.getFullYear(),month:start.getMonth()}:"skip");
   const recent = useQuery(api.trackers.getSeries, convexUserId ? { userId: convexUserId, days: 7 } : "skip");
   const fields = useLearningFields(user?.id);
   const checklist = useQuery(
@@ -80,6 +83,7 @@ export default function TodayPage() {
   const trackers = overview?.trackers ?? [];
   const completedIds: string[] = ritualLog?.completedIds ?? [];
   const { reportDone, streak } = todayStatus;
+  const entries = {...priorMonth?.daily,...week?.daily} as Record<string, boolean>;
   const items: Item[] = [
     {
       id: "report",
@@ -88,7 +92,7 @@ export default function TodayPage() {
       score: null,
       samples: week
         ? Array.from({ length: 7 }, (_, idx) =>
-            (week.daily as Record<string, boolean>)[format(subDays(day, 6 - idx), "yyyy-MM-dd")] ? 100 : null,
+            entries[format(subDays(day, 6 - idx), "yyyy-MM-dd")] ? 100 : null,
           )
         : [],
       color: "#96d0ff",

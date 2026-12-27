@@ -40,22 +40,3 @@ export function setStillBackground(value: boolean) {
   window.dispatchEvent(new Event(changed));
   return temporary === undefined;
 }
-
-let graphics: boolean | undefined;
-function supported() {
-  if (still() || window.matchMedia(media).matches) return false;
-  if (graphics === undefined) {
-    try {
-      const context = document.createElement("canvas").getContext("webgl2");
-      graphics = Boolean(context);
-      context?.getExtension("WEBGL_lose_context")?.loseContext();
-    } catch {
-      graphics = false;
-    }
-  }
-  return graphics;
-}
-// Respect the system preference even when the device setting is left at its default.
-export function useBackdropMotion() {
-  return useSyncExternalStore(listen, supported, () => false);
-}

@@ -1,0 +1,402 @@
+.reportsApp {
+  min-height: 100dvh;
+  background: #000;
+  color: #eee;
+  font-size: 14px;
+  letter-spacing: -0.013em;
+  --q-gap: 16px;
+}
+.reportsApp :where([class*="rounded-"]):not(.rounded-full) {
+  border-radius: 4px;
+}
+.reportsApp :is(.rounded-2xl, .rounded-3xl, .rounded-xl) {
+  border-radius: 4px;
+}
+.reportsApp :where(.shadow-lg, .shadow-xl, .shadow-2xl, .shadow-sm) {
+  box-shadow: none;
+}
+.reportsApp
+  :is(
+    .text-emerald-300,
+    .text-emerald-400,
+    .text-green-400,
+    .text-blue-300,
+    .text-sky-400,
+    .text-amber-400,
+    .text-indigo-400,
+    .text-violet-400,
+    .text-blue-400,
+    .text-pink-400
+  ) {
+  color: #d2d2d2;
+}
+.reportsApp :where(textarea, input, select) {
+  border-radius: 3px;
+}
+.reportsApp :where(button, a) {
+  -webkit-tap-highlight-color: transparent;
+}
+.reportsApp :where(button, summary):not(:disabled) {
+  cursor: pointer;
+}
+.reportsApp :where(section[id], .reflection-editor, [data-report-id]) {
+  scroll-margin-top: 112px;
+}
+.reportBar {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  height: 58px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  padding: 0 18px;
+  font-size: 13px;
+  line-height: 1.5;
+  background: #000;
+  color: #999;
+  border-bottom: 1px solid #181818;
+}
+.reportBar :is(div, nav, a, button) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.reportBar :is(a, button) {
+  color: inherit;
+  min-height: 33px;
+  font-weight: 410;
+}
+.reportBar :is(a, button):hover,
+.reportBar [aria-current="page"] {
+  color: #fafafa;
+}
+.reportBar .reportBrand {
+  justify-content: flex-start;
+  gap: 12px;
+  color: #f4f4f5;
+}
+.reportBar .reportBrand a {
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: -0.028em;
+}
+.reportBar .reportBrand small {
+  font-size: 11px;
+  color: #8d8d8d;
+}
+.reportBar .reportBrand button {
+  width: 30px;
+  justify-content: center;
+  color: #b8b8b8;
+}
+.reportBar svg {
+  height: 16px;
+  width: 16px;
+  stroke-width: 1.65;
+  flex-shrink: 0;
+}
+.reportBar .reportBrand button svg {
+  width: 21px;
+  height: 21px;
+}
+.reportBar > nav {
+  gap: 25px;
+}
+.reportBar .reportActions {
+  justify-content: flex-end;
+  gap: 9px;
+  color: #c4c4c4;
+}
+.reportBar .reportActions :is(a, button) {
+  justify-content: center;
+  min-width: 31px;
+}
+.reportBar .reportActions a:first-child {
+  margin-right: 11px;
+}
+.reportBar .reportIndex {
+  position: absolute;
+  display: block;
+  inset: 51px auto auto 14px;
+  width: min(270px, calc(100% - 28px));
+  padding: 6px;
+  background: #080808;
+  border: 1px solid #2a2a2a;
+  max-height: calc(100dvh - 63px);
+  border-radius: 5px;
+  overflow-y: auto;
+  color: #cecece;
+}
+.reportIndex div {
+  display: block;
+}
+.reportIndex :is(a, button) {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 5px 9px;
+  min-height: 34px;
+  width: 100%;
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+}
+.reportIndex :is(a, button):hover,
+.reportIndex [aria-current="page"] {
+  background: #161616;
+  border-radius: 3px;
+}
+.reportIndex small {
+  display: block;
+  font-weight: 450;
+  margin: 10px;
+  color: #999;
+  font-size: 12px;
+}
+.exampleEditor {
+  margin: 0 auto 32px;
+  max-width: 760px;
+  padding: 20px 0 32px;
+  border-bottom: 1px solid #222;
+}
+.exampleEditor h3 {
+  font-size: 23px;
+  font-weight: 520;
+  letter-spacing: -0.04em;
+}
+.exampleEditor > p {
+  font-size: 13px;
+  color: #bbb;
+}
+.q-action,
+.q-layout {
+  font-size: 13px;
+  font-weight: 500;
+  min-height: 34px;
+}
+.q-switch {
+  padding: 2px;
+  background: #000;
+}
+.q-switch > * {
+  font-size: 12px;
+  min-height: 28px;
+  padding: 4px 10px;
+}
+.q-layout,
+.quest-editor,
+.quest-editor footer,
+.quest-editor select,
+.quest-editor input,
+.tracker-edit input,
+.tracker-edit select {
+  background: #050505;
+}
+.quest-editor {
+  border-radius: 4px;
+}
+.q-selected .q-status {
+  color: #c6c6c6 !important;
+}
+.quest .q-label {
+  font-size: 11.5px;
+  font-weight: 420;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.quest h1,
+.quest h2,
+.quest h3 {
+  font-weight: 520;
+  letter-spacing: -0.033em;
+}
+.quest .q-tracker,
+.quest .quest-list span,
+.quest .q-week {
+  font-variant-numeric: tabular-nums;
+}
+.reportsApp .quest-list,
+.reportsApp .q-tracker-table,
+.reportsApp .q-selected {
+  filter: grayscale(1);
+}
+.reportsApp .quest-list button {
+  background: #000;
+  border-radius: 2px;
+}
+.reportsApp .quest-list button:hover,
+.reportsApp .quest-list button[aria-pressed="true"] {
+  background: #101010;
+}
+.reportsApp .quest-list strong {
+  font-size: 14px;
+  font-weight: 500;
+}
+.reportsApp .q-week span {
+  border-radius: 0;
+}
+@media (max-width: 930px) {
+  .reportBar > nav {
+    gap: 14px;
+  }
+  .reportBar .reportActions {
+    gap: 2px;
+  }
+  .reportBar {
+    padding: 0 12px;
+  }
+  .reportBar .reportActions a:first-child {
+    margin-right: 5px;
+  }
+}
+@media (max-width: 775px) {
+  .reportBar {
+    height: 91px;
+    grid-template-rows: 50px 40px;
+    grid-template-columns: 1fr auto;
+  }
+  .reportBar > nav {
+    grid-column: 1/-1;
+    grid-row: 2;
+    justify-content: center;
+    gap: 22px;
+    font-size: 12px;
+  }
+  .reportBar .reportActions {
+    grid-row: 1;
+    grid-column: 2;
+    font-size: 12px;
+  }
+  .reportBar .reportBrand {
+    gap: 6px;
+  }
+  .reportBar .reportBrand a {
+    font-size: 13px;
+  }
+  .reportBar .reportIndex {
+    top: 48px;
+  }
+  .reportBar .reportActions :is(a, button) {
+    min-width: 34px;
+    min-height: 36px;
+  }
+  .exampleEditor {
+    padding: 6px 0 14px;
+  }
+  .reportsApp input,
+  .reportsApp textarea {
+    font-size: 16px;
+  }
+}
+@media (max-width: 375px) {
+  .reportBar > nav {
+    gap: 13px;
+  }
+  .reportBar :is(a, button) {
+    gap: 4px;
+  }
+  .reportBar .reportActions a:first-child {
+    margin-right: 0;
+  }
+}
+.reportSheet {
+  max-width: 764px;
+  margin: 0 auto;
+  padding: 26px 0;
+}
+.reportSheet > header {
+  display: flex;
+  gap: 15px;
+  justify-content: space-between;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  padding-bottom: 22px;
+  margin-bottom: 20px;
+  border-bottom: 1px solid #242424;
+}
+.reportSheet > header span,
+.dateControls {
+  font-size: 12px;
+  font-weight: 410;
+  color: #a4a4a4;
+  font-variant-numeric: tabular-nums;
+}
+.reportSheet h1 {
+  font-size: clamp(24px, 2.1vw, 30px);
+  line-height: 1.25;
+  letter-spacing: -0.045em;
+  font-weight: 535;
+  margin-top: 6px;
+}
+.dateControls {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+.dateControls > a,
+.dateControls > button {
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+}
+.dateControls svg {
+  width: 15px;
+  height: 15px;
+}
+.dateControls input {
+  padding: 5px 8px;
+  color: #ddd;
+  background: #000;
+  border: 1px solid #262626;
+  min-width: 0;
+}
+.dateControls button[disabled] {
+  opacity: 0.34;
+}
+.reportSheet > footer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 17px;
+  flex-wrap: wrap;
+  color: #a4a4a4;
+  font-size: 12px;
+  margin-top: 34px;
+}
+.reportSheet > footer a:hover,
+.dateControls > a:hover {
+  color: #fff;
+}
+.saveReceipt {
+  padding: 16px 0;
+  border-block: 1px solid #292929;
+  margin-top: 20px;
+  display: grid;
+  gap: 8px;
+  font-size: 13px;
+}
+.saveReceipt small,
+.saveReceipt details {
+  color: #aaa;
+}
+.saveReceipt details p {
+  line-height: 1.6;
+  margin-top: 10px;
+}
+@media (max-width: 680px) {
+  .reportSheet {
+    padding-top: 8px;
+  }
+  .reportSheet > header {
+    align-items: flex-start;
+    gap: 12px;
+    flex-direction: column;
+  }
+  .reportSheet .dateControls input {
+    font-size: 14px;
+  }
+  .reportSheet > footer {
+    gap: 12px;
+  }
+}

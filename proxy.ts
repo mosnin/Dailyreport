@@ -1,10 +1,16 @@
 import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
 
-const isPublicRoute = createRouteMatcher(["/", "/explore", "/explore/learn", "/sign-in(.*)", "/sign-up(.*)"]);
+const isPublicRoute = createRouteMatcher([
+  "/",
+  "/explore",
+  "/explore/learn",
+  "/explore/report",
+  "/sign-in(.*)",
+  "/sign-up(.*)",
+]);
 
 const isStaticAsset = createRouteMatcher([
   "/_next/(.*)",
-  "/iq-assets/_next/static/(.*)",
   "/favicon.ico",
   "/sw.js",
   "/manifest.json",
@@ -19,12 +25,19 @@ export default clerkMiddleware(async (auth, req) => {
   // The Learn gateway checks auth() itself and returns a JSON 401.
   if (req.nextUrl.pathname.startsWith("/api/learning/")) return;
   if (!isPublicRoute(req)) {
-    await auth.protect();
+    // Use the first-party form so a saved report link returns to its date.
+    if (req.method === "GET" && !req.nextUrl.pathname.startsWith("/api/")) {
+      const form = new URL("/sign-in", req.url);
+      const destination = req.nextUrl.pathname + req.nextUrl.search;
+      form.searchParams.set("redirect_url", destination.startsWith("//") ? "/learn" : destination);
+      await auth.protect({ unauthenticatedUrl: form.href });
+    } else {
+      await auth.protect();
+    }
   }
 });
 
-// The sample contains no account components or personal data. Public, cacheable
-// Learn assets also need to work without a Clerk browser session.
+// Public samples have no session or account data.
 export const config = {
-  matcher: ["/((?!explore$|explore/learn$|iq-assets/_next/static/|_next/static/|_next/image).*)"],
+  matcher: ["/((?!explore$|explore/learn$|explore/report$|_next/static/|_next/image).*)"],
 };

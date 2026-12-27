@@ -1,12 +1,22 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useMutation } from "convex/react";
+import { useReportDraft, clearDraft } from "./ReportDraft";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { toast } from "sonner";
-import { currentWeekStartString } from "@/lib/utils";
-import { Plus, Trash2, CheckCircle, XCircle } from "lucide-react";
+import { fadeUp } from "@/lib/motion";
+import {
+  Plus,
+  Trash2,
+  CheckCircle,
+  XCircle,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  Sparkles,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
 import { motion, AnimatePresence } from "motion/react";
 
@@ -60,7 +70,8 @@ function hydrateResponses(raw: Record<string, unknown>): WeeklyReportResponses {
   if (Array.isArray(raw.weeklyGoals)) d.weeklyGoals = raw.weeklyGoals as string[];
   if (typeof raw.emotionalDrain === "string") d.emotionalDrain = raw.emotionalDrain;
   if (Array.isArray(raw.problemsToSolve)) d.problemsToSolve = raw.problemsToSolve as Problem[];
-  if (Array.isArray(raw.problemsSolvedThisWeek)) d.problemsSolvedThisWeek = raw.problemsSolvedThisWeek as string[];
+  if (Array.isArray(raw.problemsSolvedThisWeek))
+    d.problemsSolvedThisWeek = raw.problemsSolvedThisWeek as string[];
   if (typeof raw.didAffirmations === "boolean" || raw.didAffirmations === null)
     d.didAffirmations = raw.didAffirmations as boolean | null;
   if (typeof raw.nextWeekPlan === "string") d.nextWeekPlan = raw.nextWeekPlan;
@@ -73,7 +84,15 @@ function wordCount(text: string): number {
 
 // ── Journal section header ─────────────────────────────────────────────────
 
-function JournalSection({ number, title, children }: { number: number; title: string; children: React.ReactNode }) {
+function JournalSection({
+  number,
+  title,
+  children,
+}: {
+  number: number;
+  title: string;
+  children: React.ReactNode;
+}) {
   return (
     <motion.div
       className="space-y-5 py-9 border-t border-border/30 first:border-t-0 first:pt-0"
@@ -85,9 +104,7 @@ function JournalSection({ number, title, children }: { number: number; title: st
         <span className="text-[10px] font-semibold tracking-[0.18em] text-muted-foreground/35 uppercase">
           {String(number).padStart(2, "0")}
         </span>
-        <p className="font-heading text-[1.15rem] font-medium leading-snug text-foreground mt-1.5">
-          {title}
-        </p>
+        <p className="font-heading text-[1.15rem] font-medium leading-snug text-foreground mt-1.5">{title}</p>
       </div>
       {children}
     </motion.div>
@@ -96,7 +113,12 @@ function JournalSection({ number, title, children }: { number: number; title: st
 
 // ── Notebook textarea ──────────────────────────────────────────────────────
 
-function NoteTextarea({ value, onChange, placeholder, minHeight = 120 }: {
+function NoteTextarea({
+  value,
+  onChange,
+  placeholder,
+  minHeight = 120,
+}: {
   value: string;
   onChange: (v: string) => void;
   placeholder: string;
@@ -115,76 +137,129 @@ function NoteTextarea({ value, onChange, placeholder, minHeight = 120 }: {
 
 // ── Main form ──────────────────────────────────────────────────────────────
 
+function WeekDraftCard({
+  bullets,
+  onUseBullet,
+  activity,
+}: {
+  bullets: string[];
+  onUseBullet: (bullet: string, index: number) => void;
+  activity: string;
+}) {
+  const [open, setOpen] = useState(true);
+
+  return (
+    <motion.div {...fadeUp(0.04)} className="mb-7">
+      <div className="bg-muted/40 rounded-xl border border-border/30 overflow-hidden">
+        <button
+          type="button"
+          onClick={() => setOpen((v) => !v)}
+          className="w-full flex items-center justify-between px-4 py-3 gap-2 hover:bg-muted/60 transition-colors"
+        >
+          <span className="flex items-center gap-2">
+            <Sparkles className="w-3.5 h-3.5 text-indigo-400" />
+            <span className="text-[10px] font-semibold tracking-[0.18em] uppercase text-muted-foreground/60">
+              AI draft · tap a bullet to use
+            </span>
+          </span>
+          {open ? (
+            <ChevronUp className="w-3.5 h-3.5 text-muted-foreground/50" />
+          ) : (
+            <ChevronDown className="w-3.5 h-3.5 text-muted-foreground/50" />
+          )}
+        </button>
+        <AnimatePresence initial={false}>
+          {open && (
+            <motion.div
+              key="draft-body"
+              initial={{ height: 0, opacity: 0 }}
+              animate={{ height: "auto", opacity: 1 }}
+              exit={{ height: 0, opacity: 0 }}
+              transition={{ duration: 0.2 }}
+              className="overflow-hidden"
+            >
+              <ul className="px-4 pb-4 space-y-2">
+                {bullets.map((bullet, i) => {
+                  const used = activity.split("\n").some((line) => line.trim() === "• " + bullet);
+                  return (
+                    <li key={i}>
+                      <button
+                        type="button"
+                        onClick={() => !used && onUseBullet(bullet, i)}
+                        disabled={used}
+                        className={cn(
+                          "w-full text-left text-sm px-3 py-2 rounded-lg border transition-all",
+                          used
+                            ? "border-emerald-500/30 bg-emerald-500/5 text-muted-foreground/50 cursor-default"
+                            : "border-border/40 bg-background/60 hover:bg-background hover:border-indigo-400/40 hover:text-foreground text-muted-foreground cursor-pointer",
+                        )}
+                      >
+                        <span className="flex items-start gap-2">
+                          {used ? (
+                            <CheckCircle2 className="w-3.5 h-3.5 mt-0.5 text-emerald-500 shrink-0" />
+                          ) : (
+                            <span className="w-3.5 h-3.5 mt-0.5 shrink-0 flex items-center justify-center text-[10px] text-muted-foreground/40">
+                              {i + 1}
+                            </span>
+                          )}
+                          {bullet}
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
+    </motion.div>
+  );
+}
+
 const DRAFT_KEY_PREFIX = "weeklyreport-draft-";
 
 export function WeeklyReportForm({
+  weekStart,
   userId,
   initialResponses,
   draftBullets,
 }: {
+  weekStart: string;
   userId: Id<"users">;
   initialResponses?: Record<string, unknown>;
   draftBullets?: string[];
 }) {
-  const weekStart = currentWeekStartString();
-  const draftKey = `${DRAFT_KEY_PREFIX}${weekStart}`;
-  const isFreshForm = !initialResponses;
-
-  const [r, setR] = useState<WeeklyReportResponses>(() => {
-    if (initialResponses) return hydrateResponses(initialResponses);
-    try {
-      const saved = localStorage.getItem(draftKey);
-      if (saved) return hydrateResponses(JSON.parse(saved));
-    } catch {}
-    return defaultResponses();
-  });
-
+  const draftKey = `${DRAFT_KEY_PREFIX}${userId}-${weekStart}`;
+  const {
+    data: r,
+    update: change,
+    prompt,
+    storageError,
+  } = useReportDraft(draftKey, initialResponses, hydrateResponses, defaultResponses);
   const [saving, setSaving] = useState(false);
   const submitWeekly = useMutation(api.reports.submitWeekly);
-
-  // Autosave draft to localStorage on every change (fresh forms only)
-  useEffect(() => {
-    if (!isFreshForm) return;
-    try {
-      localStorage.setItem(draftKey, JSON.stringify(r));
-    } catch {}
-  }, [r, isFreshForm, draftKey]);
-
-  // Append newly clicked draft bullets into Q1 (weekActivity)
-  const [prevBulletsLen, setPrevBulletsLen] = useState(0);
-  useEffect(() => {
-    if (!draftBullets || draftBullets.length === 0) return;
-    if (draftBullets.length > prevBulletsLen) {
-      const newBullet = draftBullets[draftBullets.length - 1];
-      setPrevBulletsLen(draftBullets.length);
-      setR((prev) => ({
-        ...prev,
-        weekActivity: prev.weekActivity
-          ? `${prev.weekActivity}\n• ${newBullet}`
-          : `• ${newBullet}`,
-      }));
-    }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [draftBullets]);
+  if (prompt) return prompt;
 
   function set<K extends keyof WeeklyReportResponses>(key: K, value: WeeklyReportResponses[K]) {
-    setR((prev) => ({ ...prev, [key]: value }));
+    change({ ...r, [key]: value });
   }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (saving) return;
     if (!r.weekActivity.trim()) {
-      toast.error("Q1 is required - describe how you spent your week.");
+      toast.error("Describe how you spent your week.");
       return;
     }
     if (!r.nextWeekPlan.trim()) {
-      toast.error("Q8 is required - write your plan for next week.");
+      toast.error("Write your plan for next week.");
       return;
     }
     setSaving(true);
     try {
-      await submitWeekly({ userId, weekStartDate: weekStart, responses: r });
-      try { localStorage.removeItem(draftKey); } catch {}
+      await submitWeekly({ userId, weekStartDate: weekStart, responses: { ...initialResponses, ...r } });
+      clearDraft(draftKey);
       toast.success("Weekly review saved.");
     } catch {
       toast.error("Failed to save. Please try again.");
@@ -205,12 +280,15 @@ export function WeeklyReportForm({
   function updatePerson(id: string, patch: Partial<PersonMet>) {
     set(
       "peopleMetThisWeek",
-      r.peopleMetThisWeek.map((p) => (p.id === id ? { ...p, ...patch } : p))
+      r.peopleMetThisWeek.map((p) => (p.id === id ? { ...p, ...patch } : p)),
     );
   }
 
   function removePerson(id: string) {
-    set("peopleMetThisWeek", r.peopleMetThisWeek.filter((p) => p.id !== id));
+    set(
+      "peopleMetThisWeek",
+      r.peopleMetThisWeek.filter((p) => p.id !== id),
+    );
   }
 
   function addGoal() {
@@ -218,31 +296,37 @@ export function WeeklyReportForm({
   }
 
   function updateGoal(i: number, val: string) {
-    set("weeklyGoals", r.weeklyGoals.map((g, idx) => (idx === i ? val : g)));
+    set(
+      "weeklyGoals",
+      r.weeklyGoals.map((g, idx) => (idx === i ? val : g)),
+    );
   }
 
   function removeGoal(i: number) {
-    set("weeklyGoals", r.weeklyGoals.filter((_, idx) => idx !== i));
+    set(
+      "weeklyGoals",
+      r.weeklyGoals.filter((_, idx) => idx !== i),
+    );
   }
 
   // ── Q5 helpers ────────────────────────────────────────────────────────────
 
   function addProblem() {
-    set("problemsToSolve", [
-      ...r.problemsToSolve,
-      { id: makeId(), title: "", solutions: "" },
-    ]);
+    set("problemsToSolve", [...r.problemsToSolve, { id: makeId(), title: "", solutions: "" }]);
   }
 
   function updateProblem(id: string, patch: Partial<Problem>) {
     set(
       "problemsToSolve",
-      r.problemsToSolve.map((p) => (p.id === id ? { ...p, ...patch } : p))
+      r.problemsToSolve.map((p) => (p.id === id ? { ...p, ...patch } : p)),
     );
   }
 
   function removeProblem(id: string) {
-    set("problemsToSolve", r.problemsToSolve.filter((p) => p.id !== id));
+    set(
+      "problemsToSolve",
+      r.problemsToSolve.filter((p) => p.id !== id),
+    );
   }
 
   // ── Q6 helpers ────────────────────────────────────────────────────────────
@@ -254,12 +338,15 @@ export function WeeklyReportForm({
   function updateSolvedProblem(i: number, val: string) {
     set(
       "problemsSolvedThisWeek",
-      r.problemsSolvedThisWeek.map((p, idx) => (idx === i ? val : p))
+      r.problemsSolvedThisWeek.map((p, idx) => (idx === i ? val : p)),
     );
   }
 
   function removeSolvedProblem(i: number) {
-    set("problemsSolvedThisWeek", r.problemsSolvedThisWeek.filter((_, idx) => idx !== i));
+    set(
+      "problemsSolvedThisWeek",
+      r.problemsSolvedThisWeek.filter((_, idx) => idx !== i),
+    );
   }
 
   // ── Progress ───────────────────────────────────────────────────────────────
@@ -279,12 +366,22 @@ export function WeeklyReportForm({
   return (
     <AnimatePresence>
       <form onSubmit={handleSubmit} className="space-y-0">
+        {draftBullets && draftBullets.length > 0 && (
+          <WeekDraftCard
+            bullets={draftBullets}
+            activity={r.weekActivity}
+            onUseBullet={(bullet) =>
+              set("weekActivity", [r.weekActivity, "• " + bullet].filter(Boolean).join("\n"))
+            }
+          />
+        )}
 
+        {storageError && <p role="status">Browser storage is off. Save before leaving this page.</p>}
         {/* Progress bar */}
         <div className="mb-8 space-y-2">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-semibold tracking-[0.16em] uppercase text-muted-foreground/40">
-              {filledCount === 5 ? "Ready to close" : `${filledCount} of 5`}
+              {filledCount === 5 ? "Ready to save" : `${filledCount} of 5`}
             </span>
             {filledCount === 5 && (
               <motion.span
@@ -349,7 +446,7 @@ export function WeeklyReportForm({
                           "text-[11px] px-2 py-0.5 rounded-full border transition-colors",
                           person.goalRelated === true
                             ? "bg-emerald-500/15 border-emerald-500/30 text-emerald-600 dark:text-emerald-400"
-                            : "border-border/50 text-muted-foreground/50 hover:border-emerald-400/50"
+                            : "border-border/50 text-muted-foreground/50 hover:border-emerald-400/50",
                         )}
                       >
                         goal
@@ -385,7 +482,8 @@ export function WeeklyReportForm({
             {r.peopleMetThisWeek.length > 0 && (
               <div className="pt-1">
                 <p className="text-[11px] text-muted-foreground/40 tabular-nums">
-                  {r.peopleMetThisWeek.filter((p) => p.goalRelated).length} of {r.peopleMetThisWeek.length} goal-aligned
+                  {r.peopleMetThisWeek.filter((p) => p.goalRelated).length} of {r.peopleMetThisWeek.length}{" "}
+                  goal-aligned
                 </p>
               </div>
             )}
@@ -516,7 +614,7 @@ export function WeeklyReportForm({
                 "flex-1 flex items-center justify-center gap-2 py-3.5 rounded-2xl border text-sm font-medium transition-all",
                 r.didAffirmations === true
                   ? "border-emerald-500/50 bg-emerald-500/8 text-emerald-600 dark:text-emerald-400"
-                  : "border-border/50 text-muted-foreground/60 hover:border-emerald-400/40 hover:text-emerald-600"
+                  : "border-border/50 text-muted-foreground/60 hover:border-emerald-400/40 hover:text-emerald-600",
               )}
             >
               <CheckCircle className="w-4 h-4" />
@@ -529,7 +627,7 @@ export function WeeklyReportForm({
                 "flex-1 flex items-center justify-center gap-2 py-3.5 rounded-2xl border text-sm font-medium transition-all",
                 r.didAffirmations === false
                   ? "border-rose-500/50 bg-rose-500/8 text-rose-600 dark:text-rose-400"
-                  : "border-border/50 text-muted-foreground/60 hover:border-rose-400/40 hover:text-rose-500"
+                  : "border-border/50 text-muted-foreground/60 hover:border-rose-400/40 hover:text-rose-500",
               )}
             >
               <XCircle className="w-4 h-4" />
@@ -568,7 +666,7 @@ export function WeeklyReportForm({
             whileTap={{ scale: 0.98 }}
             className="w-full py-4 rounded-2xl bg-foreground text-background font-heading text-[15px] font-medium hover:bg-foreground/90 transition-colors disabled:opacity-40"
           >
-            {saving ? "Saving…" : initialResponses ? "Update review" : "Close this week"}
+            {saving ? "Saving…" : initialResponses ? "Update review" : "Save review"}
           </motion.button>
         </motion.div>
       </form>

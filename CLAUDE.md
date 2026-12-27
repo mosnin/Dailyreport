@@ -2,29 +2,29 @@
 
 Guidance for Claude Code when working in this repository.
 
-## Design rules (HARD CONSTRAINTS - never violate)
+## Product and design rules
 
-These are absolute and apply to the entire application:
+Applied IQ at reports.quest is a curriculum and evidence workspace with a working Daily Report. The Orbit library is the home screen. The Daily report link opens the journal directly. Keep existing accounts, reports, trackers, scores and routes working through visual changes.
 
-1. **Dark only.** The app is a permanently dark color scheme. The theme is forced dark; do not add light-mode UI or theme toggles.
-2. **Animated background.** The whole app sits on the full-page animated `DitherBackground` (`components/DitherBackground.tsx` wrapping `components/Dither.tsx`). Headers and page surfaces are transparent so it shows through.
-3. **Glass everything.** Every card and surface is a glass element built on `components/GlassSurface.jsx` (used via `components/bento/BentoCard.tsx`). Do not create opaque cards; do not hand-roll card chrome.
-4. **No icons or decorations on cards.** Cards contain zero icons and zero ornamental decoration (no lucide icons, no colored icon chips, no accent dots/gradients). Only text and real data visualizations (charts, score rings, progress bars) are allowed inside cards. Navigation chrome (sidebar/bottom bar/command palette) may keep its icons.
-5. **If an icon is genuinely needed** for decoration anywhere, use `components/GlassIcons.jsx` (ReactBits GlassIcons) - never raw lucide icons as decoration. Pass `items={[{ icon, color, label }]}`.
-6. **Zero em dashes.** Never use an em dash or en dash anywhere in the codebase or copy. Use a hyphen, comma, or rephrase.
-7. **Logged-out landing** uses the `components/Hyperspeed.jsx` (ReactBits Hyperspeed) animation as the hero background. The logged-in app uses the Dither background.
+1. Use solid black, fine rules, flat nodes and compact typography throughout. No glass, gradients, blur, animated page backgrounds, splash screens or light theme.
+2. Use color to distinguish data. Keep controls neutral. Decorative icons and tile chrome are unnecessary.
+3. The curriculum tree runs from field to phase, system, subsystem, objective and evidence. A submitted journal never awards mastery. Keep teaching, practice and flashcards in agents.
+4. Guests see clearly labeled examples. New accounts start without curriculum evidence. Never copy sample grades into an account.
+5. Avoid em and en dashes. Prefer a comma, hyphen or revised wording.
 
-## What this is
-
-**Daily Report** (reports.quest) - a life-tracking web app built around a daily report and user-defined trackers. Users log daily, each tracker is scored, and a composite Life Score (out of 850) surfaces patterns over time. The earlier "Ascend" six-dimension redesign was abandoned - do not reintroduce it.
+## Application
 
 Stack: **Next.js 16 (App Router) + React 19 + Convex + Clerk + Tailwind v4**. Charts via `recharts`. AI via OpenAI (`gpt-4o`). Optional integrations via **Composio** (Google Calendar, Gmail, ClickUp, Trello, …). Deployed on Vercel with `npx convex deploy --cmd 'next build'`.
 
 ## Architecture
 
+- `components/University.tsx` mounts the curriculum in Reports. Its browser code is shared with `mosnin/educate`. Edit the upstream files and run `node scripts/sync-university.mjs` here. Check in the copied code, licenses and manifest. No second checkout is needed in Vercel.
+- `app/api/learning/[resource]/route.ts` accepts the authenticated account's requests. The server in `lib/applied.ts` signs only the requested learning operation and a pseudonymous subject. Do not forward cookies, journal contents or Clerk keys.
+- `components/layout/ReportBar.tsx` provides the journal navigation. Daily and weekly editors preserve the existing Convex contracts. Keep writes independent of optional AI responses.
+
 - `app/(dashboard)/*` - authenticated pages. `app/(auth)/*` - Clerk auth. `app/api/*` - route handlers (Composio connect/sync, billing, push).
 - `convex/` - backend. Schema in `convex/schema.ts`. Domain modules: `reports`, `goals`, `health`, `finances`, `education`, `growth`, `projects`, `checklist`, `affirmations`, `visualizations`, `rituals`, `dreams`, `integrations`, `externalTasks`, `users`, `ai`, `aiInternal`, `lifeScore`, `lifePatterns`, `analytics`, `scores`, `crons`.
-- **`convex/lifeScore.ts`** - the deterministic, weighted "credit-score for your life" engine. `getCurrent` (snapshot of the six areas + composite + trends) and `getSeries` (per-day time series for charts).
+- `convex/trackers.ts` owns user-defined trackers. Legacy reports also use `convex/lifeScore.ts` for their historical area scores.
 - **`convex/lifePatterns.ts`** - AI action that reads across all areas and returns cross-domain patterns.
 - `hooks/`, `lib/` - `lib/areas.ts` (area → color/icon/label), `lib/nav.ts` (single source of truth for navigation), `lib/utils.ts` (dates, `cn`).
 
@@ -33,14 +33,14 @@ Stack: **Next.js 16 (App Router) + React 19 + Convex + Clerk + Tailwind v4**. Ch
 
 ## Design system
 
-Dark-first **bento** system. See `STYLESHEET.md`. Use the primitives in `components/bento/` and chart wrappers in `components/charts/`. Each life area owns a color var (`--health`, `--goals`, `--finance`, `--emotional`, `--progress`, `--execution`). The old notebook aesthetic is removed - don't reintroduce serif/cream/ruled-line styling.
+See `STYLESHEET.md`. Keep report styles scoped to the report layout and graph styles inside `.university`.
 
 ## Conventions
 
 - Pages are client components; guard Convex queries with `convexUserId ? {...} : "skip"`.
-- Validate changes with `npx tsc --noEmit` (the real build gate - ESLint is not build-gating here). Dev: `npm run dev`.
+- Run `npm test`, `npx tsc --noEmit`, `npm run build` and `npm run test:reports`. See the browser prerequisites in README.md. Use `npm run dev` for development.
 - Auth in Convex: check `identity.subject === user.clerkId` before returning user data.
 
 ## Development Branch Convention
 
-Active development happens on feature branches. Push with `git push -u origin <branch-name>` and open a draft PR after pushing a new branch.
+Active development happens on feature branches. Push with `git push -u origin <branch-name>` and open a draft PR against `main` after pushing a new branch. Vercel tracks `main` for production.

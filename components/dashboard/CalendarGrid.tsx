@@ -135,8 +135,7 @@ export function CalendarGrid({
     month: current.getMonth(),
   });
 
-  // @ts-ignore
-  const ritualData = useQuery(api.rituals.getCalendarData as any, {
+  const ritualData = useQuery(api.rituals.getCalendarData, {
     userId,
     year: current.getFullYear(),
     month: current.getMonth(),
@@ -186,6 +185,7 @@ export function CalendarGrid({
         <div className="flex gap-1">
           <motion.button
             whileTap={{ scale: 0.9 }}
+            aria-label="Previous month"
             onClick={() => { setCurrent((d) => new Date(d.getFullYear(), d.getMonth() - 1)); if (!isControlled) setInternalSelectedDate(null); }}
             className="p-1.5 rounded-lg hover:bg-accent transition-colors"
           >
@@ -193,6 +193,7 @@ export function CalendarGrid({
           </motion.button>
           <motion.button
             whileTap={{ scale: 0.9 }}
+            aria-label="Next month"
             onClick={() => { setCurrent((d) => new Date(d.getFullYear(), d.getMonth() + 1)); if (!isControlled) setInternalSelectedDate(null); }}
             className="p-1.5 rounded-lg hover:bg-accent transition-colors"
           >
@@ -232,6 +233,8 @@ export function CalendarGrid({
               <motion.button
                 key={day.toISOString()}
                 type="button"
+                aria-label={key + " · " + status}
+                aria-pressed={selectedDate === key}
                 onClick={() => handleDayClick(day)}
                 disabled={!isClickable}
                 whileHover={isClickable ? { scale: 1.08 } : {}}

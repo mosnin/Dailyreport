@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useQuery, useMutation } from "convex/react";
+import type { Doc, Id } from "@/convex/_generated/dataModel";
 import { api } from "@/convex/_generated/api";
 import { useConvexUser } from "@/hooks/useConvexUser";
 import { todayString, cn } from "@/lib/utils";
@@ -14,8 +15,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { scoreLabel } from "@/lib/areas";
 
 const ACCENT = "var(--health)";
-const SECTION_LABEL =
-  "text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground/60";
+const SECTION_LABEL = "text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground/60";
 const INPUT =
   "w-full bg-background border border-border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring";
 
@@ -42,7 +42,7 @@ function Scale({
               "h-9 w-9 rounded-xl border text-sm font-semibold numeral transition-colors",
               selected
                 ? "border-transparent text-[oklch(0.2_0.03_264)]"
-                : "border-border text-muted-foreground hover:border-foreground/30 hover:text-foreground"
+                : "border-border text-muted-foreground hover:border-foreground/30 hover:text-foreground",
             )}
             style={selected ? { background: accent } : undefined}
           >
@@ -54,13 +54,7 @@ function Scale({
   );
 }
 
-function Field({
-  label,
-  children,
-}: {
-  label: string;
-  children: React.ReactNode;
-}) {
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <label className="block space-y-1.5">
       <span className="text-xs text-muted-foreground">{label}</span>
@@ -103,52 +97,73 @@ export default function HealthReportPage() {
   const { convexUserId } = useConvexUser();
   const date = todayString();
 
-  const existing = useQuery(
-    api.health.getForDate,
-    convexUserId ? { userId: convexUserId, date } : "skip"
+  const existing = useQuery(api.health.getForDate, convexUserId ? { userId: convexUserId, date } : "skip");
+  // Loading state.
+  if (!convexUserId || existing === undefined) {
+    return (
+      <div className="space-y-4 pb-6">
+        <PageHeader
+          eyebrow="Daily report"
+          title="Health & wellness"
+          subtitle="Log how your body and mind are doing today."
+        />
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+          <Skeleton className="col-span-2 lg:col-span-3 h-72 rounded-3xl" />
+          <Skeleton className="col-span-2 lg:col-span-1 h-72 rounded-3xl" />
+          <Skeleton className="col-span-2 lg:col-span-4 h-56 rounded-3xl" />
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <HealthEntry key={convexUserId + date} convexUserId={convexUserId} date={date} existing={existing} />
   );
-  const lifeScore = useQuery(
-    api.lifeScore.getCurrent,
-    convexUserId ? { userId: convexUserId, windowDays: 30 } : "skip"
-  );
+}
+
+function HealthEntry({
+  convexUserId,
+  date,
+  existing,
+}: {
+  convexUserId: Id<"users">;
+  date: string;
+  existing: Doc<"healthLogs"> | null;
+}) {
+  const lifeScore = useQuery(api.lifeScore.getCurrent, { userId: convexUserId, windowDays: 30 });
   const upsert = useMutation(api.health.upsert);
 
-  const [form, setForm] = useState<State>(EMPTY);
-  const [hydrated, setHydrated] = useState(false);
   const [saving, setSaving] = useState(false);
   const [savedAt, setSavedAt] = useState<number | null>(null);
 
-  // Hydrate local state once the query resolves.
-  useEffect(() => {
-    if (existing === undefined || hydrated) return;
-    const e: any = existing;
-    if (e) {
-      setForm({
-        sleepHours: e.sleepHours != null ? String(e.sleepHours) : "",
-        exerciseMinutes: e.exerciseMinutes != null ? String(e.exerciseMinutes) : "",
-        exerciseType: e.exerciseType ?? "",
-        nutrition: e.nutrition ?? "",
-        water: e.water != null ? String(e.water) : "",
-        weight: e.weight != null ? String(e.weight) : "",
-        energy: e.energy ?? "",
-        mood: e.mood ?? "",
-        stress: e.stress ?? "",
-        win: e.win ?? "",
-        gratitude: e.gratitude ?? "",
-        notes: e.notes ?? "",
-      });
-    }
-    setHydrated(true);
-  }, [existing, hydrated]);
+  const [form, setForm] = useState<State>(() => {
+    const e = existing;
+    if (!e) return EMPTY;
+    return {
+      sleepHours: e.sleepHours != null ? String(e.sleepHours) : "",
+      exerciseMinutes: e.exerciseMinutes != null ? String(e.exerciseMinutes) : "",
+      exerciseType: e.exerciseType ?? "",
+      nutrition: e.nutrition ?? "",
+      water: e.water != null ? String(e.water) : "",
+      weight: e.weight != null ? String(e.weight) : "",
+      energy: e.energy ?? "",
+      mood: e.mood ?? "",
+      stress: e.stress ?? "",
+      win: e.win ?? "",
+      gratitude: e.gratitude ?? "",
+      notes: e.notes ?? "",
+    };
+  });
 
-  const set = <K extends keyof State>(key: K, value: State[K]) =>
+  const set = <K extends keyof State>(key: K, value: State[K]) => {
+    setSavedAt(null);
     setForm((f) => ({ ...f, [key]: value }));
+  };
 
-  const healthArea: any = lifeScore?.areas?.find((a: any) => a.key === "health");
+  const healthArea = lifeScore?.areas?.find((a) => a.key === "health");
   const hasScore = !!healthArea && !healthArea.needsData;
 
   async function handleSave() {
-    if (!convexUserId) return;
     setSaving(true);
 
     const num = (v: string) => {
@@ -183,24 +198,6 @@ export default function HealthReportPage() {
     } finally {
       setSaving(false);
     }
-  }
-
-  // Loading state.
-  if (!convexUserId || existing === undefined) {
-    return (
-      <div className="space-y-4 pb-6">
-        <PageHeader
-          eyebrow="Daily report"
-          title="Health & wellness"
-          subtitle="Log how your body and mind are doing today."
-        />
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-          <Skeleton className="col-span-2 lg:col-span-3 h-72 rounded-3xl" />
-          <Skeleton className="col-span-2 lg:col-span-1 h-72 rounded-3xl" />
-          <Skeleton className="col-span-2 lg:col-span-4 h-56 rounded-3xl" />
-        </div>
-      </div>
-    );
   }
 
   return (
@@ -272,10 +269,7 @@ export default function HealthReportPage() {
 
           <div className="mt-5 space-y-2">
             <span className="text-xs text-muted-foreground">Nutrition (1-10)</span>
-            <Scale
-              value={form.nutrition}
-              onChange={(v) => set("nutrition", v)}
-            />
+            <Scale value={form.nutrition} onChange={(v) => set("nutrition", v)} />
           </div>
         </BentoCard>
 
@@ -320,9 +314,7 @@ export default function HealthReportPage() {
               <Scale value={form.mood} onChange={(v) => set("mood", v)} />
             </div>
             <div className="space-y-2">
-              <span className="text-xs text-muted-foreground">
-                Stress (1-10, higher is worse)
-              </span>
+              <span className="text-xs text-muted-foreground">Stress (1-10, higher is worse)</span>
               <Scale value={form.stress} onChange={(v) => set("stress", v)} />
             </div>
           </div>
@@ -367,7 +359,10 @@ export default function HealthReportPage() {
       {/* Footer save */}
       <div className="sticky bottom-3 z-10 flex items-center justify-end gap-3">
         {savedAt && (
-          <span className="inline-flex items-center rounded-full bg-background/80 backdrop-blur border border-border px-3 py-1.5 text-xs font-medium" style={{ color: ACCENT }}>
+          <span
+            className="inline-flex items-center rounded-full bg-background border border-border px-3 py-1.5 text-xs font-medium"
+            style={{ color: ACCENT }}
+          >
             Saved
           </span>
         )}

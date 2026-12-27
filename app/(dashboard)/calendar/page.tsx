@@ -10,7 +10,7 @@ import { DailyReportForm } from "@/components/reports/DailyReportForm";
 import { Skeleton } from "@/components/ui/skeleton";
 import { motion, AnimatePresence } from "motion/react";
 import { fadeUp } from "@/lib/motion";
-import { format, parseISO, startOfWeek, endOfWeek, differenceInDays } from "date-fns";
+import { format, parseISO, startOfWeek, endOfWeek } from "date-fns";
 import { cn } from "@/lib/utils";
 import Link from "next/link";
 import type { Id } from "@/convex/_generated/dataModel";
@@ -65,11 +65,7 @@ function DailyReportView({ userId, date }: { userId: Id<"users">; date: string }
 
   if (!report) {
     const today = format(new Date(), "yyyy-MM-dd");
-    const daysDiff = differenceInDays(
-      new Date(today + "T12:00:00"),
-      new Date(date + "T12:00:00")
-    );
-    const canCatchUp = daysDiff > 0 && daysDiff <= 7;
+    const canCatchUp = date <= today;
 
     return (
       <div className="flex flex-col items-center justify-center py-16 text-center gap-3">
@@ -326,10 +322,8 @@ function WeeklyReportView({ userId, weekStartDate }: { userId: Id<"users">; week
 // ── Ritual log viewer ─────────────────────────────────────────────────────
 
 function RitualLogView({ userId, date }: { userId: Id<"users">; date: string }) {
-  // @ts-ignore
-  const rituals = useQuery(api.rituals.list as any, { userId }) ?? [];
-  // @ts-ignore
-  const log = useQuery(api.rituals.getLog as any, { userId, date });
+  const rituals = useQuery(api.rituals.list, { userId });
+  const log = useQuery(api.rituals.getLog, { userId, date });
 
   if (rituals === undefined || log === undefined) {
     return (
@@ -339,7 +333,7 @@ function RitualLogView({ userId, date }: { userId: Id<"users">; date: string }) 
     );
   }
 
-  if ((rituals as any[]).length === 0) {
+  if (rituals.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center py-16 text-center gap-3">
         <p className="text-sm text-muted-foreground">No rituals set up yet.</p>
@@ -347,15 +341,15 @@ function RitualLogView({ userId, date }: { userId: Id<"users">; date: string }) 
     );
   }
 
-  const completedIds = new Set<string>((log as any)?.completedIds ?? []);
-  const completed = (rituals as any[]).filter((r) => completedIds.has(r._id)).length;
-  const total = (rituals as any[]).length;
+  const completedIds = new Set<string>(log?.completedIds ?? []);
+  const completed = rituals.filter((r) => completedIds.has(r._id)).length;
+  const total = rituals.length;
 
   return (
     <div className="space-y-4">
       <p className="text-xs text-muted-foreground">{completed} of {total} completed</p>
       <div className="space-y-2">
-        {(rituals as any[]).map((ritual: any) => {
+        {rituals.map((ritual) => {
           const done = completedIds.has(ritual._id);
           return (
             <div key={ritual._id} className="flex items-center gap-3">
@@ -472,7 +466,10 @@ function ReportPanel({ userId, date, isEditable }: { userId: Id<"users">; date: 
               transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
             >
               {tab === "daily" && <DailyReportView userId={userId} date={date} />}
-              {tab === "weekly" && <WeeklyReportView userId={userId} weekStartDate={weekStartDate} />}
+              {tab === "weekly" && <>
+                <Link className="text-sm inline-block underline mb-4" href={"/reports/weekly?date="+weekStartDate}>Open weekly editor</Link>
+                <WeeklyReportView userId={userId} weekStartDate={weekStartDate} />
+              </>}
               {tab === "rituals" && <RitualLogView userId={userId} date={date} />}
             </motion.div>
           )}
@@ -506,7 +503,7 @@ export default function CalendarPage() {
       <PageHeader
         eyebrow="Reflect"
         title="History"
-        subtitle="Select any past day to read your daily report and weekly review."
+        subtitle="Select a day to read or edit your report and see the weekly review."
       />
 
       <div className="grid grid-cols-1 lg:grid-cols-[380px_1fr] gap-6 items-start">
@@ -528,13 +525,7 @@ export default function CalendarPage() {
                 key={selectedDate}
                 userId={convexUserId}
                 date={selectedDate}
-                isEditable={
-                  selectedDate < todayStr &&
-                  differenceInDays(
-                    new Date(todayStr + "T12:00:00"),
-                    new Date(selectedDate + "T12:00:00")
-                  ) <= 7
-                }
+                isEditable={selectedDate <= todayStr}
               />
             ) : (
               <motion.div

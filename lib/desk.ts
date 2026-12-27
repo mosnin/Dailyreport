@@ -12,8 +12,7 @@ export type Item = {
 };
 
 export const defaults = {
-  view: "Graph",
-  finish: "Spheres",
+  view: "List",
   dense: false,
   order: ["Report", "Tracker", "Curriculum", "Practice"],
   hidden: [] as string[],
@@ -34,12 +33,10 @@ export function validOptions(data: Partial<Options> | null): Options {
     order,
     hidden,
     omitted,
-    finish:
-      data.finish && ["Spheres", "Classic", "Flat", "Glass"].includes(data.finish) ? data.finish : "Spheres",
     focus: typeof data.focus === "string" && !omitted.includes(data.focus) ? data.focus : "",
     dense: data.dense === true,
     insights: data.insights !== false,
-    view: data.view === "List" ? "List" : "Graph",
+    view: data.view === "Graph" ? "Graph" : "List",
   };
 }
 export function individuallySelectable(item: Item) {

@@ -263,12 +263,12 @@ export default function SettingsPage() {
             <a className="q-link" href="/reports/daily#questions">Edit questions</a>
           </Row>
           <Row label="Applied IQ" sub="Manage your curriculum, evidence and agents.">
-            <a className="q-link" href="/learn">Open Learn</a>
+            <a className="q-link" href="/learn">Open Applied IQ</a>
           </Row>
           <div className="py-4">
             <div className="flex items-center flex-wrap justify-between gap-3">
-              <span className="text-sm font-medium">Background motion</span>
-              <div className="q-switch" role="group" aria-label="Background motion">
+              <span className="text-sm font-medium">Interface motion</span>
+              <div className="q-switch" role="group" aria-label="Interface motion">
                 {[false, true].map((value) => (
                   <button
                     key={String(value)}
@@ -283,7 +283,7 @@ export default function SettingsPage() {
               </div>
             </div>
             <p className="mt-2 text-xs text-muted-foreground leading-relaxed">
-              System follows your device’s reduced motion setting. Still pauses the backgrounds in this browser.
+              System follows your device’s reduced motion setting. Still reduces transitions in this browser.
             </p>
           </div>
         </BentoCard>
