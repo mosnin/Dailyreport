@@ -3,6 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "theme": "NODE_ENV=production node --env-file-if-exists=.env.local scripts/marketing/build.mjs",
+    "predev": "npm run theme",
+    "prebuild": "npm run theme",
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
@@ -48,6 +51,7 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@types/web-push": "^3.6.4",
+    "acorn": "^8.16.0",
     "convex-test": "0.0.54",
     "esbuild": "0.27.0",
     "eslint": "^9",

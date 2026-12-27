@@ -2,5 +2,5 @@
   "framework": "nextjs",
   "buildCommand": "bash scripts/vercel-build.sh",
   "outputDirectory": ".next",
-  "installCommand": "npm install"
+  "installCommand": "npm install --no-audit --no-fund"
 }
