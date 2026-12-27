@@ -61,7 +61,7 @@ with sync_playwright() as p:
         expect(page.locator(".welcome article strong")).to_have_text("Demonstrated mastery")
         page.locator(".welcome summary").first.click()
         expect(page.locator(".welcome details[open]")).to_have_count(1)
-        link("Explore the full graph").click()
+        link("Explore the sample graph").click()
         print("OK marketing, samples, agents and evidence walkthrough",flush=True)
         canvas=page.locator("canvas[data-renderer]").first
         canvas.wait_for(timeout=60000)

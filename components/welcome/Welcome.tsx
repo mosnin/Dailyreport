@@ -21,7 +21,7 @@ const steps = [
   {
     title: "Map what you know",
     text: "Build a curriculum in Applied IQ. Follow the links between ideas and test yourself on a problem you haven’t seen before.",
-    link: "Explore the graph",
+    link: "Explore a sample graph",
     href: "/explore",
   },
 ];
@@ -104,7 +104,7 @@ export function Welcome() {
           <div>
             <h2>What counts as evidence?</h2>
             <p>Try a sample objective in Applied IQ. Choose an example to see how the evidence changes your assessment.</p>
-            <a href="/explore">Explore the full graph <ArrowUpRight /></a>
+            <a href="/explore">Explore the sample graph <ArrowUpRight /></a>
           </div>
           <Walkthrough />
         </section>

@@ -1,8 +1,2 @@
-import { redirect } from "next/navigation";
-import { sessionToken } from "@/lib/auth-server";
-import { Welcome } from "@/components/welcome/Welcome";
-
-export default async function Home() {
-  if (await sessionToken()) redirect("/today");
-  return <Welcome />;
-}
+// A visit to the public site never loads a signed-in workspace or a curriculum.
+export { Welcome as default } from "@/components/welcome/Welcome";
