@@ -10,7 +10,7 @@ const example = {
 };
 export function ReportExample() {
   const [saved, save] = useState<DailyReportResponses>();
-  const [editing, edit] = useState(false);
+  const [editing, edit] = useState(true);
   const report = saved ?? example;
   return (
     <>
@@ -22,7 +22,9 @@ export function ReportExample() {
       </div>
       {editing ? (
         <div className="mt-5">
-          <p className="mb-4">This sample resets on refresh. Preview entries are never sent to the server.</p>
+          <p className="mb-4">
+            Sample entry. Your changes last until you refresh. Sign in to save your own report.
+          </p>
           <ReportEditor
             initialResponses={report}
             save={(r) => {

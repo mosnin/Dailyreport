@@ -1,27 +1,25 @@
 import type { Metadata, Viewport } from "next";
-import { GeistSans as geist } from "geist/font/sans";
+import "@fontsource-variable/inter";
 import { GeistMono as geistMono } from "geist/font/mono";
 import "./globals.css";
 import "./workspace.css";
+import "./reports.css";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { Toaster } from "@/components/ui/sonner";
 
 export const metadata: Metadata = {
-  title: "reports.quest · Daily Report and Applied IQ",
-  description: "Capture a day, track what matters and map your curriculum with Applied IQ.",
+  title: "Applied IQ",
+  description: "Map a curriculum, examine evidence and write a daily report.",
   manifest: "/manifest.json",
   icons: {
-    icon: [{ url: "/favicon.png", type: "image/png" }],
-    apple: [{ url: "/favicon.png" }],
+    icon: [{ url: "/icon.svg", type: "image/svg+xml" }],
+    apple: [{ url: "/icons/icon-192.png" }],
   },
-  appleWebApp: { capable: true, statusBarStyle: "black-translucent", title: "Daily Report" },
+  appleWebApp: { capable: true, statusBarStyle: "black-translucent", title: "Applied IQ" },
 };
 
 export const viewport: Viewport = {
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#101116" },
-    { media: "(prefers-color-scheme: dark)", color: "#1a1b22" },
-  ],
+  themeColor: "#000000",
   width: "device-width",
   initialScale: 1,
 };
@@ -30,7 +28,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html
       lang="en"
-      className={`dark ${geist.variable} ${geistMono.variable} h-full antialiased`}
+      className={`dark ${geistMono.variable} h-full antialiased`}
       style={{ colorScheme: "dark" }}
       suppressHydrationWarning
     >

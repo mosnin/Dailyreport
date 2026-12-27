@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createHash, generateKeyPairSync } from "node:crypto";
 import { jwtVerify } from "jose";
-import { learningRequest, learnPage, learnOrigin } from "../lib/applied.ts";
+import { learningRequest, learnOrigin } from "../lib/applied.ts";
 
 const digest = (value) => createHash("sha256").update(value).digest("hex");
 
@@ -44,25 +44,17 @@ test("Reports forwards a body-bound pseudonymous account and no browser credenti
     data: request,
   });
 });
-test("Learn and its public sample fetch separate HTML documents without cookies", async (t) => {
-  const transport = t.mock.method(
-    globalThis,
-    "fetch",
-    async () => new Response("<html></html>", { headers: { "content-type": "text/html" } }),
-  );
-  for (const sample of [true, false]) {
-    const res = await learnPage(sample);
-    const [url, init] = transport.mock.calls.at(-1).arguments;
-    assert.equal(url, learnOrigin + (sample ? "/sample" : "/learn"));
-    assert.equal(init.headers, undefined);
-    assert.equal(res.headers.get("cache-control"), "no-store");
-    assert.equal(res.headers.get("x-frame-options"), "DENY");
-    assert.equal(res.status, 200);
-  }
+test("The education client ships inside the application", async () => {
+  const { execFileSync } = await import("node:child_process");
+  execFileSync(process.execPath, ["scripts/sync-university.mjs", "--verify"]);
 });
-test("When the service is unavailable, Learn links back to Reports", async (t) => {
-  t.mock.method(globalThis, "fetch", async () => new Response(null, { status: 503 }));
-  const res = await learnPage(false);
-  assert.equal(res.status, 503);
-  assert.match(await res.text(), /href="\/today"/);
+test("Unavailable signing configuration cannot forward a request", async (t) => {
+  const key = process.env.APPLIED_ISSUER_KEY;
+  delete process.env.APPLIED_ISSUER_KEY;
+  t.after(() => {
+    if (key) process.env.APPLIED_ISSUER_KEY = key;
+  });
+  const transport = t.mock.method(globalThis, "fetch", async () => Response.json({}));
+  await assert.rejects(learningRequest("test", "workspace"));
+  assert.equal(transport.mock.calls.length, 0);
 });

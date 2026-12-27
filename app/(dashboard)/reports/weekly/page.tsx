@@ -1,117 +1,47 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense } from "react";
 import { useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import { useConvexUser } from "@/hooks/useConvexUser";
 import { WeeklyReportForm } from "@/components/reports/WeeklyReportForm";
 import { Skeleton } from "@/components/ui/skeleton";
-import { BentoCard } from "@/components/bento/BentoCard";
-import { PageHeader } from "@/components/bento/PageHeader";
-import { currentWeekStartString, isSunday, nextSundayDate } from "@/lib/utils";
-import { format, parseISO } from "date-fns";
-import { CalendarClock, CheckCircle2, ChevronDown, ChevronUp, Sparkles } from "lucide-react";
-import { motion, AnimatePresence } from "motion/react";
-import { fadeUp } from "@/lib/motion";
-import { cn } from "@/lib/utils";
-
-function WeekDraftCard({
-  bullets,
-  onUseBullet,
-  usedIndexes,
-}: {
-  bullets: string[];
-  onUseBullet: (bullet: string, index: number) => void;
-  usedIndexes: Set<number>;
-}) {
-  const [open, setOpen] = useState(true);
-
+import { useSearchParams } from "next/navigation";
+import Link from "next/link";
+import { currentWeekStartString, todayString } from "@/lib/utils";
+import { format, parseISO, isValid, startOfWeek, addDays } from "date-fns";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+function WeekSelector() {
+  const date = useSearchParams().get("date") || "";
+  const valid = /^\d{4}-\d{2}-\d{2}$/.test(date) && date <= todayString() && isValid(parseISO(date));
+  const weekStart = valid
+    ? format(startOfWeek(parseISO(date), { weekStartsOn: 1 }), "yyyy-MM-dd")
+    : currentWeekStartString();
+  return <WeeklyReview key={weekStart} weekStart={weekStart} />;
+}
+export default function WeeklyReportPage() {
   return (
-    <motion.div {...fadeUp(0.04)} className="mb-7">
-      <div className="bg-muted/40 rounded-xl border border-border/30 overflow-hidden">
-        <button
-          type="button"
-          onClick={() => setOpen((v) => !v)}
-          className="w-full flex items-center justify-between px-4 py-3 gap-2 hover:bg-muted/60 transition-colors"
-        >
-          <span className="flex items-center gap-2">
-            <Sparkles className="w-3.5 h-3.5 text-indigo-400" />
-            <span className="text-[10px] font-semibold tracking-[0.18em] uppercase text-muted-foreground/60">
-              AI draft · tap a bullet to use
-            </span>
-          </span>
-          {open ? (
-            <ChevronUp className="w-3.5 h-3.5 text-muted-foreground/50" />
-          ) : (
-            <ChevronDown className="w-3.5 h-3.5 text-muted-foreground/50" />
-          )}
-        </button>
-        <AnimatePresence initial={false}>
-          {open && (
-            <motion.div
-              key="draft-body"
-              initial={{ height: 0, opacity: 0 }}
-              animate={{ height: "auto", opacity: 1 }}
-              exit={{ height: 0, opacity: 0 }}
-              transition={{ duration: 0.2 }}
-              className="overflow-hidden"
-            >
-              <ul className="px-4 pb-4 space-y-2">
-                {bullets.map((bullet, i) => {
-                  const used = usedIndexes.has(i);
-                  return (
-                    <li key={i}>
-                      <button
-                        type="button"
-                        onClick={() => !used && onUseBullet(bullet, i)}
-                        disabled={used}
-                        className={cn(
-                          "w-full text-left text-sm px-3 py-2 rounded-lg border transition-all",
-                          used
-                            ? "border-emerald-500/30 bg-emerald-500/5 text-muted-foreground/50 cursor-default"
-                            : "border-border/40 bg-background/60 hover:bg-background hover:border-indigo-400/40 hover:text-foreground text-muted-foreground cursor-pointer"
-                        )}
-                      >
-                        <span className="flex items-start gap-2">
-                          {used ? (
-                            <CheckCircle2 className="w-3.5 h-3.5 mt-0.5 text-emerald-500 shrink-0" />
-                          ) : (
-                            <span className="w-3.5 h-3.5 mt-0.5 shrink-0 flex items-center justify-center text-[10px] text-muted-foreground/40">
-                              {i + 1}
-                            </span>
-                          )}
-                          {bullet}
-                        </span>
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </div>
-    </motion.div>
+    <Suspense fallback={<p role="status">Opening review…</p>}>
+      <WeekSelector />
+    </Suspense>
   );
 }
-
-export default function WeeklyReportPage() {
+function WeeklyReview({ weekStart }: { weekStart: string }) {
   const { convexUserId, isLoading } = useConvexUser();
-  const [usedBulletIndexes, setUsedBulletIndexes] = useState<Set<number>>(new Set());
-  const [appendedBullets, setAppendedBullets] = useState<string[]>([]);
-
-  const weekStart = currentWeekStartString();
+  const first = parseISO(weekStart);
+  const next = format(addDays(first, 7), "yyyy-MM-dd");
+  const previous = format(addDays(first, -7), "yyyy-MM-dd");
   const existing = useQuery(
     api.reports.getWeeklyReport,
-    convexUserId ? { userId: convexUserId, weekStartDate: weekStart } : "skip"
+    convexUserId ? { userId: convexUserId, weekStartDate: weekStart } : "skip",
   );
 
   const weekDraft = useQuery(
     api.aiInternal.getWeekDraftPublic,
-    convexUserId ? { userId: convexUserId, weekStartDate: weekStart } : "skip"
+    convexUserId ? { userId: convexUserId, weekStartDate: weekStart } : "skip",
   );
 
-  if (isLoading || !convexUserId) {
+  if (isLoading || !convexUserId || existing === undefined) {
     return (
       <div className="space-y-4 max-w-2xl">
         <Skeleton className="h-8 w-48" />
@@ -120,58 +50,45 @@ export default function WeeklyReportPage() {
     );
   }
 
-  if (!isSunday()) {
-    const next = nextSundayDate();
-    return (
-      <div className="max-w-2xl">
-        <motion.div {...fadeUp(0.08)} className="py-16 flex flex-col items-center text-center gap-5 max-w-sm mx-auto">
-          <div className="w-14 h-14 rounded-2xl bg-indigo-500/10 flex items-center justify-center">
-            <CalendarClock className="w-6 h-6 text-indigo-500" />
-          </div>
-          <div className="space-y-2">
-            <p className="font-heading text-xl font-semibold">The week isn&apos;t over yet</p>
-            <p className="text-sm text-muted-foreground leading-relaxed">
-              The weekly review opens on Sunday - a moment to close the week with intention.
-              Your next window is{" "}
-              <span className="font-medium text-foreground">{format(next, "EEEE, MMMM d")}</span>.
-            </p>
-          </div>
-        </motion.div>
-      </div>
-    );
-  }
-
-  function handleUseBullet(bullet: string, index: number) {
-    setUsedBulletIndexes((prev) => new Set([...prev, index]));
-    setAppendedBullets((prev) => [...prev, bullet]);
-  }
-
   return (
-    <div className="max-w-3xl">
-      <PageHeader
-        eyebrow="Weekly review"
-        title={`${format(parseISO(weekStart + "T00:00:00"), "MMM d")} - ${format(new Date(), "MMM d, yyyy")}`}
-        subtitle="Seven days to account for."
-        action={existing ? (
-          <span className="flex items-center gap-1 text-xs font-medium text-emerald-400"><CheckCircle2 className="w-3.5 h-3.5" /> Saved</span>
-        ) : undefined}
+    <div className="reportSheet">
+      <header>
+        <div>
+          <span>Weekly review {existing ? " · Saved" : ""}</span>
+          <h1>
+            {format(first, "MMM d")} to {format(addDays(first, 6), "MMM d, yyyy")}
+          </h1>
+        </div>
+        <nav className="dateControls" aria-label="Weekly reviews">
+          <Link aria-label="Previous week" href={"/reports/weekly?date=" + previous}>
+            <ChevronLeft />
+          </Link>
+          <Link className="!w-auto px-2" href="/reports/weekly">
+            This week
+          </Link>
+          {next <= currentWeekStartString() ? (
+            <Link aria-label="Next week" href={"/reports/weekly?date=" + next}>
+              <ChevronRight />
+            </Link>
+          ) : (
+            <button aria-label="Next week" disabled>
+              <ChevronRight />
+            </button>
+          )}
+        </nav>
+      </header>
+      <WeeklyReportForm
+        key={convexUserId + weekStart}
+        weekStart={weekStart}
+        userId={convexUserId}
+        initialResponses={existing?.responses as Record<string, unknown> | undefined}
+        draftBullets={weekDraft?.bullets}
       />
-
-      {weekDraft && weekDraft.bullets.length > 0 && (
-        <WeekDraftCard
-          bullets={weekDraft.bullets}
-          onUseBullet={handleUseBullet}
-          usedIndexes={usedBulletIndexes}
-        />
-      )}
-
-      <BentoCard className="!p-6 sm:!p-8">
-        <WeeklyReportForm
-          userId={convexUserId}
-          initialResponses={existing?.responses as Record<string, unknown> | undefined}
-          draftBullets={appendedBullets}
-        />
-      </BentoCard>
+      <footer>
+        <Link href="/calendar">Calendar</Link>
+        <Link href="/reports/daily">Daily report</Link>
+        <a href="/learn">Applied IQ</a>
+      </footer>
     </div>
   );
 }

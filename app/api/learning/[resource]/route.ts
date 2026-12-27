@@ -33,14 +33,6 @@ async function handle(req: NextRequest, context: { params: Promise<{ resource: s
     const res = await learningRequest(userId, resource, data);
     if (!res.headers.get("content-type")?.includes("application/json"))
       throw Error("Invalid upstream response");
-    if (!write && resource === "workspace" && res.ok) {
-      // The Learn document is independent of the Reports root layout. Keep the
-      // same Clerk browser session refreshing while this tab is active.
-      return Response.json(
-        { ...(await res.json()), clerkPublishableKey: process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY },
-        { headers: { "Cache-Control": "private, no-store" } },
-      );
-    }
     return new Response(res.body, {
       status: res.status,
       headers: { "Content-Type": "application/json", "Cache-Control": "private, no-store" },

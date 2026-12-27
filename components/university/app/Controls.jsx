@@ -1,0 +1,481 @@
+'use client'
+import { useState, useEffect, useRef } from 'react'
+import {
+  ChevronRight,
+  EyeOff,
+  X,
+  Check,
+  SlidersHorizontal,
+  Scan,
+  Bookmark,
+  History,
+  ArrowLeft,
+  ArrowDown,
+  ArrowUp,
+} from 'lucide-react'
+import { states, colors } from '../lib/model.mjs'
+import { layouts, descriptions, fieldColor } from '../lib/atlas.mjs'
+import { sortRows } from '../lib/craft/table-behaviors'
+import { date, Status } from './shared'
+import { Btn } from './Graph'
+
+function Choice({ label, options, value, change }) {
+  return (
+    <label className="selector">
+      <span>{label}</span>
+      <select aria-label={label} value={value} onChange={(e) => change(e.target.value)}>
+        {options.map((s, i) => (
+          <option value={s} key={i}>
+            {s}
+          </option>
+        ))}
+      </select>
+      <ChevronRight />
+    </label>
+  )
+}
+const depths = ['Fields', 'Phases', 'Systems', 'Subsystems', 'Objectives', 'Evidence']
+const densities = ['Off', 'Main nodes', 'Automatic', 'Detailed']
+export function Filters({
+  graph,
+  net,
+  opt,
+  patch,
+  root,
+  scope,
+  setPanel,
+  reset,
+  show,
+  history,
+  mode,
+}) {
+  const choose = (name, key, list) => (
+    <Choice label={name} value={opt[key]} options={list} change={(v) => patch({ [key]: v })} />
+  )
+  const toggle = (title, key) => (
+    <button
+      className="toggle"
+      key={key}
+      role="switch"
+      aria-checked={!!opt[key]}
+      onClick={() => patch({ [key]: !opt[key] })}
+    >
+      {title}
+      <i>{opt[key] && <Check />}</i>
+    </button>
+  )
+  const range = (title, key, min, max, unit = '') => (
+    <label className="selector">
+      <span>
+        {title} · {opt[key]}
+        {unit}
+      </span>
+      <input
+        type="range"
+        aria-label={title}
+        min={min}
+        max={max}
+        value={opt[key]}
+        onChange={(e) => patch({ [key]: +e.target.value })}
+      />
+    </label>
+  )
+  const visible = graph.leaves.filter((n) => net.visible.has(n.id))
+  const lab = opt.layout !== 'Clusters'
+  return (
+    <>
+      <div className="scroll sidebody">
+        <div className="row spread sideHead">
+          <strong>Filters</strong>
+          <button className="muted" onClick={reset}>
+            Reset
+          </button>
+        </div>
+        <details open>
+          <summary>Fields of study</summary>
+          {root && (
+            <button className="line back" onClick={() => scope('')}>
+              <ArrowLeft />
+              All fields
+            </button>
+          )}
+          {graph.fields.map((n) => {
+            const hidden = root ? n.id !== root.id : opt.hidden.includes(n.id)
+            return (
+              <div key={n.id} className={'catrow' + (hidden ? ' off' : '')}>
+                <button
+                  onClick={() => scope(n.id === root?.id ? '' : n.id)}
+                  title={'Open ' + n.title}
+                  aria-label={'Open ' + n.title}
+                >
+                  <i
+                    className="swatch"
+                    style={{
+                      background:
+                        opt.tint === 'Monochrome'
+                          ? '#bdbdbd'
+                          : opt.tint === 'Mastery'
+                            ? colors[n.level]
+                            : fieldColor(graph, n.id),
+                    }}
+                  />
+                  <span>{n.title}</span>
+                  <small>{n.leaves.length}</small>
+                </button>
+                {!root && (
+                  <button
+                    aria-label={(hidden ? 'Show ' : 'Hide ') + n.title}
+                    className="eye"
+                    disabled={!hidden && opt.hidden.length === graph.fields.length - 1}
+                    onClick={() =>
+                      patch({
+                        hidden: hidden
+                          ? opt.hidden.filter((id) => id !== n.id)
+                          : [...opt.hidden, n.id],
+                      })
+                    }
+                  >
+                    <EyeOff />
+                  </button>
+                )}
+              </div>
+            )
+          })}
+        </details>
+        <details open>
+          <summary>Scope</summary>
+          <Choice
+            label="Mastery"
+            options={['All', ...states]}
+            value={states[opt.status] || 'All'}
+            change={(s) => patch({ status: states.indexOf(s) })}
+          />
+          <Choice
+            label="Depth"
+            options={depths}
+            value={depths[opt.depth]}
+            change={(s) => patch({ depth: depths.indexOf(s) })}
+          />
+          {choose('Links', 'relation', ['All', 'Structure', 'Prerequisites', 'Related'])}
+        </details>
+        {mode === 0 && (
+          <>
+            <details open>
+              <summary>Graph</summary>
+              {choose('Layout', 'layout', layouts)}
+              {choose('Color by', 'tint', ['Field', 'Mastery', 'Monochrome'])}
+              {opt.tint === 'Mastery' && (
+                <div className="legend">
+                  {states.map((s, i) => (
+                    <button
+                      key={s}
+                      aria-pressed={opt.status === i}
+                      onClick={() => patch({ status: opt.status === i ? -1 : i })}
+                    >
+                      <i className="swatch" style={{ background: colors[i] }} />
+                      {s}
+                      <small>{visible.filter((n) => n.level === i).length}</small>
+                    </button>
+                  ))}
+                </div>
+              )}
+              {lab && <p className="hint">{descriptions[opt.layout]}</p>}
+              {opt.layout === 'Geographic' && (
+                <small>
+                  {net.placed} mapped · {net.nodes.length - net.placed} unplaced below
+                </small>
+              )}
+              {opt.layout === 'Timeline' && (
+                <small>
+                  {net.days.length ? net.days[0] + ' to ' + net.days.at(-1) : 'No dated evidence'}
+                </small>
+              )}
+            </details>
+            <details>
+              <summary>
+                <SlidersHorizontal />
+                Graph settings
+              </summary>
+              {choose('Node size', 'size', ['Scope', 'Connections', 'Uniform'])}
+              <Choice
+                label="Labels"
+                options={densities}
+                value={densities[opt.labels]}
+                change={(s) => patch({ labels: densities.indexOf(s) })}
+              />
+              {range('Scale', 'scale', 60, 170, '%')}
+              {lab ? (
+                <>
+                  {range('Depth slice', 'slice', -100, 100)}
+                  {Object.entries({
+                    arcs: 'Curved links',
+                    bundle: 'Bundle links',
+                    flow: 'Show flow',
+                    gravity: 'Gravity',
+                    anchors: 'Data labels',
+                    lens: 'Reveal lens',
+                    well: 'Pointer attraction',
+                    waves: 'Arrival waves',
+                    lod: 'Group at a distance',
+                    gpu: 'WebGL drawing',
+                    sound: 'Flight sounds',
+                    haptics: 'Flight haptics',
+                  }).map(([k, v]) => toggle(v, k))}
+                </>
+              ) : (
+                <small>Choose a Graph lab layout for depth, flow and other settings.</small>
+              )}
+            </details>
+            <button className="line" onClick={() => setPanel('focus')}>
+              <Scan />
+              Focus a connection
+              <ChevronRight />
+            </button>
+            <button className="line" onClick={() => setPanel('views')}>
+              <Bookmark />
+              Saved views
+              <ChevronRight />
+            </button>
+            {history.length > 0 && (
+              <button className="line" onClick={() => show('history')}>
+                <History />
+                History
+                <ChevronRight />
+              </button>
+            )}
+          </>
+        )}
+        {!visible.length && (
+          <p className="hint">No objectives match. Reset filters to see all fields.</p>
+        )}
+      </div>
+      <div className="sidebottom">
+        {visible.length} of {graph.leaves.length} objectives
+      </div>
+    </>
+  )
+}
+export function StoredViews({ storage, save, restore }) {
+  const [items, set] = useState([]),
+    [name, type] = useState(''),
+    [message, say] = useState('')
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(storage) || '[]')
+      if (Array.isArray(saved))
+        set(saved.filter((v) => typeof v?.name === 'string' && layouts.includes(v?.opt?.layout)))
+    } catch {
+      say('Views could not be read in this browser.')
+    }
+  }, [storage])
+  const update = (list) => {
+    try {
+      localStorage.setItem(storage, JSON.stringify(list))
+      set(list)
+      say('')
+    } catch {
+      say('This browser could not store the view.')
+    }
+  }
+  return (
+    <div className="deskFields">
+      <h3>Saved views</h3>
+      <p>Keep a field, layout, focus and camera together on this device.</p>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault()
+          if (!name.trim()) return
+          if (items.some((item) => item.name === name.trim()))
+            return say('Choose a different name for this view.')
+          update([{ name: name.trim(), ...save() }, ...items])
+          type('')
+        }}
+      >
+        <label>
+          View name
+          <input
+            value={name}
+            required
+            maxLength={80}
+            onChange={(e) => type(e.target.value)}
+            placeholder="Exam review"
+          />
+        </label>
+        <button className="outline" disabled={!name.trim() || items.length >= 80}>
+          Save current view
+        </button>
+      </form>
+      <p role="status">{message}</p>
+      {items.map((item) => (
+        <div className="row" key={item.name}>
+          <button className="line" onClick={() => restore(item)}>
+            <span>{item.name}</span>
+            <small>{item.opt.layout}</small>
+          </button>
+          <Btn
+            title={'Delete view ' + item.name}
+            onClick={() => update(items.filter((i) => i !== item))}
+          >
+            <X />
+          </Btn>
+        </div>
+      ))}
+    </div>
+  )
+}
+export function Table({ net, graph, pick }) {
+  const [sort, order] = useState({}),
+    [filter, query] = useState(''),
+    [kind, choose] = useState('All')
+  const [widths, resize] = useState([252, 160, 104, 192, 128, 96, 152])
+  const start = useRef(null)
+  const cols = [
+    ['title', 'Subject'],
+    ['source', 'Field'],
+    ['type', 'Level'],
+    ['level', 'Mastery'],
+    ['progress', 'Completion'],
+    ['count', 'Attempts'],
+    ['last', 'Last assessed'],
+  ]
+  const list = sortRows(
+    graph.all
+      .filter(
+        (n) =>
+          net.byId.has(n.id) &&
+          (kind === 'All' || n.type === kind) &&
+          n.title.toLowerCase().includes(filter.toLowerCase().trim()),
+      )
+      .map((n) => ({
+        ...n,
+        count: n.attempts.length,
+        source: graph.index.get(n.path[0]).title,
+        last: n.attempts.at(-1)?.at,
+      })),
+    sort,
+  )
+  const move = (i, w) =>
+    resize((prev) => prev.map((s, j) => (j === i ? Math.min(650, Math.max(w, 96)) : s)))
+  return (
+    <>
+      <div className="tableTools">
+        <input
+          type="search"
+          aria-label="Filter table"
+          placeholder="Filter by subject"
+          value={filter}
+          onChange={(e) => query(e.target.value)}
+        />
+        <select aria-label="Row type" value={kind} onChange={(e) => choose(e.target.value)}>
+          {['All', 'field', 'phase', 'system', 'subsystem', 'objective'].map((t) => (
+            <option key={t} value={t}>
+              {t === 'All' ? 'All levels' : t[0].toUpperCase() + t.slice(1)}
+            </option>
+          ))}
+        </select>
+        <small>{list.length} rows</small>
+      </div>
+      <div className="tb-scroll">
+        <table className="register" style={{ width: widths.reduce((a, b) => a + b, 0) }}>
+          <colgroup>
+            {cols.map(([k], i) => (
+              <col key={k} style={{ width: widths[i] }} />
+            ))}
+          </colgroup>
+          <thead>
+            <tr>
+              {cols.map(([k, v], i) => {
+                const dir = sort.key === k ? sort.dir : 'none'
+                return (
+                  <th key={k} aria-sort={dir}>
+                    <button
+                      onClick={() =>
+                        order({
+                          key: k,
+                          dir:
+                            dir === 'ascending'
+                              ? 'descending'
+                              : dir === 'descending'
+                                ? 'none'
+                                : 'ascending',
+                        })
+                      }
+                    >
+                      {v}
+                      {dir === 'ascending' ? (
+                        <ArrowUp />
+                      ) : dir === 'descending' ? (
+                        <ArrowDown />
+                      ) : null}
+                    </button>
+                    <span
+                      className="grip"
+                      role="separator"
+                      aria-label={'Resize ' + v}
+                      tabIndex={0}
+                      aria-orientation="vertical"
+                      aria-valuenow={widths[i]}
+                      aria-valuemax={650}
+                      aria-valuemin={96}
+                      onPointerDown={(e) => {
+                        e.currentTarget.setPointerCapture(e.pointerId)
+                        start.current = { x: e.clientX, width: widths[i] }
+                      }}
+                      onPointerMove={(e) => {
+                        if (start.current)
+                          move(i, start.current.width + e.clientX - start.current.x)
+                      }}
+                      onPointerCancel={() => (start.current = null)}
+                      onPointerUp={() => (start.current = null)}
+                      onKeyDown={(e) => {
+                        if (['ArrowLeft', 'ArrowRight'].includes(e.key)) {
+                          e.preventDefault()
+                          move(i, widths[i] + (e.key === 'ArrowRight' ? 8 : -8))
+                        }
+                      }}
+                    />
+                  </th>
+                )
+              })}
+            </tr>
+          </thead>
+          <tbody>
+            {list.map((n, i) => (
+              <tr
+                key={n.id}
+                onClick={() => pick(graph.index.get(n.id))}
+                onKeyDown={(e) => {
+                  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                    e.preventDefault()
+                    const next =
+                      e.key === 'ArrowDown'
+                        ? e.currentTarget.nextElementSibling
+                        : e.currentTarget.previousElementSibling
+                    next?.querySelector('button')?.focus()
+                  }
+                }}
+              >
+                <td>
+                  <button title={n.title}>
+                    <span>{n.title}</span>
+                  </button>
+                </td>
+                <td>{n.source}</td>
+                <td>{n.type}</td>
+                <td>
+                  <Status n={n} />
+                </td>
+                <td>
+                  {n.complete} / {n.leaves.length}
+                </td>
+                <td>{n.count}</td>
+                <td>{n.last ? date(n.last) : '—'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {!list.length && <p className="blank">No matching subjects</p>}
+      </div>
+    </>
+  )
+}

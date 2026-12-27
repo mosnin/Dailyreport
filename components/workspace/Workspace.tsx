@@ -131,15 +131,6 @@ function Editor({
           </select>
         </label>
         <label>
-          Node style
-          <select value={o.finish} onChange={(e) => set({ ...o, finish: e.target.value })}>
-            <option>Spheres</option>
-            <option>Classic</option>
-            <option>Glass</option>
-            <option>Flat</option>
-          </select>
-        </label>
-        <label>
           Start with
           <select
             value={board.some((i) => i.id === o.focus) ? o.focus : ""}
@@ -223,7 +214,7 @@ function Editor({
         </label>
         <label>
           <input type="checkbox" checked={pause} onChange={(e) => setPause(e.target.checked)} />
-          Use still backgrounds
+          Reduce interface motion
         </label>
         {!board.length && <p role="status">Select an item to show on Today.</p>}
         <footer className="q-between">
@@ -268,7 +259,6 @@ function useLayout(storage: string) {
 }
 
 export function Workspace({
-  name,
   storage,
   items,
   date,
@@ -332,7 +322,7 @@ export function Workspace({
       <header className="q-between">
         <div>
           <div className="q-label">{date}</div>
-          <h1>{name ? "Your day, " + name : "Today"}</h1>
+          <h1>Today</h1>
         </div>
         <div className="q-actions">
           <button className="q-layout" onClick={() => openEditor(true)} aria-label="Customize workspace">
@@ -381,7 +371,7 @@ export function Workspace({
           </div>
           {rows.length ? (
             view === "Graph" ? (
-              <MapPlot finish={opts.finish} items={plotted} selected={selected?.id} choose={choose} />
+              <MapPlot items={plotted} choose={choose} />
             ) : (
               <div className="quest-list">
                 {rows.map((t) => (

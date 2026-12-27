@@ -1,7 +1,7 @@
 import { createHash, createPrivateKey, randomUUID } from "node:crypto";
 import { SignJWT } from "jose";
 
-// The public application and the server API live on a separate Vercel project.
+// The curriculum API and signing keys live on a separate Vercel project.
 // Only the signed subject and the action chosen in Learn cross this boundary.
 export const learnOrigin = new URL(process.env.APPLIED_URL || "https://applied-iq.vercel.app").origin;
 const digest = (value: string) => createHash("sha256").update(value).digest("hex");
@@ -30,31 +30,4 @@ export async function learningRequest(userId: string, resource: string, data?: u
     cache: "no-store",
     signal: AbortSignal.timeout(26000),
   });
-}
-
-export async function learnPage(sample = false) {
-  try {
-    const shell = await fetch(learnOrigin + (sample ? "/sample" : "/learn"), {
-      cache: "no-store",
-      redirect: "error",
-      signal: AbortSignal.timeout(12000),
-    });
-    if (!shell.ok || !shell.headers.get("content-type")?.includes("text/html"))
-      throw Error("Learn unavailable");
-    return new Response(shell.body, {
-      headers: {
-        "Content-Type": "text/html; charset=utf-8",
-        "Cache-Control": "no-store",
-        "Referrer-Policy": "same-origin",
-        "X-Frame-Options": "DENY",
-        "X-Content-Type-Options": "nosniff",
-        "Content-Security-Policy": "base-uri 'self'; object-src 'none'; frame-ancestors 'none'",
-      },
-    });
-  } catch {
-    return new Response(
-      '<main style="background:#101116;color:white;font:16px system-ui;min-height:90vh;padding:5vw"><h1>Learn is temporarily unavailable</h1><p>Please refresh in a moment.</p><a style="color:#a2d5fc" href="/today">Back to Reports</a></main>',
-      { status: 503, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } },
-    );
-  }
 }

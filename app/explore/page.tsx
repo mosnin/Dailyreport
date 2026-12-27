@@ -1,10 +1,4 @@
-import type { Metadata } from "next";
-import { Explore } from "@/components/workspace/Explore";
+import { ExampleUniversity } from "@/components/University";
 
-export const metadata: Metadata = {
-  title: "Explore · reports.quest",
-  description: "Try the sample day, arrange the workspace and explore the Applied IQ curriculum graph.",
-};
-export default function Page() {
-  return <Explore />;
-}
+export const metadata = { title: "Applied IQ · Sample curriculum", robots: { index: false } };
+export default ExampleUniversity;

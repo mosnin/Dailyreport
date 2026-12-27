@@ -1,12 +1,12 @@
 {
-  "name": "reports.quest",
-  "short_name": "reports.quest",
-  "description": "A daily report, custom trackers and your Applied IQ curriculum",
-  "start_url": "/today",
+  "name": "Applied IQ",
+  "short_name": "Applied IQ",
+  "description": "Curricula, evidence and your daily report.",
+  "start_url": "/",
   "display": "standalone",
   "orientation": "portrait",
-  "theme_color": "#0f172a",
-  "background_color": "#101116",
+  "theme_color": "#000000",
+  "background_color": "#000000",
   "icons": [
     {
       "src": "/icons/icon-192.png",
