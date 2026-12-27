@@ -8,12 +8,22 @@ import { usePushSubscription } from "@/hooks/usePushSubscription";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "sonner";
 import { useClerk } from "@clerk/nextjs";
-import { useTheme } from "next-themes";
+import { BentoCard } from "@/components/bento/BentoCard";
+import { setStillBackground, useStillBackground } from "@/hooks/useBackdropMotion";
 import { cn } from "@/lib/utils";
-import { Check, Sun, Moon, Monitor, CalendarDays, Mail, FolderKanban } from "lucide-react";
+import { Check } from "lucide-react";
 import { motion } from "motion/react";
 import { fadeUp } from "@/lib/motion";
 import Image from "next/image";
+
+const PLATFORM_NAMES = {
+  googlecalendar: "Google Calendar", gmail: "Gmail", clickup: "ClickUp",
+  trello: "Trello", slack: "Slack", notion: "Notion", asana: "Asana",
+};
+type Platform = keyof typeof PLATFORM_NAMES;
+function isPlatform(value: string | null): value is Platform {
+  return value !== null && Object.hasOwn(PLATFORM_NAMES, value);
+}
 
 const COMMON_TIMEZONES = [
   "America/New_York", "America/Chicago", "America/Denver",
@@ -29,7 +39,7 @@ const COMMON_TIMEZONES = [
 
 function SectionLabel({ children }: { children: React.ReactNode }) {
   return (
-    <p className="text-[10px] font-semibold tracking-[0.18em] uppercase text-muted-foreground/40 mb-3">
+    <p className="q-label mb-2">
       {children}
     </p>
   );
@@ -39,12 +49,12 @@ function SectionLabel({ children }: { children: React.ReactNode }) {
 
 function Row({ label, sub, children }: { label: string; sub?: string; children: React.ReactNode }) {
   return (
-    <div className="flex items-center justify-between py-3.5 border-b border-border/40 last:border-0">
-      <div>
+    <div className="flex flex-wrap items-center justify-between gap-3 py-3.5 border-b border-border/40 last:border-0">
+      <div className="min-w-[112px] flex-1">
         <p className="text-sm font-medium">{label}</p>
         {sub && <p className="text-xs text-muted-foreground mt-0.5">{sub}</p>}
       </div>
-      <div className="shrink-0 ml-6">{children}</div>
+      <div className="shrink-0 max-w-full">{children}</div>
     </div>
   );
 }
@@ -54,9 +64,12 @@ function Row({ label, sub, children }: { label: string; sub?: string; children: 
 function Toggle({ on, onToggle }: { on: boolean; onToggle: () => void }) {
   return (
     <button
+      role="switch"
+      aria-label="Email digest"
+      aria-checked={on}
       onClick={onToggle}
       className={cn(
-        "relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none",
+        "relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-primary",
         on ? "bg-primary" : "bg-muted"
       )}
     >
@@ -79,28 +92,28 @@ export default function SettingsPage() {
   const updateTimezone = useMutation(api.users.updateTimezone);
   const updateEmailOptOut = useMutation(api.users.updateEmailOptOut);
   const updateProfile = useMutation(api.users.updateProfile);
-  // @ts-ignore
-  const saveIntegration = useMutation(api.integrations.saveIntegration as any);
-  // @ts-ignore
-  const removeIntegration = useMutation(api.integrations.removeIntegration as any);
+  const saveIntegration = useMutation(api.integrations.saveIntegration);
+  const removeIntegration = useMutation(api.integrations.removeIntegration);
 
-  // @ts-ignore
   const integrations = useQuery(
-    api.integrations.getUserIntegrations as any,
+    api.integrations.getUserIntegrations,
     convexUserId ? { userId: convexUserId } : "skip"
   ) ?? [];
-  const gcalConnected = (integrations as any[]).some((i: any) => i.platform === "googlecalendar");
-  const gmailConnected = (integrations as any[]).some((i: any) => i.platform === "gmail");
-  const clickupConnected = (integrations as any[]).some((i: any) => i.platform === "clickup");
-  const trelloConnected = (integrations as any[]).some((i: any) => i.platform === "trello");
+  const gcalConnected = integrations.some((i) => i.platform === "googlecalendar");
+  const gmailConnected = integrations.some((i) => i.platform === "gmail");
+  const clickupConnected = integrations.some((i) => i.platform === "clickup");
+  const trelloConnected = integrations.some((i) => i.platform === "trello");
 
-  const [profileName, setProfileName] = useState("");
-  const [profileBio, setProfileBio] = useState("");
+  const [editedName, setProfileName] = useState<string>();
+  const profileName = editedName ?? convexUser?.name ?? "";
+  const [editedBio, setProfileBio] = useState<string>();
+  const profileBio = editedBio ?? convexUser?.bio ?? "";
   const [savingProfile, setSavingProfile] = useState(false);
   const [profileSaved, setProfileSaved] = useState(false);
 
-  const { theme, setTheme } = useTheme();
-  const [tz, setTz] = useState("");
+  const still = useStillBackground();
+  const [editedZone, setTz] = useState<string>();
+  const tz = editedZone ?? convexUser?.timezone ?? (Intl.DateTimeFormat().resolvedOptions().timeZone || "America/New_York");
   const [savingTz, setSavingTz] = useState(false);
 
   const emailOptOut = (convexUser as { emailOptOut?: boolean } | null | undefined)?.emailOptOut ?? false;
@@ -126,23 +139,19 @@ export default function SettingsPage() {
     const params = new URLSearchParams(window.location.search);
     const platform = params.get("platform");
     const connectionId = params.get("connectionId");
-    const PLATFORM_NAMES: Record<string, string> = {
-      googlecalendar: "Google Calendar", gmail: "Gmail", clickup: "ClickUp",
-      trello: "Trello", slack: "Slack", notion: "Notion", asana: "Asana",
-    };
-    if (!platform || !PLATFORM_NAMES[platform]) return;
+    if (!isPlatform(platform)) return;
     // Prefer URL param, fall back to sessionStorage
     const storedId = connectionId || (typeof sessionStorage !== "undefined" ? sessionStorage.getItem(`connection_${platform}`) : null);
     if (!storedId) return;
     connectionSaved.current = true;
     if (typeof sessionStorage !== "undefined") sessionStorage.removeItem(`connection_${platform}`);
     window.history.replaceState({}, "", "/settings");
-    saveIntegration({ userId: convexUserId, platform: platform as any, composioConnectionId: storedId })
+    saveIntegration({ userId: convexUserId, platform, composioConnectionId: storedId })
       .then(() => toast.success(`${PLATFORM_NAMES[platform]} connected!`))
       .catch(() => toast.error("Failed to save connection."));
-  }, [convexUserId]);
+  }, [convexUserId, saveIntegration]);
 
-  async function handleConnect(platform: string) {
+  async function handleConnect(platform: Platform) {
     try {
       const res = await fetch(`/api/integrations/connect?platform=${platform}`);
       const data = await res.json() as { redirectUrl?: string; connectionId?: string; error?: string };
@@ -156,32 +165,22 @@ export default function SettingsPage() {
     }
   }
 
-  async function handleDisconnect(platform: string) {
+  async function handleDisconnect(platform: Platform) {
     if (!convexUserId) return;
-    await removeIntegration({ userId: convexUserId, platform: platform as any });
+    await removeIntegration({ userId: convexUserId, platform });
     const names: Record<string, string> = {
       googlecalendar: "Google Calendar", gmail: "Gmail", clickup: "ClickUp", trello: "Trello",
     };
     toast.success(`${names[platform] ?? "Integration"} disconnected.`);
   }
 
-  useEffect(() => {
-    if (convexUser?.timezone) setTz(convexUser.timezone);
-    else setTz(Intl.DateTimeFormat().resolvedOptions().timeZone || "America/New_York");
-  }, [convexUser?.timezone]);
-
-  useEffect(() => {
-    if (convexUser) {
-      setProfileName(convexUser.name ?? "");
-      setProfileBio((convexUser as { bio?: string }).bio ?? "");
-    }
-  }, [convexUser]);
-
   async function handleSaveProfile() {
     if (!convexUserId || !profileName.trim()) return;
     setSavingProfile(true);
     try {
       await updateProfile({ userId: convexUserId, name: profileName.trim(), bio: profileBio.trim() || undefined });
+      setProfileName(undefined);
+      setProfileBio(undefined);
       setProfileSaved(true);
       setTimeout(() => setProfileSaved(false), 2000);
     } catch {
@@ -196,7 +195,10 @@ export default function SettingsPage() {
     setSavingTz(true);
     try {
       await updateTimezone({ userId: convexUserId, timezone: tz });
+      setTz(undefined);
       toast.success("Timezone saved.");
+    } catch {
+      toast.error("Could not save your time zone.");
     } finally {
       setSavingTz(false);
     }
@@ -214,7 +216,7 @@ export default function SettingsPage() {
   }
 
   return (
-    <div className="max-w-xl space-y-8">
+    <div className="q-settings max-w-2xl space-y-6 pb-5">
 
       {/* ── Page header ── */}
       <motion.div {...fadeUp(0)}>
@@ -223,36 +225,74 @@ export default function SettingsPage() {
       </motion.div>
 
       {/* ── Identity card ── */}
-      <motion.div {...fadeUp(0.06)} className="rounded-2xl bg-foreground text-background px-6 py-5 flex items-center gap-4">
-        {clerkUser?.imageUrl ? (
-          <Image
-            src={clerkUser.imageUrl}
-            alt={clerkUser.fullName ?? "You"}
-            width={48}
-            height={48}
-            className="w-12 h-12 rounded-full object-cover shrink-0"
-          />
-        ) : (
-          <div className="w-12 h-12 rounded-full bg-background/20 text-background flex items-center justify-center text-lg font-semibold shrink-0">
-            {(clerkUser?.firstName?.[0] ?? clerkUser?.primaryEmailAddress?.emailAddress?.[0] ?? "?").toUpperCase()}
-          </div>
-        )}
-        <div className="min-w-0">
-          <p className="font-semibold text-background leading-tight">
-            {clerkUser?.fullName ?? clerkUser?.primaryEmailAddress?.emailAddress ?? "Your account"}
-          </p>
-          {clerkUser?.fullName && (
-            <p className="text-sm text-background/60 truncate mt-0.5">
-              {clerkUser.primaryEmailAddress?.emailAddress}
-            </p>
+      <motion.div {...fadeUp(0.06)}>
+        <BentoCard className="flex items-center gap-4">
+          {clerkUser?.imageUrl ? (
+            <Image
+              src={clerkUser.imageUrl}
+              alt={clerkUser.fullName ?? "You"}
+              width={48}
+              height={48}
+              className="w-12 h-12 rounded-full object-cover shrink-0"
+            />
+          ) : (
+            <div className="w-12 h-12 rounded-full bg-white/10 text-foreground flex items-center justify-center text-lg font-semibold shrink-0">
+              {(clerkUser?.firstName?.[0] ?? clerkUser?.primaryEmailAddress?.emailAddress?.[0] ?? "?").toUpperCase()}
+            </div>
           )}
-        </div>
+          <div className="min-w-0">
+            <p className="font-semibold text-foreground leading-tight break-words">
+              {clerkUser?.fullName ?? clerkUser?.primaryEmailAddress?.emailAddress ?? "Your account"}
+            </p>
+            {clerkUser?.fullName && (
+              <p className="text-sm text-muted-foreground truncate mt-0.5">
+                {clerkUser.primaryEmailAddress?.emailAddress}
+              </p>
+            )}
+          </div>
+        </BentoCard>
+      </motion.div>
+
+      <motion.div {...fadeUp(0.12)}>
+        <SectionLabel>Workspace</SectionLabel>
+        <BentoCard className="!py-2">
+          <Row label="Today" sub="Choose the view, section order and visible items.">
+            <a className="q-link" href="/today#customize">Edit layout</a>
+          </Row>
+          <Row label="Daily report" sub="Choose prompts and add your own.">
+            <a className="q-link" href="/reports/daily#questions">Edit questions</a>
+          </Row>
+          <Row label="Applied IQ" sub="Manage your curriculum, evidence and agents.">
+            <a className="q-link" href="/learn">Open Learn</a>
+          </Row>
+          <div className="py-4">
+            <div className="flex items-center flex-wrap justify-between gap-3">
+              <span className="text-sm font-medium">Background motion</span>
+              <div className="q-switch" role="group" aria-label="Background motion">
+                {[false, true].map((value) => (
+                  <button
+                    key={String(value)}
+                    aria-pressed={still === value}
+                    onClick={() => {
+                      if (!setStillBackground(value)) toast("This setting will reset when you refresh.");
+                    }}
+                  >
+                    {value ? "Still" : "System"}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <p className="mt-2 text-xs text-muted-foreground leading-relaxed">
+              System follows your device’s reduced motion setting. Still pauses the backgrounds in this browser.
+            </p>
+          </div>
+        </BentoCard>
       </motion.div>
 
       {/* ── Notifications section ── */}
-      <motion.div {...fadeUp(0.12)}>
+      <motion.div {...fadeUp(0.19)}>
         <SectionLabel>Notifications</SectionLabel>
-        <div className="rounded-2xl border border-border bg-card px-5 py-1">
+        <BentoCard className="!py-1">
           <Row label="Push notifications" sub={subscribed ? "Active - you'll be reminded at 8pm" : "Off - enable to get daily reminders"}>
             {subscribed ? (
               <span className="flex items-center gap-1.5 text-xs text-emerald-600 dark:text-emerald-400 font-medium">
@@ -279,45 +319,18 @@ export default function SettingsPage() {
               }}
             />
           </Row>
-        </div>
-      </motion.div>
-
-      {/* ── Appearance section ── */}
-      <motion.div {...fadeUp(0.18)}>
-        <SectionLabel>Appearance</SectionLabel>
-        <div className="rounded-2xl border border-border bg-card px-5 py-4">
-          <div className="flex gap-1 p-1 rounded-xl bg-muted/60 w-fit">
-            {[
-              { value: "light", label: "Light", icon: Sun },
-              { value: "dark",  label: "Dark",  icon: Moon },
-              { value: "system",label: "System",icon: Monitor },
-            ].map(({ value, label, icon: Icon }) => (
-              <button
-                key={value}
-                onClick={() => setTheme(value)}
-                className={cn(
-                  "flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium transition-all",
-                  theme === value
-                    ? "bg-card text-foreground shadow-sm"
-                    : "text-muted-foreground hover:text-foreground"
-                )}
-              >
-                <Icon className="w-3.5 h-3.5" />
-                {label}
-              </button>
-            ))}
-          </div>
-        </div>
+        </BentoCard>
       </motion.div>
 
       {/* ── Account section ── */}
       <motion.div {...fadeUp(0.24)}>
         <SectionLabel>Account</SectionLabel>
-        <div className="rounded-2xl border border-border bg-card px-5 py-1">
+        <BentoCard className="!py-1">
           <div className="py-3.5 border-b border-border/40">
-            <p className="text-[11px] font-medium text-muted-foreground/50 uppercase tracking-wider mb-1.5">Name</p>
+            <p className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider mb-1.5">Name</p>
             <input
               type="text"
+              aria-label="Name"
               value={profileName}
               onChange={(e) => setProfileName(e.target.value)}
               placeholder="Your name"
@@ -325,8 +338,9 @@ export default function SettingsPage() {
             />
           </div>
           <div className="py-3.5 border-b border-border/40">
-            <p className="text-[11px] font-medium text-muted-foreground/50 uppercase tracking-wider mb-1.5">About you</p>
+            <p className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider mb-1.5">About you</p>
             <textarea
+              aria-label="About you"
               value={profileBio}
               onChange={(e) => setProfileBio(e.target.value)}
               placeholder="A short bio…"
@@ -334,10 +348,10 @@ export default function SettingsPage() {
               className="w-full bg-transparent text-sm focus:outline-none text-foreground placeholder:text-muted-foreground/30 resize-none border-b border-border/30 focus:border-primary/50 pb-1 transition-colors"
             />
           </div>
-          <div className="flex items-center justify-between py-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-2 py-3.5">
             <div>
-              <p className="text-[11px] font-medium text-muted-foreground/50 uppercase tracking-wider mb-0.5">Email</p>
-              <p className="text-sm">{convexUser?.email || clerkUser?.primaryEmailAddress?.emailAddress || "-"}</p>
+              <p className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider mb-0.5">Email</p>
+              <p className="text-sm wrap-anywhere">{convexUser?.email || clerkUser?.primaryEmailAddress?.emailAddress || "-"}</p>
             </div>
             <button
               onClick={handleSaveProfile}
@@ -347,20 +361,22 @@ export default function SettingsPage() {
               {profileSaved ? <><Check className="w-3.5 h-3.5 text-emerald-500" /> Saved</> : savingProfile ? "Saving…" : "Save"}
             </button>
           </div>
-        </div>
+        </BentoCard>
       </motion.div>
 
       {/* ── Timezone section ── */}
       <motion.div {...fadeUp(0.30)}>
         <SectionLabel>Timezone</SectionLabel>
-        <div className="rounded-2xl border border-border bg-card px-5 py-1">
+        <BentoCard className="!py-1">
           <Row label="Your timezone" sub="Reminders are sent at 8pm in your local time">
             <div className="flex items-center gap-2">
               <select
+                aria-label="Your time zone"
                 value={tz}
                 onChange={(e) => setTz(e.target.value)}
-                className="text-sm bg-transparent border-b border-border/40 focus:border-primary/50 focus:outline-none pb-0.5 text-foreground transition-colors"
+                className="min-w-0 max-w-full text-sm bg-transparent border-b border-border/40 focus:border-primary/50 focus:outline-none pb-0.5 text-foreground transition-colors"
               >
+                {!COMMON_TIMEZONES.includes(tz) && <option value={tz}>{tz.replace(/_/g, " ")}</option>}
                 {COMMON_TIMEZONES.map((t) => (
                   <option key={t} value={t}>{t.replace(/_/g, " ")}</option>
                 ))}
@@ -374,23 +390,22 @@ export default function SettingsPage() {
               </button>
             </div>
           </Row>
-        </div>
+        </BentoCard>
       </motion.div>
 
       {/* ── Connections section ── */}
       <motion.div {...fadeUp(0.33)}>
         <SectionLabel>Connections</SectionLabel>
-        <div className="rounded-2xl border border-border bg-card px-5 py-1">
+        <BentoCard className="!py-1">
           <Row
             label="Google Calendar"
             sub={gcalConnected ? "Connected - today's events appear in your morning brief" : "Show today's schedule in your morning brief"}
           >
             <div className="flex items-center gap-2">
-              <CalendarDays className={cn("w-3.5 h-3.5 shrink-0", gcalConnected ? "text-[#1A73E8]" : "text-muted-foreground/30")} />
               {gcalConnected ? (
                 <button
                   onClick={() => void handleDisconnect("googlecalendar")}
-                  className="text-xs text-muted-foreground/60 hover:text-destructive transition-colors"
+                  className="text-xs text-muted-foreground hover:text-destructive transition-colors"
                 >
                   Disconnect
                 </button>
@@ -409,9 +424,8 @@ export default function SettingsPage() {
             sub={gmailConnected ? "Connected - email context included in morning brief" : "Include email context in your morning brief"}
           >
             <div className="flex items-center gap-2">
-              <Mail className={cn("w-3.5 h-3.5 shrink-0", gmailConnected ? "text-[#EA4335]" : "text-muted-foreground/30")} />
               {gmailConnected ? (
-                <button onClick={() => void handleDisconnect("gmail")} className="text-xs text-muted-foreground/60 hover:text-destructive transition-colors">Disconnect</button>
+                <button onClick={() => void handleDisconnect("gmail")} className="text-xs text-muted-foreground hover:text-destructive transition-colors">Disconnect</button>
               ) : (
                 <button onClick={() => void handleConnect("gmail")} className="text-xs font-medium text-primary hover:text-primary/80 transition-colors">Connect</button>
               )}
@@ -422,9 +436,8 @@ export default function SettingsPage() {
             sub={clickupConnected ? "Connected - sync projects on the Projects page" : "Sync your ClickUp projects into Daily Report"}
           >
             <div className="flex items-center gap-2">
-              <FolderKanban className={cn("w-3.5 h-3.5 shrink-0", clickupConnected ? "text-[#7B68EE]" : "text-muted-foreground/30")} />
               {clickupConnected ? (
-                <button onClick={() => void handleDisconnect("clickup")} className="text-xs text-muted-foreground/60 hover:text-destructive transition-colors">Disconnect</button>
+                <button onClick={() => void handleDisconnect("clickup")} className="text-xs text-muted-foreground hover:text-destructive transition-colors">Disconnect</button>
               ) : (
                 <button onClick={() => void handleConnect("clickup")} className="text-xs font-medium text-primary hover:text-primary/80 transition-colors">Connect</button>
               )}
@@ -435,21 +448,20 @@ export default function SettingsPage() {
             sub={trelloConnected ? "Connected - sync boards on the Projects page" : "Sync your Trello boards into Daily Report"}
           >
             <div className="flex items-center gap-2">
-              <FolderKanban className={cn("w-3.5 h-3.5 shrink-0", trelloConnected ? "text-[#0079BF]" : "text-muted-foreground/30")} />
               {trelloConnected ? (
-                <button onClick={() => void handleDisconnect("trello")} className="text-xs text-muted-foreground/60 hover:text-destructive transition-colors">Disconnect</button>
+                <button onClick={() => void handleDisconnect("trello")} className="text-xs text-muted-foreground hover:text-destructive transition-colors">Disconnect</button>
               ) : (
                 <button onClick={() => void handleConnect("trello")} className="text-xs font-medium text-primary hover:text-primary/80 transition-colors">Connect</button>
               )}
             </div>
           </Row>
-        </div>
+        </BentoCard>
       </motion.div>
 
       {/* ── Plan section ── */}
       <motion.div {...fadeUp(0.36)}>
         <SectionLabel>Plan</SectionLabel>
-        <div className="rounded-2xl border border-border bg-card px-5 py-1">
+        <BentoCard className="!py-1">
           <Row label="Current plan" sub={hasPaidAccess ? "Full access to all features" : "Core features included"}>
             <span className={cn(
               "text-xs font-semibold px-2.5 py-1 rounded-full",
@@ -498,7 +510,7 @@ export default function SettingsPage() {
               </button>
             </Row>
           )}
-        </div>
+        </BentoCard>
       </motion.div>
 
       {/* ── Sign out ── */}

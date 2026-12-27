@@ -9,6 +9,7 @@ import { todayString } from "@/lib/utils";
 import { Plus, Trash2, CheckCircle, XCircle, ArrowRight, Target, AlertTriangle } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { motion, AnimatePresence } from "motion/react";
+import { useWorkspaceDialog } from "@/hooks/useWorkspaceDialog";
 import { ReportSettings } from "./ReportSettings";
 import {
   customResponses,
@@ -404,7 +405,7 @@ export function ReportEditor({
     } catch {}
     return defaultReport;
   });
-  const [customize, open] = useState(false);
+  const [customize, open] = useWorkspaceDialog("#questions", !preview);
   const [active, choose] = useState("1");
   const [volatile, warn] = useState(false);
   function update(next: ReportOptions) {

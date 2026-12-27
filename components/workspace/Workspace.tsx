@@ -2,21 +2,20 @@
 
 import { useEffect, useState, useRef, useSyncExternalStore, type ReactNode } from "react";
 import { BentoCard } from "@/components/bento/BentoCard";
+import { useWorkspaceDialog } from "@/hooks/useWorkspaceDialog";
+import { setStillBackground, useStillBackground } from "@/hooks/useBackdropMotion";
+import {
+  boardItems,
+  defaults,
+  individuallySelectable,
+  validOptions,
+  type Item,
+  type Options,
+} from "@/lib/desk";
 import { MapPlot } from "./Map";
 import { SlidersHorizontal, X, ArrowUp, ArrowDown } from "lucide-react";
 
-export type Item = {
-  id: string;
-  label: string;
-  group: "Tracker" | "Curriculum" | "Report" | "Practice";
-  score: number | null;
-  samples: (number | null)[];
-  color: string;
-  description: string;
-  href: string;
-  action: string;
-  status: string;
-};
+export type { Item } from "@/lib/desk";
 export type DeskProps = {
   name: string;
   storage: string;
@@ -28,17 +27,6 @@ export type DeskProps = {
   children?: ReactNode;
   demo?: boolean;
 };
-const defaults = {
-  view: "Graph",
-  finish: "Spheres",
-  dense: false,
-  order: ["Report", "Tracker", "Curriculum", "Practice"],
-  hidden: [] as string[],
-  insights: true,
-  focus: "",
-};
-type Options = typeof defaults;
-
 function Spark({ item }: { item: Item }) {
   if (item.group === "Report" && item.samples.length) {
     const logged = item.samples.filter((s) => s !== null).length;
@@ -90,20 +78,6 @@ function Spark({ item }: { item: Item }) {
     </svg>
   );
 }
-function validOptions(data: Options) {
-  if (!Array.isArray(data?.order) || !Array.isArray(data?.hidden)) return defaults;
-  const order = [...new Set([...data.order, ...defaults.order])].filter((k) => defaults.order.includes(k));
-  const hidden = [...new Set(data.hidden)].filter((g) => order.includes(g)).slice(0, 3);
-  return {
-    order,
-    hidden,
-    finish: ["Spheres", "Classic", "Flat", "Glass"].includes(data.finish) ? data.finish : "Spheres",
-    focus: typeof data.focus === "string" ? data.focus : "",
-    dense: data.dense === true,
-    insights: data.insights !== false,
-    view: data.view === "List" ? "List" : "Graph",
-  };
-}
 function Editor({
   initial,
   change,
@@ -111,12 +85,16 @@ function Editor({
   items,
 }: {
   initial: Options;
-  change: (o: Options) => void;
+  change: (o: Options, still: boolean) => void;
   close: () => void;
   items: Item[];
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [o, set] = useState(initial);
+  const still = useStillBackground();
+  const [pause, setPause] = useState(still);
+  const choices = items.filter((t) => individuallySelectable(t) && !o.hidden.includes(t.group));
+  const board = boardItems(items, o);
   useEffect(() => {
     const d = ref.current!;
     d.showModal();
@@ -163,15 +141,16 @@ function Editor({
         </label>
         <label>
           Start with
-          <select value={o.focus} onChange={(e) => set({ ...o, focus: e.target.value })}>
+          <select
+            value={board.some((i) => i.id === o.focus) ? o.focus : ""}
+            onChange={(e) => set({ ...o, focus: e.target.value })}
+          >
             <option value="">First visible item</option>
-            {items
-              .filter((t) => !o.hidden.includes(t.group))
-              .map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.label}
-                </option>
-              ))}
+            {board.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.label}
+              </option>
+            ))}
           </select>
         </label>
         <h3>Sections</h3>
@@ -200,6 +179,36 @@ function Editor({
             </button>
           </div>
         ))}
+        {choices.length > 0 && (
+          <details className="q-items">
+            <summary>
+              Graph and list items{" "}
+              <span>
+                {choices.filter((i) => !o.omitted.includes(i.id)).length} of {choices.length}
+              </span>
+            </summary>
+            <p>Choose which trackers and fields appear. Totals still include all your data.</p>
+            {choices.map((item) => (
+              <label key={item.id}>
+                <input
+                  type="checkbox"
+                  aria-label={item.label + (item.group === "Tracker" ? " Tracker" : " Field")}
+                  checked={!o.omitted.includes(item.id)}
+                  onChange={(e) =>
+                    set({
+                      ...o,
+                      omitted: e.target.checked
+                        ? o.omitted.filter((id) => id !== item.id)
+                        : [...o.omitted, item.id],
+                    })
+                  }
+                />
+                <span>{item.label}</span>
+                <small>{item.group === "Tracker" ? "Tracker" : "Field"}</small>
+              </label>
+            ))}
+          </details>
+        )}
         <label>
           <input type="checkbox" checked={o.dense} onChange={(e) => set({ ...o, dense: e.target.checked })} />
           Compact rows
@@ -212,9 +221,21 @@ function Editor({
           />
           Show brief and insights
         </label>
+        <label>
+          <input type="checkbox" checked={pause} onChange={(e) => setPause(e.target.checked)} />
+          Use still backgrounds
+        </label>
+        {!board.length && <p role="status">Select an item to show on Today.</p>}
         <footer className="q-between">
-          <button onClick={() => set(defaults)}>Reset</button>
-          <button className="q-action" onClick={() => change(o)}>
+          <button
+            onClick={() => {
+              set(defaults);
+              setPause(false);
+            }}
+          >
+            Reset
+          </button>
+          <button className="q-action" disabled={!board.length} onClick={() => change(o, pause)}>
             Save layout
           </button>
         </footer>
@@ -265,16 +286,17 @@ export function Workspace({
   const [mode, setView] = useState<string>();
   const view = mode ?? opts.view;
   const active = selection ?? opts.focus;
-  const [edit, openEditor] = useState(false);
+  const [edit, openEditor] = useWorkspaceDialog("#customize", !demo);
   const [page, turn] = useState(0);
   const [saved, save] = useState(true);
   const [filter, filterBy] = useState("All");
-  function update(next: Options) {
+  function update(next: Options, still: boolean) {
+    const persisted = setStillBackground(still);
     next = validOptions(next);
     if (items.some((i) => i.id === next.focus && next.hidden.includes(i.group))) next.focus = "";
     try {
       localStorage.setItem(key, JSON.stringify(next));
-      save(true);
+      save(persisted);
     } catch {
       save(false);
     }
@@ -286,8 +308,10 @@ export function Workspace({
     openEditor(false);
   }
   const categories = opts.order.filter((g) => !opts.hidden.includes(g));
-  const visible = categories.flatMap((g) => items.filter((t) => t.group === g));
-  const scope = filter === "All" ? visible : visible.filter((t) => t.group === filter);
+  const visible = boardItems(items, opts);
+  const filters = categories.filter((g) => visible.some((t) => t.group === g));
+  const currentFilter = filters.includes(filter) ? filter : "All";
+  const scope = currentFilter === "All" ? visible : visible.filter((t) => t.group === currentFilter);
   const pages = Math.max(Math.ceil(scope.length / 7), 1);
   const activeIndex = scope.findIndex((t) => t.id === active);
   const at = activeIndex < 0 ? Math.min(page, pages - 1) : Math.floor(activeIndex / 7);
@@ -326,7 +350,7 @@ export function Workspace({
           <div className="q-between q-map-head">
             <select
               aria-label="Filter workspace"
-              value={filter}
+              value={currentFilter}
               onChange={(e) => {
                 filterBy(e.target.value);
                 turn(0);
@@ -334,7 +358,7 @@ export function Workspace({
               }}
             >
               <option value="All">All areas</option>
-              {categories.map((g) => (
+              {filters.map((g) => (
                 <option key={g} value={g}>
                   {g === "Tracker" ? "Trackers" : g === "Curriculum" ? "Learning" : g}
                 </option>
@@ -500,40 +524,42 @@ export function Workspace({
           </BentoCard>
         </div>
       </section>
-      {categories.includes("Tracker") && trackers.length > 0 && (
-        <BentoCard className="q-tracker-table" delay={0.1}>
-          <div className="q-between" id="trackers">
-            <h3>Trackers</h3>
-            {demo ? (
-              <span className="q-label">Past 7 days</span>
-            ) : (
-              <a className="q-link" href="/log">
-                Log today
+      {(categories.includes("Tracker") || demo) && trackers.length > 0 && (
+        <section className={categories.includes("Tracker") ? undefined : "q-hidden-trackers"}>
+          <BentoCard className="q-tracker-table" delay={0.1}>
+            <div className="q-between" id="trackers">
+              <h3>Trackers</h3>
+              {demo ? (
+                <span className="q-label">Past 7 days</span>
+              ) : (
+                <a className="q-link" href="/log">
+                  Log today
+                </a>
+              )}
+            </div>
+            {trackers.map((t) => (
+              <a
+                key={t.id}
+                className="q-tracker"
+                id={"example-" + t.id}
+                href={demo ? "#today" : t.href}
+                onClick={() => {
+                  if (demo) {
+                    filterBy("All");
+                    choose(t.id);
+                  }
+                }}
+              >
+                <strong>{t.label}</strong>
+                <small>{t.status}</small>
+                <span>
+                  <Spark item={t} />
+                </span>
+                <b>{t.score === null ? "No score" : t.score + "%"}</b>
               </a>
-            )}
-          </div>
-          {trackers.map((t) => (
-            <a
-              key={t.id}
-              className="q-tracker"
-              id={"example-" + t.id}
-              href={demo ? "#today" : t.href}
-              onClick={() => {
-                if (demo) {
-                  filterBy("All");
-                  choose(t.id);
-                }
-              }}
-            >
-              <strong>{t.label}</strong>
-              <small>{t.status}</small>
-              <span>
-                <Spark item={t} />
-              </span>
-              <b>{t.score === null ? "No score" : t.score + "%"}</b>
-            </a>
-          ))}
-        </BentoCard>
+            ))}
+          </BentoCard>
+        </section>
       )}
       {children && (
         <div

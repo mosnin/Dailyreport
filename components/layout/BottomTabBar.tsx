@@ -100,7 +100,7 @@ function MobileMenu() {
       <div className="flex-1 space-y-7">
         {NAV.map((section) => (
           <div key={section.label}>
-            <p className="mb-3 px-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground/50">
+            <p className="mb-3 px-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
               {section.label}
             </p>
             <div className="grid grid-cols-4 gap-x-4 gap-y-5">
@@ -122,9 +122,9 @@ function MobileMenu() {
         {/* User-created trackers (views) */}
         {userTrackers.length > 0 && (
           <div>
-            <p className="mb-3 px-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground/50">Your trackers</p>
+            <p className="mb-3 px-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">Your trackers</p>
             <div className="grid grid-cols-4 gap-x-4 gap-y-5">
-              {userTrackers.map((t: any) => {
+              {userTrackers.map((t) => {
                 const color = trackerColor(t.color);
                 return (
                   <Link key={t._id} href={`/trackers/${t._id}`} onClick={collapse} className="flex flex-col items-center gap-2">
@@ -145,7 +145,7 @@ function MobileMenu() {
 
         {/* System */}
         <div>
-          <p className="mb-3 px-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground/50">System</p>
+          <p className="mb-3 px-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">System</p>
           <div className="grid grid-cols-4 gap-x-4 gap-y-5">
             <AppIcon href="/settings" label="Settings" icon={Settings} color={nextColor()} onTap={collapse} />
             {isAdmin && <AppIcon href="/admin" label="Admin" icon={ShieldAlert} color="var(--emotional)" onTap={collapse} />}
@@ -188,6 +188,7 @@ export function BottomTabBar() {
               <li key={tab.href} className="flex-1 flex">
                 <Link
                   href={tab.href}
+                  aria-current={active ? "page" : undefined}
                   onClick={tabHaptic}
                   className="relative flex-1 flex flex-col items-center justify-center gap-0.5 min-h-[56px] pt-2 pb-1 transition-transform active:scale-90"
                   style={{ touchAction: "manipulation" }}
@@ -196,12 +197,12 @@ export function BottomTabBar() {
                     <span className="absolute top-1 left-1/2 -translate-x-1/2 w-1 h-1 rounded-full bg-primary" />
                   )}
                   <div className="relative">
-                    <Icon className={cn("w-5 h-5 transition-colors", active ? "text-primary" : "text-muted-foreground/60")} />
+                    <Icon className={cn("w-5 h-5 transition-colors", active ? "text-primary" : "text-muted-foreground")} />
                     {dotFor(tab.status) && !active && (
                       <span className="absolute -top-0.5 -right-0.5 w-1.5 h-1.5 rounded-full bg-primary" />
                     )}
                   </div>
-                  <span className={cn("text-[10px] font-medium", active ? "text-primary" : "text-muted-foreground/60")}>{tab.label}</span>
+                  <span className={cn("text-[11px] font-medium", active ? "text-primary" : "text-muted-foreground")}>{tab.label}</span>
                 </Link>
               </li>
             );
@@ -210,10 +211,10 @@ export function BottomTabBar() {
             <ExpandableScreenTrigger className="flex-1 flex">
               <div
                 onClick={tabHaptic}
-                className="flex-1 flex flex-col items-center justify-center gap-0.5 min-h-[56px] pt-2 pb-1 text-muted-foreground/60"
+                className="flex-1 flex flex-col items-center justify-center gap-0.5 min-h-[56px] pt-2 pb-1 text-muted-foreground"
               >
                 <Menu className="w-5 h-5" />
-                <span className="text-[10px] font-medium">More</span>
+                <span className="text-[11px] font-medium">More</span>
               </div>
             </ExpandableScreenTrigger>
           </li>
