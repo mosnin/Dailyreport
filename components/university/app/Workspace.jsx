@@ -2,6 +2,8 @@
 import { useMemo, useState, useRef, useEffect, useCallback } from 'react'
 import {
   Network,
+  Maximize2,
+  Minimize2,
   Table2,
   Check,
   CircleDot,
@@ -101,7 +103,49 @@ export default function Workspace({ reports = false, preview = false, session = 
     [selected, setSelected] = useState(''),
     [attempt, setAttempt] = useState('')
   const [panel, setPanel] = useState('filters'),
-    [width, setWidth] = useState(264)
+    [width, setWidth] = useState(264),
+    [detailWidth, setDetailWidth] = useState(400),
+    [expanded, setExpanded] = useState(false),
+    [smallScreen, setSmallScreen] = useState(false),
+    [trail, setTrail] = useState([])
+  const returnTo = useRef(null)
+  const panelRef = useRef(null)
+  const scrollRestore = useRef(null)
+  const stageRef = useRef(null)
+  const detailsOpen = panel === 'detail' && !!selected
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 839px)')
+    const update = () => setSmallScreen(mq.matches)
+    update()
+    mq.addEventListener('change', update)
+    return () => mq.removeEventListener('change', update)
+  }, [])
+  useEffect(() => {
+    if (!detailsOpen) return
+    const scroller = panelRef.current?.querySelector('.inspector')
+    if (!scroller) return
+    const destination = scrollRestore.current
+    scrollRestore.current = null
+    scroller.scrollTop = destination?.top || 0
+    const focus =
+      scroller.querySelectorAll('button')[destination?.index] || scroller.querySelector('h2')
+    focus?.focus({ preventScroll: true })
+  }, [detailsOpen, selected, attempt])
+  const dismiss = useCallback(() => {
+    const previous = returnTo.current
+    setSelected('')
+    setAttempt('')
+    setPanel(previous?.panel || '')
+    setExpanded(false)
+    setTrail([])
+    returnTo.current = null
+    requestAnimationFrame(() => {
+      const trigger = previous?.trigger
+      const stage = stageRef.current
+      const source = trigger?.isConnected && trigger !== document.body ? trigger : stage
+      source?.focus({ preventScroll: true })
+    })
+  }, [])
   const [opt, options] = useState(defaults),
     [rev, seek] = useState(null)
   const [modal, open] = useState(''),
@@ -148,7 +192,9 @@ export default function Workspace({ reports = false, preview = false, session = 
     if (publicView) return
     const res = await fetch(apiPath('/api/workspace'), { cache: 'no-store' })
     if (reports && (res.status === 401 || res.redirected)) {
-      location.replace('/sign-in?redirect_url=' + encodeURIComponent('/learn' + location.search))
+      location.replace(
+        '/sign-in?redirect_url=' + encodeURIComponent('/learn' + location.search),
+      )
       throw Error('Please sign in to open your record.')
     }
     if (res.status === 401) {
@@ -189,6 +235,10 @@ export default function Workspace({ reports = false, preview = false, session = 
           popup('')
           return
         }
+        if (panelRef.current?.hasAttribute('data-details')) {
+          dismiss()
+          return
+        }
         setPanel((old) =>
           old === 'detail' || old === 'views' || old === 'focus'
             ? !compact()
@@ -210,7 +260,7 @@ export default function Workspace({ reports = false, preview = false, session = 
       window.removeEventListener('keydown', key)
       window.removeEventListener('pointerdown', outside)
     }
-  }, [refresh])
+  }, [refresh, dismiss])
   useEffect(() => {
     if (!ready || deepLink.current) return
     deepLink.current = true
@@ -255,24 +305,37 @@ export default function Workspace({ reports = false, preview = false, session = 
       setBusy(false)
     }
   }
-  function pick(n, a = '') {
-    if (!n) return
+  function pick(n, a = '', fromPanel = false) {
+    if (!n || (detailsOpen && selected === n.id && attempt === a)) return
+    if (!detailsOpen) {
+      returnTo.current = { panel, trigger: document.activeElement }
+      setExpanded(false)
+      setTrail([])
+    } else if (fromPanel) {
+      const scroller = panelRef.current.querySelector('.inspector')
+      const index = Array.from(scroller.querySelectorAll('button')).indexOf(
+        document.activeElement,
+      )
+      const last = { selected, attempt, top: scroller.scrollTop, index }
+      setTrail((items) => [...items.slice(-49), last])
+    } else {
+      setTrail([])
+    }
     setSelected(n.id)
     setAttempt(a)
     setPanel('detail')
     popup('')
   }
-  function inspectNode(point) {
-    const n = graph.index.get(point.action.node)
-    if (n?.type === 'field' && field !== n.id && mode === 0) {
-      scope(n.id)
-    }
-    pick(n, point.action.attempt || '')
+  function back() {
+    const last = trail.at(-1)
+    if (!last) return dismiss()
+    scrollRestore.current = last
+    setTrail((items) => items.slice(0, -1))
+    setSelected(last.selected)
+    setAttempt(last.attempt)
   }
-  function dismiss() {
-    setSelected('')
-    setAttempt('')
-    setPanel(compact() || page ? '' : 'filters')
+  function inspectNode(point) {
+    pick(graph.index.get(point.action.node), point.action.attempt || '')
   }
   const patch = (partial) => options((o) => ({ ...o, ...partial }))
   function scope(id) {
@@ -380,7 +443,9 @@ export default function Workspace({ reports = false, preview = false, session = 
   }
   const toggle = (name) => popup(pop === name ? '' : name)
   const hits = graph.all
-    .filter((n) => (n.title + ' ' + n.context).toLowerCase().includes(query.toLowerCase().trim()))
+    .filter((n) =>
+      (n.title + ' ' + n.context).toLowerCase().includes(query.toLowerCase().trim()),
+    )
     .slice(0, 60)
   const indexOnly = page === 0
   const menuTitle = page ? sections[page][0] : 'Applied IQ'
@@ -427,13 +492,20 @@ export default function Workspace({ reports = false, preview = false, session = 
         : panel === 'focus'
           ? 'Focus'
           : 'Saved views'
+  const detail = currentPanel === 'detail'
+  const fullscreen = detail && expanded && !smallScreen
+  const sourceName = page ? menuTitle : tabs[mode][0]
   const pageRoots = roots.filter((n) => net.visible.has(n.id))
   return (
     <div className="studio university" data-account={reports ? 'reports' : 'independent'}>
       {session && user && session(user.clerkPublishableKey)}
       <header className="mast">
         <div className="row headleft" data-picker="">
-          <Btn title="Workspace menu" aria-expanded={pop === 'menu'} onClick={() => toggle('menu')}>
+          <Btn
+            title="Workspace menu"
+            aria-expanded={pop === 'menu'}
+            onClick={() => toggle('menu')}
+          >
             {pop === 'menu' ? <X /> : <Menu />}
           </Btn>
           <button
@@ -633,8 +705,8 @@ export default function Workspace({ reports = false, preview = false, session = 
           </Btn>
           <Btn
             title="Filters"
-            aria-expanded={!!panel}
-            active={!!panel}
+            aria-expanded={panel === 'filters'}
+            active={panel === 'filters'}
             onClick={() => {
               setSelected('')
               setPanel(panel === 'filters' ? '' : 'filters')
@@ -645,7 +717,13 @@ export default function Workspace({ reports = false, preview = false, session = 
         </div>
       </header>
       <main className="surface">
-        <section className="stage" aria-label={indexOnly ? tabs[mode][0] : menuTitle}>
+        <section
+          ref={stageRef}
+          tabIndex={-1}
+          inert={fullscreen || (smallScreen && !!currentPanel)}
+          className="stage"
+          aria-label={indexOnly ? tabs[mode][0] : menuTitle}
+        >
           {root && (
             <div className="row crumbs">
               <Btn title="All fields" onClick={() => scope('')}>
@@ -771,7 +849,11 @@ export default function Workspace({ reports = false, preview = false, session = 
                 <>
                   <div className="row pageTabs">
                     {['Outline', 'Mermaid', 'Curricula'].map((p, i) => (
-                      <button key={p} aria-pressed={i === outline} onClick={() => setOutline(i)}>
+                      <button
+                        key={p}
+                        aria-pressed={i === outline}
+                        onClick={() => setOutline(i)}
+                      >
                         {p}
                       </button>
                     ))}
@@ -814,29 +896,73 @@ export default function Workspace({ reports = false, preview = false, session = 
           <>
             <button
               className="shade"
-              onClick={() => showPanel('')}
+              onClick={detail ? dismiss : () => showPanel('')}
+              tabIndex={-1}
               aria-label="Dismiss side panel"
             />
-            <aside style={{ '--width': width + 'px' }} aria-label={mobileTitle || 'Inspector'}>
-              <Resizer size={width} setSize={setWidth} />
-              <button
-                className="mobileClose"
-                aria-label="Close panel"
-                onClick={() => showPanel('')}
-              >
-                <X />
-              </button>
-              {currentPanel === 'detail' && picked ? (
+            <aside
+              ref={panelRef}
+              data-details={detail ? '' : undefined}
+              className={fullscreen ? 'readingMode' : undefined}
+              style={{ '--width': (detail ? detailWidth : width) + 'px' }}
+              aria-label={mobileTitle || 'Inspector'}
+            >
+              {!fullscreen && (
+                <Resizer
+                  key={detail ? 'detail' : 'filters'}
+                  size={detail ? detailWidth : width}
+                  setSize={detail ? setDetailWidth : setWidth}
+                  defaultSize={detail ? 400 : 264}
+                  min={detail ? 320 : 240}
+                  max={detail ? 580 : 455}
+                />
+              )}
+              {detail ? (
+                <div className="detailTools">
+                  <button onClick={back}>
+                    <ArrowLeft />{' '}
+                    {trail.length ? 'Back' : 'Back to ' + sourceName.toLowerCase()}
+                  </button>
+                  {!smallScreen && (
+                    <button
+                      onClick={() => setExpanded(!expanded)}
+                      aria-label={expanded ? 'Collapse details' : 'Expand details'}
+                      title={expanded ? 'Collapse details' : 'Expand details'}
+                    >
+                      {expanded ? <Minimize2 /> : <Maximize2 />}
+                    </button>
+                  )}
+                  <button
+                    onClick={dismiss}
+                    aria-label="Close details"
+                    title="Close details (Esc)"
+                  >
+                    <X />
+                  </button>
+                </div>
+              ) : (
+                <button
+                  className="mobileClose"
+                  aria-label="Close panel"
+                  onClick={() => showPanel('')}
+                >
+                  <X />
+                </button>
+              )}
+              {detail && picked ? (
                 <Inspector
                   {...common}
                   key={picked.id + attempt}
                   n={picked}
                   attempt={attempt}
-                  dismiss={dismiss}
+                  pick={(node) => pick(node, '', true)}
                   trace={() => {
                     go(0)
                     patch({ depth: 5, status: -1, relation: 'All', hidden: [] })
-                    focus.set({ ...emptyLens, start: attempt ? 'attempt:' + attempt : picked.id })
+                    focus.set({
+                      ...emptyLens,
+                      start: attempt ? 'attempt:' + attempt : picked.id,
+                    })
                     showPanel('focus')
                   }}
                 />
@@ -1004,12 +1130,12 @@ export default function Workspace({ reports = false, preview = false, session = 
           {modal === 'guide' && (
             <>
               <p>
-                Click a field to open its cluster. Click a smaller point to inspect its context and
-                evidence. Use Table or Pages to navigate by name.
+                Click a field to open its cluster. Click a smaller point to inspect its context
+                and evidence. Use Table or Pages to navigate by name.
               </p>
               <p>
-                Drag to rotate. Shift-drag or scroll to pan. Pinch or hold Control while scrolling
-                to zoom. Shift + 1 fits the graph. Shift + 0 resets the camera.
+                Drag to rotate. Shift-drag or scroll to pan. Pinch or hold Control while
+                scrolling to zoom. Shift + 1 fits the graph. Shift + 0 resets the camera.
               </p>
               <p>
                 Focus the canvas and use [ or ] to select a node. Enter opens it. F traces a
@@ -1044,8 +1170,8 @@ export default function Workspace({ reports = false, preview = false, session = 
                 </p>
               ))}
               <p>
-                Signatures establish the sequence and integrity of recorded assessments. This is a
-                personal academic record, with no accredited degree or IQ score.
+                Signatures establish the sequence and integrity of recorded assessments. This
+                is a personal academic record, with no accredited degree or IQ score.
               </p>
             </>
           )}
