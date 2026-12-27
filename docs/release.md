@@ -1,4 +1,7 @@
-# Release Reports with Better Auth
+# Release Reports with Better Auth on Convex
+
+**Check the active backend first.** When `NEXT_PUBLIC_REPORTS_BACKEND=private`, follow the [private storage runbook](private-storage.md). The two backends have independent journals. Keep the active setting until the complete account database and all subsequent updates have been reconciled.
+
 
 Start with an isolated preview. A public homepage works without a database, but sign-in requires a matching web build, Convex deployment and either email delivery or an OpenID Connect provider. The private curriculum also requires Applied IQ. The local inbox only handles fictional addresses. Use a verified sender for hosted environments.
 

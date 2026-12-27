@@ -47,6 +47,7 @@ it("saves through the report UI and reopens the same journal across independent 
       "next/navigation": client,
       "@/lib/auth-client": client,
       "convex/react": client,
+      "@/lib/report-hooks": client,
     },
     define: { "process.env.NODE_ENV": '"production"', TEST_SUBJECT: JSON.stringify(claims.subject) },
   });

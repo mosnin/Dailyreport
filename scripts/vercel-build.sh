@@ -2,7 +2,7 @@
 set -euo pipefail
 # Marketing-only releases must leave the independently staged account
 # migration and production data functions in place during cutover.
-if [[ "${REPORTS_SITE_ONLY:-}" == 1 ]]; then
+if [[ "${REPORTS_SITE_ONLY:-}" == 1 || "${NEXT_PUBLIC_REPORTS_BACKEND:-}" == private ]]; then
   exec npm run build
 fi
 # Frontend previews use the configured preview URL. A UI-only branch does

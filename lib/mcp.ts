@@ -74,15 +74,16 @@ export function createReportsServer(access: Permissions, invoke: Invoke) {
   return server;
 }
 
-export async function serveMcp(request: Request, site?: string) {
+export async function serveMcp(request: Request, site?: string, local?: (token:string,data?:unknown)=>Promise<Response>) {
   const origin = request.headers.get("origin");
   const allowed = [new URL(request.url).origin, "https://chatgpt.com", "https://claude.ai"];
   if (origin && !allowed.includes(origin)) return new Response(null, { status: 403, headers });
   const token = request.headers.get("authorization")?.match(/^Bearer (rq_[a-zA-Z0-9_-]{43})$/i)?.[1];
   if (!token) return unauthorized();
-  if (!site) return new Response(null, { status: 503, headers });
+  if (!site && !local) return new Response(null, { status: 503, headers });
+  const invoke = local ?? ((token:string, data?:unknown) => convexRequest(site!, token, data));
   try {
-    const auth = await convexRequest(site, token);
+    const auth = await invoke(token);
     if (auth.status === 401) return unauthorized();
     if (!auth.ok) throw new Error("Service unavailable");
     const { access, wrapped } = context.parse(await auth.json());
@@ -91,7 +92,7 @@ export async function serveMcp(request: Request, site?: string) {
         if (!wrapped) return { error: "Connect Applied IQ to use this tool." };
         return curriculumTool(token, wrapped, name, args);
       }
-      const result = await convexRequest(site, token, { name, args });
+      const result = await invoke(token, { name, args });
       if (result.status === 401) return { error: "This connection has expired or been revoked." };
       if (result.status === 403) return { error: "Check tool permissions and supply a date range of at most 31 days." };
       if (!result.ok) throw new Error("Tool unavailable");

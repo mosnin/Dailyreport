@@ -1,11 +1,12 @@
-import { convexSiteUrl } from "@/lib/auth-server";
+import { agentRequest } from "@/lib/private/operations";
+import { hostedRecords, convexSiteUrl } from "@/lib/auth-server";
 import { serveMcp } from "@/lib/mcp";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
 export async function POST(request: Request) {
-  return serveMcp(request, convexSiteUrl);
+  return serveMcp(request, convexSiteUrl, hostedRecords ? agentRequest : undefined);
 }
 
 export function GET() {

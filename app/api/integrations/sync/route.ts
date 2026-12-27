@@ -1,3 +1,6 @@
+import type {Doc} from "@/convex/_generated/dataModel";
+import { hostedRecords } from "@/lib/auth-server";
+import { queries } from "@/lib/private/operations";
 import { fetchQuery } from "convex/nextjs";
 import { api } from "@/convex/_generated/api";
 import { currentAccount } from "@/lib/auth-server";
@@ -103,7 +106,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ projects: [], error: "Reconnect this tool, then try again." }, { status: 400 });
   }
 
-  const integrations = await fetchQuery(
+  const integrations = hostedRecords ? (await queries(account.authId,[{name:"integrations:getUserIntegrations",args:{userId:account.user._id}}]))[0] as Doc<"integrations">[] : await fetchQuery(
     api.integrations.getUserIntegrations, { userId: account.user._id }, { token: account.token },
   );
   const connected = integrations.some(row =>

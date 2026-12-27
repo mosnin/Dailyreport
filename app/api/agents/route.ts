@@ -3,7 +3,8 @@ import { fetchMutation } from "convex/nextjs";
 import { z } from "zod";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
-import { currentAccount } from "@/lib/auth-server";
+import { connection } from "@/lib/private/operations";
+import { currentAccount, hostedRecords } from "@/lib/auth-server";
 import { newConnection } from "@/lib/agent-tools";
 import { linkCurriculum, revokeCurriculum } from "@/lib/agent-learning";
 
@@ -26,7 +27,9 @@ async function handle(request: Request) {
     if (!input.success) return reply({ error: "Invalid connection." }, 400);
     let result;
     try {
-      result = await fetchMutation(api.agentKeys.revoke, { id: input.data.id as Id<"agentKeys"> }, auth);
+      result = hostedRecords
+        ? await connection<{curriculumId?:string}>(account.authId,"revoke",{id:input.data.id})
+        : await fetchMutation(api.agentKeys.revoke, { id: input.data.id as Id<"agentKeys"> }, auth);
     } catch {
       return reply({ error: "Could not revoke this connection. Refresh and retry." }, 409);
     }
@@ -52,7 +55,10 @@ async function handle(request: Request) {
     return reply({ error: "Couldn’t connect Applied IQ. Check Learn → Agents & CLI, or turn off curriculum access and try again." }, 503);
   }
   try {
-    const id = await fetchMutation(api.agentKeys.issue, { label, access, digest, curriculum }, auth);
+    const fields={label,access,digest,curriculum};
+    const id = hostedRecords
+      ? await connection<string>(account.authId,"issue",fields)
+      : await fetchMutation(api.agentKeys.issue, fields, auth);
     return reply({ id, token }, 201);
   } catch {
     if (curriculum) await revokeCurriculum(account.externalId, curriculum.id).catch(() => {});

@@ -17,7 +17,7 @@ Reports brings daily reflections, progress trackers and the Applied IQ curriculu
 
 ## First session
 
-1. Sign in using the email you use for Reports. Better Auth emails a six-digit code that expires in five minutes. Existing users need the operator to complete the [account migration](docs/release.md).
+1. Sign in with your existing Reports email. Follow the hosted verification prompt or, if you see the code form, enter the six-digit code within five minutes. Better Auth starts your session and returns you to the page you requested.
 2. Write today's report. Use a tracker for something measurable, such as 40 minutes of practice. Logging 30 minutes gives that entry a score of 75.
 3. Open Applied IQ and choose a curriculum template or create a field. New accounts start without assessment evidence. An agent can teach a concept, test it against a rubric and record what it observed. You review the evidence.
 4. Under **Agent connections**, grant access to the areas your assistant needs. [Connect a client](docs/mcp.md) and try the daily check-in or progress review.
@@ -26,9 +26,9 @@ A daily report and a study log never award mastery. Tracker scores use measured 
 
 ## Run locally
 
-Use Node 24 and Python Playwright for the browser tests. Run `npm ci` once. For a public preview alone, `npm run dev` works without credentials. Open `http://localhost:3000` in your browser.
+Use Node 24 and Python Playwright for the browser tests. Run `npm ci` once. For local builds, configure the [licensed theme input](scripts/marketing/README.md) in `.env.local` using `REPORTS_THEME_DIR` or `REPORTS_THEME_ORIGIN`. Run `npm run dev` to view the public site. Open `http://localhost:3000` in your browser.
 
-For the full reporting flow on an isolated machine, start an anonymous Convex server in one shell.
+Production uses the [private Vercel storage adapter](docs/private-storage.md). For the Convex development path, start an anonymous Convex server in one shell.
 
 ```sh
 CONVEX_AGENT_MODE=anonymous npx convex dev
@@ -65,6 +65,7 @@ The setup command pairs fresh, ignored `.env.local` files. It refuses to replace
 
 ```sh
 npm test
+npm run test:private
 npx tsc --noEmit
 npx tsc --noEmit -p convex/tsconfig.json
 npm run build
@@ -79,8 +80,8 @@ REPORTS_URL=http://localhost:3000 python tests/browser.py
 
 ## Data and deployment
 
-Better Auth sessions are hosted by the Convex component. The stable Convex profile ID owns the journal, tracker history, subscriptions and scores. The browser stores layout choices and new drafts by profile and date. Session storage holds edits to saved reports. A successful save clears the draft. If someone saves a newer revision, the editor keeps your text available for review. Clear site data after using a shared computer.
+Better Auth manages sessions. The private adapter stores its account database and changes in encrypted, versioned objects. The alternative Convex deployment hosts sessions in its Better Auth component. The stable Reports profile ID owns the journal, tracker history, subscriptions and scores. The browser stores layout choices and new drafts by profile and date. Session storage holds edits to saved reports. A successful save clears the draft. If someone saves a newer revision, the editor keeps your text available for review. Clear site data after using a shared computer.
 
 The curriculum client is a checked-in snapshot. Edit the upstream browser modules in the sibling `educate` repository, then run `node scripts/sync-university.mjs` and commit the copied modules, licenses and manifest. The Reports server signs short-lived, operation-specific assertions for the learning service. The service receives a pseudonymous subject and the selected operation. The Reports API never forwards browser cookies or the user's journal to Applied IQ.
 
-Read the [migration and release runbook](docs/release.md) before deploying to an existing installation. The production branch is `main`.
+Read the [private storage runbook](docs/private-storage.md) before changing the production backend. The [Convex runbook](docs/release.md) applies to deployments still on Convex. The production branch is `main`.

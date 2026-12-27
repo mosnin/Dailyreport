@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState, type FormEvent } from "react";
-import { useQuery } from "convex/react";
+import { useQuery } from "@/lib/report-hooks";
 import { Check, Copy, ArrowUpRight } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/convex/_generated/api";

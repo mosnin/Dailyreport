@@ -1,6 +1,6 @@
 "use client";
 
-import { useQuery, useConvexAuth } from "convex/react";
+import { useQuery, useConvexAuth } from "@/lib/report-hooks";
 import { api } from "@/convex/_generated/api";
 import { authClient } from "@/lib/auth-client";
 

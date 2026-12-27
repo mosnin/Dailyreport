@@ -15,7 +15,7 @@ import {
 import { Search, SlidersHorizontal, Network, Sparkles, Plus, PenLine } from "lucide-react";
 import { useConvexUser } from "@/hooks/useConvexUser";
 import { useLearningFields } from "@/hooks/useLearningFields";
-import { useQuery } from "convex/react";
+import { useQuery } from "@/lib/report-hooks";
 import { api } from "@/convex/_generated/api";
 import { NAV } from "@/lib/nav";
 

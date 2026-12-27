@@ -5,7 +5,9 @@ import { createHash, randomUUID } from "node:crypto";
 import { SignJWT, exportJWK, generateKeyPair } from "jose";
 
 const issuer = "http://127.0.0.1:3226";
-const callback = "http://localhost:3000/api/auth/callback/reports";
+const callback = process.env.PRIVATE_FIXTURE==="1"
+  ? "http://localhost:3026/api/auth/callback/reports"
+  : "http://localhost:3000/api/auth/callback/reports";
 const audience = "local-reports";
 const { publicKey, privateKey } = await generateKeyPair("RS256");
 const jwk = { ...await exportJWK(publicKey), alg: "RS256", kid: "fixture", use: "sig" };

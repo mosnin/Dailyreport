@@ -18,7 +18,8 @@
     "inbox": "node scripts/local-inbox.mjs",
     "learn:local": "node scripts/local-learning.mjs",
     "learn:db": "docker compose --env-file ../educate/.env.local -f scripts/learning.compose.yml up -d --wait",
-    "learn:stop": "docker compose --env-file ../educate/.env.local -f scripts/learning.compose.yml down"
+    "learn:stop": "docker compose --env-file ../educate/.env.local -f scripts/learning.compose.yml down",
+    "test:private": "node --import=tsx --test tests/private/*.test.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.4.1",
@@ -26,6 +27,7 @@
     "@fontsource-variable/inter": "^6.0.0",
     "@mapbox/tiny-sdf": "^2.3.0",
     "@modelcontextprotocol/sdk": "^1.32.3",
+    "@vercel/blob": "^3.0.1",
     "better-auth": "^1.7.32",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
@@ -56,7 +58,7 @@
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",
-    "@types/node": "^20",
+    "@types/node": "^24.19.5",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@types/web-push": "^3.6.4",
@@ -66,6 +68,7 @@
     "eslint": "^9",
     "eslint-config-next": "16.2.4",
     "tailwindcss": "^4",
+    "tsx": "^4.23.16",
     "typescript": "^5",
     "vitest": "4.1.12"
   }

@@ -7,12 +7,16 @@ import { fetchMutation, fetchQuery } from "convex/nextjs";
 import { api } from "@/convex/_generated/api";
 import { destination } from "./destination";
 
+import { getIdentity } from "./private/identity";
+import { lookup } from "./private/operations";
+
+export const hostedRecords = process.env.NEXT_PUBLIC_REPORTS_BACKEND === "private";
 const convexUrl = process.env.NEXT_PUBLIC_CONVEX_URL;
 export const convexSiteUrl = process.env.NEXT_PUBLIC_CONVEX_SITE_URL ||
   (convexUrl?.endsWith(".convex.cloud") ? convexUrl.replace(/\.cloud$/, ".site") : undefined);
 
 // Public marketing and examples can also be built without a deployment.
-export const authServer = convexUrl && convexSiteUrl
+export const authServer = !hostedRecords && convexUrl && convexSiteUrl
   ? convexBetterAuthNextJs({ convexUrl, convexSiteUrl })
   : null;
 
@@ -22,6 +26,17 @@ export const sessionToken = cache(async () => {
 });
 
 export const currentAccount = cache(async () => {
+  if (hostedRecords) {
+    const requestHeaders = await headers();
+    if (!getSessionCookie(requestHeaders)) return null;
+    const person = await getIdentity(requestHeaders);
+    if (!person) return null;
+    const user = await lookup(person);
+    return {
+      user, token: "", authId: person.id,
+      externalId: user.clerkId ?? person.id,
+    };
+  }
   const token = await sessionToken();
   if (!token) return null;
   const user = (await fetchQuery(api.users.current, {}, { token })) ??

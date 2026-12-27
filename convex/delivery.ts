@@ -8,7 +8,7 @@ type Letter = { to: string; subject: string; text?: string; html?: string };
 // The local code collector must never receive hosted or scheduled mail.
 function localMailbox() {
   const inbox = env.LOCAL_AUTH_MAILBOX;
-  return inbox && loopback(inbox) && loopback(env.SITE_URL) &&
+  return !process.env.VERCEL && inbox && loopback(inbox) && loopback(env.SITE_URL) &&
     process.env.CONVEX_SITE_URL && loopback(process.env.CONVEX_SITE_URL) ? inbox : null;
 }
 
@@ -36,7 +36,7 @@ export async function deliver(letter: Letter, signIn = false) {
     headers.set("Authorization", "Bearer " + env.AGENTMAIL_API_KEY);
     body = JSON.stringify(message);
   } else {
-    throw new Error("Configure Reports email delivery in Convex.");
+    throw new Error("Configure Reports email delivery.");
   }
   const response = await fetch(endpoint, { method: "POST", headers, body, redirect: "error" });
   if (!response.ok) throw new Error("The mail service did not accept the message.");

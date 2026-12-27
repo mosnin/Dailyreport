@@ -1,0 +1,192 @@
+import { before, after, test } from "node:test";
+import assert from "node:assert/strict";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { randomBytes, createHash } from "node:crypto";
+import { initialize, verifyOriginal } from "../../scripts/private/bootstrap";
+import { inspectAccounts } from "../../lib/private/identity";
+import { save, required, Conflict } from "../../lib/private/storage";
+import {
+  agentRequest,
+  connection,
+  lookup,
+  queries,
+  write,
+} from "../../lib/private/operations";
+import { query } from "../../lib/private/records";
+
+const fixture = {
+  tables: {
+    users: [
+      {
+        _id: "originalA",
+        _creationTime: 1234,
+        name: "Test A",
+        email: "a@example.test",
+        clerkId: "user_TestA",
+        createdAt: 12,
+        onboardingComplete: true,
+      },
+    ],
+    dailyReports: [
+      {
+        _id: "existing",
+        _creationTime: 1245,
+        date: "2025-01-02",
+        submittedAt: 9876,
+        userId: "originalA",
+        responses: { dayActivity: "Kept" },
+      },
+    ],
+  },
+  provider: [
+    {
+      id: "user_TestA",
+      primary_email_address_id: "mail",
+      email_addresses: [
+        {
+          id: "mail",
+          email_address: "a@example.test",
+          verification: { status: "verified" },
+        },
+      ],
+    },
+  ],
+};
+let dir: string, primary: string, secondary: string;
+const call = (userId: string, date = "2025-01-02") => ({
+  name: "reports:getDailyReport",
+  args: { userId, date },
+});
+before(async () => {
+  assert(!process.env.VERCEL);
+  delete process.env.OPENAI_API_KEY;
+  delete process.env.BLOB_READ_WRITE_TOKEN;
+  dir = await mkdtemp(join(tmpdir(), "reports-test-"));
+  Object.assign(process.env, {
+    SITE_URL: "http://localhost:3024",
+    REPORTS_LOCAL_DATA: dir,
+    REPORTS_STORE_SECRET: randomBytes(32).toString("hex"),
+    BETTER_AUTH_SECRET: randomBytes(32).toString("hex"),
+  });
+  const mismatch = structuredClone(fixture);
+  mismatch.provider[0].email_addresses[0].verification.status = "pending";
+  await assert.rejects(initialize(mismatch));
+  await initialize(fixture);
+  primary = (await inspectAccounts((await required("identity")).bytes))[0].id;
+  secondary = randomBytes(16).toString("hex");
+  await lookup({
+    id: secondary,
+    email: "b@example.test",
+    name: "Test B",
+    emailVerified: true,
+  });
+});
+after(async () => {
+  if (dir) await rm(dir, { recursive: true, force: true });
+});
+
+test("matches the verified inventory and preserves the source and stable IDs", async () => {
+  const result = await verifyOriginal(fixture);
+  assert.deepEqual([result.accounts, result.rows], [1, 2]);
+  assert.deepEqual(
+    await queries(primary, [call("originalA")]),
+    fixture.tables.dailyReports,
+  );
+  const profile = await query((r) => r.profile(primary));
+  assert.equal(profile?.clerkId, "user_TestA");
+  assert.equal(profile?._id, "originalA");
+});
+test("enforces owner bindings, grant boundaries and public function selection", async () => {
+  await assert.rejects(queries(secondary, [call("originalA")]));
+  await assert.rejects(
+    queries(primary, [
+      { name: "users:migrationStatus", args: { cursor: null } },
+    ]),
+  );
+  await assert.rejects(
+    write(
+      primary,
+      { name: "agentKeys:revoke", args: { id: "missing" } },
+      "mutation",
+    ),
+  );
+  await assert.rejects(
+    lookup({
+      id: "different",
+      email: "a@example.test",
+      name: "A",
+      emailVerified: true,
+    }),
+  );
+});
+test("only one of two edits against a single revision can commit", async () => {
+  const attempt = (value: string) =>
+    write(
+      primary,
+      {
+        name: "reports:submitDaily",
+        args: {
+          date: "2025-01-02",
+          userId: "originalA",
+          responses: { dayActivity: value },
+          expectedSubmittedAt: 9876,
+        },
+      },
+      "mutation",
+    );
+  const settled = await Promise.allSettled([
+    attempt("First"),
+    attempt("Second"),
+  ]);
+  assert.equal(
+    settled.filter((r) => r.status === "fulfilled").length,
+    1,
+    JSON.stringify(settled),
+  );
+  const [row] = (await queries(primary, [
+    call("originalA"),
+  ])) as typeof fixture.tables.dailyReports;
+  assert.equal(row._id, "existing");
+  assert(row.submittedAt > 9876);
+  assert.equal(row.responses.dayActivity, "First");
+  const snapshot = await required("updates");
+  await save("updates", snapshot.bytes, snapshot.etag);
+  await assert.rejects(
+    save("updates", snapshot.bytes, snapshot.etag),
+    Conflict,
+  );
+  await assert.rejects(save("original", snapshot.bytes, snapshot.etag));
+});
+test("MCP and the journal read one version and revocation takes effect immediately", async () => {
+  const token = "rq_" + randomBytes(32).toString("base64url");
+  const digest = createHash("sha256").update(token).digest("hex");
+  const id = await connection(primary, "issue", {
+    digest,
+    label: "Test reader",
+    access: {
+      reports: "read",
+      trackers: "off",
+      study: "off",
+      curriculum: "off",
+    },
+  });
+  const resp = await agentRequest(token, {
+    name: "get_daily_report",
+    args: { date: "2025-01-02" },
+  });
+  assert.equal(resp.status, 200);
+  assert.equal((await resp.json()).responses.dayActivity, "First");
+  assert.equal(
+    (
+      await agentRequest(token, {
+        name: "save_daily_report",
+        args: { date: "2025-01-03", dayActivity: "test", tomorrowPlan: "next" },
+      })
+    ).status,
+    403,
+  );
+  await connection(primary, "revoke", { id });
+  assert.equal((await agentRequest(token)).status, 401);
+});

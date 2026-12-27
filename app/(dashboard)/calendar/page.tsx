@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import {customResponses} from "@/lib/reflection"
-import { useQuery } from "convex/react";
+import { useQuery } from "@/lib/report-hooks";
 import { api } from "@/convex/_generated/api";
 import { useConvexUser } from "@/hooks/useConvexUser";
 import { CalendarGrid } from "@/components/dashboard/CalendarGrid";
