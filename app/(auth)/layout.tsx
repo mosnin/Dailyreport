@@ -8,6 +8,24 @@ export default function AccountLayout({ children }: { children: React.ReactNode 
       signUpUrl="/sign-up"
       signInFallbackRedirectUrl="/learn"
       signUpFallbackRedirectUrl="/learn"
+      localization={{
+        signIn: {
+          start: {
+            title: "Sign in",
+            titleCombined: "Sign in",
+            subtitle: "Use your existing Reports account.",
+            subtitleCombined: "Use your existing Reports account.",
+          },
+        },
+        signUp: {
+          start: {
+            title: "Create your account",
+            titleCombined: "Create your account",
+            subtitle: "One account for your curriculum and daily reports.",
+            subtitleCombined: "One account for your curriculum and daily reports.",
+          },
+        },
+      }}
       appearance={{
         variables: {
           colorBackground: "#000000",
@@ -21,23 +39,16 @@ export default function AccountLayout({ children }: { children: React.ReactNode 
           borderRadius: "4px",
           fontFamily: '"Inter Variable", Inter, sans-serif',
         },
-        elements: {
-          card: "border border-neutral-800 shadow-none",
-          cardBox: "shadow-none",
-          footer: "bg-black",
-          formButtonPrimary: "bg-neutral-100 text-black",
-          logoBox: "hidden",
-        },
       }}
     >
-      <main className="min-h-dvh bg-black px-3 py-10 flex items-center justify-center flex-col">
-        <Link href="/" className="mb-6 font-medium tracking-tight text-base">
+      <main className="accountAccess min-h-dvh bg-black px-3 py-10 flex items-center justify-center flex-col">
+        <Link href="/" className="mb-6 font-medium tracking-tight text-base hover:text-white">
           Applied IQ
         </Link>
         {children}
-        <a href="/explore" className="mt-6 text-xs text-neutral-400 hover:text-white">
+        <Link href="/explore" className="mt-6 text-xs text-neutral-400 hover:text-white">
           Explore the sample curriculum
-        </a>
+        </Link>
       </main>
     </ClerkProvider>
   );
