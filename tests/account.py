@@ -1,4 +1,4 @@
-"""Read-only checks against the public account forms of a Clerk-enabled deployment.
+"""Read-only checks against the public account forms of a Better Auth deployment.
 
 No credentials, submissions or email requests. The test visits both forms and
 verifies that switching to sign-up and back preserves the requested report.
@@ -30,14 +30,14 @@ with sync_playwright() as p:
     def form(signup, destination, name):
         path = "/sign-up" if signup else "/sign-in"
         page.wait_for_url(origin + path + "**")
-        page.locator(".cl-formFieldInput").first.wait_for()
-        expect(page.locator(".cl-headerTitle").first).to_have_text("Create your account" if signup else "Sign in")
+        page.locator("input[type=email]").first.wait_for()
+        expect(page.locator(".accountCard h1").first).to_have_text("Create your account" if signup else "Sign in")
         if destination:
             target = parse_qs(urlsplit(page.url).query)["redirect_url"][0]
             assert urljoin(origin, target) == origin + destination
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
-        expect(page.locator(".cl-logoBox")).to_be_hidden()
-        for selector in [".cl-card", ".cl-footer", ".cl-cardBox"]:
+        expect(page.get_by_role("button",name="Send code")).to_be_visible()
+        for selector in [".accountCard", ".accountAccess"]:
             element = page.locator(selector).first
             expect(element).to_have_css("background-color", "rgb(0, 0, 0)")
             expect(element).to_have_css("background-image", "none")
@@ -55,6 +55,11 @@ with sync_playwright() as p:
     page.set_viewport_size({"width": 360, "height": 800})
     page.goto(origin + "/learn", wait_until="domcontentloaded")
     form(False, "/learn", "phone-entry")
+    page.goto(origin + "/learn?layout=Radial#agents", wait_until="domcontentloaded")
+    switch = page.get_by_role("link", name="Sign up", exact=True)
+    expect(switch).to_have_attribute("href", "/sign-up?redirect_url=%2Flearn%3Flayout%3DRadial%23agents")
+    switch.click()
+    form(True, "/learn?layout=Radial#agents", "learning-return")
     page.goto(origin + "/signup", wait_until="domcontentloaded")
     form(True, None, "phone-registration")
     assert not errors, errors

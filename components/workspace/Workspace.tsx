@@ -27,11 +27,14 @@ export type DeskProps = {
   children?: ReactNode;
   demo?: boolean;
 };
+function reportCount(item: Item) {
+  const count = item.samples.filter(s => s !== null).length;
+  return count + (count === 1 ? " report" : " reports") + " in the last 7 days";
+}
 function Spark({ item }: { item: Item }) {
   if (item.group === "Report" && item.samples.length) {
-    const logged = item.samples.filter((s) => s !== null).length;
     return (
-      <div className="q-report-history" aria-label={logged + " reports in the last 7 days"}>
+      <div className="q-report-history" aria-label={reportCount(item)}>
         {item.samples.map((s, k) => (
           <span
             key={k}
@@ -473,7 +476,7 @@ export function Workspace({
                   <div className="q-week">
                     <Spark item={selected} />
                     <span>
-                      {selected.samples.filter((s) => s !== null).length} reports in the last 7 days
+                      {reportCount(selected)}
                     </span>
                   </div>
                 )}

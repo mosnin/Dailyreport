@@ -71,7 +71,7 @@ const res = await fetch("https://backend.composio.dev/api/v1/connectedAccounts",
   body: JSON.stringify({
     integrationId: platform,          // e.g. "TRELLO"
     redirectUri: `${appUrl}/integrations`,
-    userUuid: userId,                  // Clerk userId - Composio entity identifier
+    userUuid: account.externalId,      // Stable Composio entity identifier
     data: { redirectParams: `platform=${platform.toLowerCase()}` },
   }),
 });
@@ -181,13 +181,4 @@ This keeps the tool list minimal - an agent with no connected platforms only has
 
 ## Composio Entity Model
 
-Each user is identified to Composio by their **Clerk `userId`** (the `clerkId` string, e.g. `user_2abc...`). This is passed as `entity_id` when creating the `ComposioToolSet`:
-
-```python
-toolset = ComposioToolSet(
-    api_key=os.environ["COMPOSIO_API_KEY"],
-    entity_id=request.userId,  # Clerk userId
-)
-```
-
-And as `userUuid` in the connect API route. This means all of a user's platform connections in Composio are scoped under their Clerk ID.
+The server resolves `account.externalId` from the authenticated Reports profile and passes it to Composio as `userUuid`. Existing connections retain the previous provider subject. New connections use the Better Auth subject. Integrations that accept `entity_id` should use the same stable value. Keep the Convex profile ID for local records. The [release guide](release.md) covers the mapping.

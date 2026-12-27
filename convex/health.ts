@@ -1,13 +1,6 @@
+import { requireOwner } from "./ownership";
 import { mutation, query } from "./_generated/server";
 import { v } from "convex/values";
-
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-async function assertOwner(ctx: any, userId: string) {
-  const identity = await ctx.auth.getUserIdentity();
-  if (!identity) throw new Error("Not authenticated");
-  const user = await ctx.db.get(userId);
-  if (!user || user.clerkId !== identity.subject) throw new Error("Unauthorized");
-}
 
 const FIELDS = {
   sleepHours: v.optional(v.number()),
@@ -27,7 +20,7 @@ const FIELDS = {
 export const upsert = mutation({
   args: { userId: v.id("users"), date: v.string(), ...FIELDS },
   handler: async (ctx, args) => {
-    await assertOwner(ctx, args.userId);
+    await requireOwner(ctx, args.userId);
     const { userId, date, ...fields } = args;
     const existing = await ctx.db
       .query("healthLogs")
@@ -47,7 +40,7 @@ export const getForDate = query({
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) return null;
     const user = await ctx.db.get(args.userId);
-    if (!user || user.clerkId !== identity.subject) return null;
+    if (!user || user.authId !== identity.subject) return null;
     return ctx.db
       .query("healthLogs")
       .withIndex("by_user_date", (q) => q.eq("userId", args.userId).eq("date", args.date))
@@ -61,7 +54,7 @@ export const getRecent = query({
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) return [];
     const user = await ctx.db.get(args.userId);
-    if (!user || user.clerkId !== identity.subject) return [];
+    if (!user || user.authId !== identity.subject) return [];
     const days = Math.min(args.days ?? 60, 365);
     const cutoff = new Date(Date.now() - days * 86400000).toISOString().split("T")[0];
     const rows = await ctx.db

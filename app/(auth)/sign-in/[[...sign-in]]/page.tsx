@@ -1,5 +1,5 @@
-import { SignIn } from "@clerk/nextjs";
+import { AccountPage, type AccountParams } from "../../AccountPage";
 
-export default function SignInPage() {
-  return <SignIn routing="path" path="/sign-in" />;
+export default function Page(props: AccountParams) {
+  return <AccountPage {...props} signup={false} />;
 }

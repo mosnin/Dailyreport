@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useMutation } from "convex/react";
+import { api } from "@/convex/_generated/api";
 import { useConvexUser } from "@/hooks/useConvexUser";
 import { BentoCard } from "@/components/bento/BentoCard";
 
@@ -38,10 +40,19 @@ function Opening({ error }: { error: boolean }) {
   );
 }
 
-// Do not show another account's page while Clerk and Convex are reconnecting.
+// Do not show another account's page while Better Auth and Convex are reconnecting.
 export function OnboardingGate({ children }: { children: React.ReactNode }) {
-  const { convexUser, clerkUser, isLoading, isAuthenticated, createError } = useConvexUser();
-  if (isLoading || !isAuthenticated || !convexUser || convexUser.clerkId !== clerkUser?.id)
+  const { convexUser, account, isLoading, isAuthenticated, createError } = useConvexUser();
+  const setZone = useMutation(api.users.updateTimezone);
+  const userId = convexUser?._id;
+  const zone = convexUser?.timezone;
+  useEffect(() => {
+    if (userId && !zone) {
+      const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      if (timezone) void setZone({ userId, timezone, ifMissing: true }).catch(() => {});
+    }
+  }, [userId, zone, setZone]);
+  if (isLoading || !isAuthenticated || !convexUser || convexUser.authId !== account?.id)
     return <Opening error={Boolean(createError)} />;
   return <>{children}</>;
 }

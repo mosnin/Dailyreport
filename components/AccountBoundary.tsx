@@ -1,21 +1,23 @@
 "use client";
-import { useAuth, useClerk } from "@clerk/nextjs";
-import { useEffect, type ReactNode } from "react";
 
-// The server makes the access decision. Reset React and the graph on account change.
+import { useEffect, type ReactNode } from "react";
+import { authClient, signOut } from "@/lib/auth-client";
+
 export function AccountBoundary({ account, children }: { account: string; children: ReactNode }) {
-  const { isLoaded, userId } = useAuth();
-  const { signOut } = useClerk();
+  const { data, isPending, error } = authClient.useSession();
+  const id = data?.user.id;
   useEffect(() => {
-    if (isLoaded && account !== userId) window.location.replace(userId ? "/learn" : "/sign-in");
-  }, [account, userId, isLoaded]);
+    if (!isPending && !error && account !== id) {
+      // A full navigation discards the old account's graph, queries and drafts.
+      window.location.replace(id ? window.location.href : "/");
+    }
+  }, [account, id, isPending, error]);
   useEffect(() => {
-    const leave = () => {
-      void signOut({ redirectUrl: "/" });
-    };
+    const leave = () => void signOut();
     window.addEventListener("applied-iq:sign-out", leave);
     return () => window.removeEventListener("applied-iq:sign-out", leave);
-  }, [signOut]);
-  if (isLoaded && account !== userId) return null;
+  }, []);
+  if (error && !id) return <main className="p-8" role="alert">Couldn’t refresh your session. <button className="underline" onClick={() => location.reload()}>Retry</button></main>;
+  if (!isPending && account !== id) return null;
   return children;
 }

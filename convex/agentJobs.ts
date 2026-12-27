@@ -1,5 +1,15 @@
+import { requireOwner } from "./ownership";
+import type { Id } from "./_generated/dataModel";
+import type { QueryCtx } from "./_generated/server";
 import { mutation, query, internalMutation } from "./_generated/server";
 import { v } from "convex/values";
+
+async function ownJob(ctx: QueryCtx, args: { jobId: Id<"agentJobs">; userId?: Id<"users"> }) {
+  const job = await ctx.db.get("agentJobs", args.jobId);
+  if (!job || (args.userId && job.userId !== args.userId)) throw new Error("Job unavailable");
+  await requireOwner(ctx, job.userId);
+  return job;
+}
 
 export const createJob = mutation({
   args: {
@@ -7,15 +17,7 @@ export const createJob = mutation({
     intent: v.string(),
   },
   handler: async (ctx, args) => {
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity) throw new Error("Unauthenticated");
-
-    const user = await ctx.db
-      .query("users")
-      .withIndex("by_clerk_id", (q) => q.eq("clerkId", identity.subject))
-      .first();
-    if (!user || user._id !== args.userId) throw new Error("Forbidden");
-
+    await requireOwner(ctx, args.userId);
     return ctx.db.insert("agentJobs", {
       userId: args.userId,
       intent: args.intent,
@@ -33,8 +35,7 @@ export const appendProgress = mutation({
     userId: v.id("users"),
   },
   handler: async (ctx, args) => {
-    const job = await ctx.db.get(args.jobId);
-    if (!job) return;
+    const job = await ownJob(ctx, args);
 
     const current = job.progressLog;
     await ctx.db.patch(args.jobId, {
@@ -51,6 +52,7 @@ export const completeJob = mutation({
     userId: v.id("users"),
   },
   handler: async (ctx, args) => {
+    await ownJob(ctx, args);
     await ctx.db.patch(args.jobId, {
       status: "done",
       result: args.result,
@@ -66,6 +68,7 @@ export const failJob = mutation({
     userId: v.id("users"),
   },
   handler: async (ctx, args) => {
+    await ownJob(ctx, args);
     await ctx.db.patch(args.jobId, {
       status: "failed",
       error: args.error,
@@ -77,13 +80,14 @@ export const failJob = mutation({
 export const getJob = query({
   args: { jobId: v.id("agentJobs") },
   handler: async (ctx, args) => {
-    return ctx.db.get(args.jobId);
+    return ownJob(ctx, args);
   },
 });
 
 export const listRecentJobs = query({
   args: { userId: v.id("users") },
   handler: async (ctx, args) => {
+    await requireOwner(ctx, args.userId);
     return ctx.db
       .query("agentJobs")
       .withIndex("by_user", (q) => q.eq("userId", args.userId))

@@ -1,12 +1,6 @@
+import { requireOwner } from "./ownership";
 import { mutation, query, internalMutation } from "./_generated/server";
 import { v } from "convex/values";
-
-async function assertOwner(ctx: any, userId: string) {
-  const identity = await ctx.auth.getUserIdentity();
-  if (!identity) throw new Error("Not authenticated");
-  const user = await ctx.db.get(userId);
-  if (!user || user.clerkId !== identity.subject) throw new Error("Unauthorized");
-}
 
 export const list = query({
   args: { userId: v.id("users") },
@@ -14,7 +8,7 @@ export const list = query({
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) return [];
     const user = await ctx.db.get(args.userId);
-    if (!user || user.clerkId !== identity.subject) return [];
+    if (!user || user.authId !== identity.subject) return [];
 
     return ctx.db
       .query("affirmations")
@@ -31,7 +25,7 @@ export const add = mutation({
     source: v.union(v.literal("manual"), v.literal("ai"), v.literal("saved")),
   },
   handler: async (ctx, args) => {
-    await assertOwner(ctx, args.userId);
+    await requireOwner(ctx, args.userId);
     return ctx.db.insert("affirmations", {
       userId: args.userId,
       text: args.text,
@@ -46,7 +40,7 @@ export const remove = mutation({
   handler: async (ctx, args) => {
     const item = await ctx.db.get(args.id);
     if (!item) return;
-    await assertOwner(ctx, item.userId);
+    await requireOwner(ctx, item.userId);
     await ctx.db.delete(args.id);
   },
 });
@@ -73,7 +67,7 @@ export const getTodaySession = query({
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) return null;
     const user = await ctx.db.get(args.userId);
-    if (!user || user.clerkId !== identity.subject) return null;
+    if (!user || user.authId !== identity.subject) return null;
     return ctx.db
       .query("affirmationSessions")
       .withIndex("by_user_date", (q) =>
@@ -89,7 +83,7 @@ export const recordRound = mutation({
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) throw new Error("Not authenticated");
     const user = await ctx.db.get(args.userId);
-    if (!user || user.clerkId !== identity.subject) throw new Error("Unauthorized");
+    if (!user || user.authId !== identity.subject) throw new Error("Unauthorized");
     const existing = await ctx.db
       .query("affirmationSessions")
       .withIndex("by_user_date", (q) =>
@@ -113,7 +107,7 @@ export const updateText = mutation({
   handler: async (ctx, args) => {
     const item = await ctx.db.get(args.id);
     if (!item) return;
-    await assertOwner(ctx, item.userId);
+    await requireOwner(ctx, item.userId);
     await ctx.db.patch(args.id, { text: args.text });
   },
 });
@@ -126,7 +120,7 @@ export const updateSource = mutation({
   handler: async (ctx, args) => {
     const item = await ctx.db.get(args.id);
     if (!item) return;
-    await assertOwner(ctx, item.userId);
+    await requireOwner(ctx, item.userId);
     await ctx.db.patch(args.id, { source: args.source });
   },
 });
@@ -137,7 +131,7 @@ export const wasGeneratedToday = query({
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) return false;
     const user = await ctx.db.get(args.userId);
-    if (!user || user.clerkId !== identity.subject) return false;
+    if (!user || user.authId !== identity.subject) return false;
 
     const today = new Date().toISOString().split("T")[0];
     const usage = await ctx.db

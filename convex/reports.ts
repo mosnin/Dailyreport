@@ -1,12 +1,58 @@
+import { requireOwner } from "./ownership";
+import type { MutationCtx } from "./_generated/server";
+import type { Id } from "./_generated/dataModel";
 import { mutation, query } from "./_generated/server";
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
 
-async function assertOwner(ctx: any, userId: string) {
-  const identity = await ctx.auth.getUserIdentity();
-  if (!identity) throw new Error("Not authenticated");
-  const user = await ctx.db.get(userId);
-  if (!user || user.clerkId !== identity.subject) throw new Error("Unauthorized");
+// Browser and agent writes use the same upsert and optional AI jobs.
+export async function saveDaily(ctx: MutationCtx, args: {
+  userId: Id<"users">; date: string; responses: Record<string, unknown>;
+  expectedSubmittedAt?: number | null;
+}) {
+  const existing = await ctx.db
+    .query("dailyReports")
+    .withIndex("by_user_date", (q) =>
+      q.eq("userId", args.userId).eq("date", args.date)
+    )
+    .unique();
+
+  if (args.expectedSubmittedAt !== undefined && args.expectedSubmittedAt !== (existing?.submittedAt ?? null)) {
+    throw new Error("Report changed. Review the latest version before saving.");
+  }
+  const submittedAt = Math.max(Date.now(), (existing?.submittedAt ?? 0) + 1);
+  let reportId;
+  if (existing) {
+    await ctx.db.patch(existing._id, {
+      responses: args.responses,
+      submittedAt,
+      embedding: undefined,
+    });
+    reportId = existing._id;
+  } else {
+    reportId = await ctx.db.insert("dailyReports", {
+      userId: args.userId,
+      date: args.date,
+      responses: args.responses,
+      submittedAt,
+    });
+  }
+
+  await ctx.scheduler.runAfter(0, internal.ai.embedDailyReport, {
+    reportId,
+  });
+
+  const d = new Date(args.date + "T12:00:00");
+  const mondayOffset = (d.getDay() + 6) % 7;
+  const monday = new Date(d);
+  monday.setDate(d.getDate() - mondayOffset);
+  const weekStartDate = monday.toISOString().split("T")[0];
+  await ctx.scheduler.runAfter(0, internal.ai.generateWeeklyInsight, {
+    userId: args.userId,
+    weekStartDate,
+  });
+
+  return { reportId, submittedAt };
 }
 
 export const submitDaily = mutation({
@@ -14,49 +60,13 @@ export const submitDaily = mutation({
     userId: v.id("users"),
     date: v.string(),
     responses: v.any(),
+    expectedSubmittedAt: v.optional(v.union(v.number(), v.null())),
   },
   handler: async (ctx, args) => {
-    await assertOwner(ctx, args.userId);
-
-    const existing = await ctx.db
-      .query("dailyReports")
-      .withIndex("by_user_date", (q) =>
-        q.eq("userId", args.userId).eq("date", args.date)
-      )
-      .unique();
-
-    let reportId;
-    if (existing) {
-      await ctx.db.patch(existing._id, {
-        responses: args.responses,
-        submittedAt: Date.now(),
-        embedding: undefined,
-      });
-      reportId = existing._id;
-    } else {
-      reportId = await ctx.db.insert("dailyReports", {
-        userId: args.userId,
-        date: args.date,
-        responses: args.responses,
-        submittedAt: Date.now(),
-      });
-    }
-
-    await ctx.scheduler.runAfter(0, internal.ai.embedDailyReport, {
-      reportId,
-    });
-
-    const d = new Date(args.date + "T12:00:00");
-    const mondayOffset = (d.getDay() + 6) % 7;
-    const monday = new Date(d);
-    monday.setDate(d.getDate() - mondayOffset);
-    const weekStartDate = monday.toISOString().split("T")[0];
-    await ctx.scheduler.runAfter(0, internal.ai.generateWeeklyInsight, {
-      userId: args.userId,
-      weekStartDate,
-    });
-
-    return reportId;
+    await requireOwner(ctx, args.userId);
+    const result = await saveDaily(ctx, args);
+    // Keep the original return type for existing clients.
+    return args.expectedSubmittedAt === undefined ? result.reportId : result;
   },
 });
 
@@ -67,7 +77,7 @@ export const submitWeekly = mutation({
     responses: v.any(),
   },
   handler: async (ctx, args) => {
-    await assertOwner(ctx, args.userId);
+    await requireOwner(ctx, args.userId);
 
     const existing = await ctx.db
       .query("weeklyReports")
@@ -111,7 +121,7 @@ export const getDailyReport = query({
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) return null;
     const user = await ctx.db.get(args.userId);
-    if (!user || user.clerkId !== identity.subject) return null;
+    if (!user || user.authId !== identity.subject) return null;
 
     return await ctx.db
       .query("dailyReports")
@@ -128,7 +138,7 @@ export const getWeeklyReport = query({
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) return null;
     const user = await ctx.db.get(args.userId);
-    if (!user || user.clerkId !== identity.subject) return null;
+    if (!user || user.authId !== identity.subject) return null;
 
     return await ctx.db
       .query("weeklyReports")
@@ -145,7 +155,7 @@ export const getCalendarData = query({
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) return { daily: {}, weekly: {} };
     const user = await ctx.db.get(args.userId);
-    if (!user || user.clerkId !== identity.subject) return { daily: {}, weekly: {} };
+    if (!user || user.authId !== identity.subject) return { daily: {}, weekly: {} };
 
     // Fetch a ±8-day window around the queried month to cover calendar padding
     // (month is 0-indexed from the client)
@@ -188,7 +198,7 @@ export const getRecentReports = query({
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) return [];
     const user = await ctx.db.get(args.userId);
-    if (!user || user.clerkId !== identity.subject) return [];
+    if (!user || user.authId !== identity.subject) return [];
 
     const limit = args.limit ?? 10;
     return await ctx.db
@@ -205,7 +215,7 @@ export const getPeopleInsights = query({
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) return null;
     const user = await ctx.db.get(args.userId);
-    if (!user || user.clerkId !== identity.subject) return null;
+    if (!user || user.authId !== identity.subject) return null;
 
     const reports = await ctx.db
       .query("dailyReports")
@@ -269,7 +279,7 @@ export const getYearSubmissions = query({
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) return [];
     const user = await ctx.db.get(args.userId);
-    if (!user || user.clerkId !== identity.subject) return [];
+    if (!user || user.authId !== identity.subject) return [];
 
     const startStr = `${args.year}-01-01`;
     const endStr = `${args.year}-12-31`;
@@ -293,7 +303,7 @@ export const patchToday = mutation({
     date: v.optional(v.string()), // client passes YYYY-MM-DD in user's local timezone
   },
   handler: async (ctx, args) => {
-    await assertOwner(ctx, args.userId);
+    await requireOwner(ctx, args.userId);
     // Prefer client-provided date to avoid UTC vs local timezone mismatch
     const today = args.date ?? new Date().toISOString().split("T")[0];
     const existing = await ctx.db
@@ -328,7 +338,7 @@ export const addProblemToToday = mutation({
     date: v.optional(v.string()), // client passes YYYY-MM-DD in user's local timezone
   },
   handler: async (ctx, args) => {
-    await assertOwner(ctx, args.userId);
+    await requireOwner(ctx, args.userId);
     const today = args.date ?? new Date().toISOString().split("T")[0];
     const existing = await ctx.db
       .query("dailyReports")
@@ -355,24 +365,5 @@ export const addProblemToToday = mutation({
         submittedAt: Date.now(),
       });
     }
-  },
-});
-
-// No auth check - protected at HTTP route level by MODAL_AGENT_SECRET
-export const getRecentReportsForAgent = query({
-  args: { userId: v.id("users"), limit: v.optional(v.number()) },
-  handler: async (ctx, args) => {
-    const limit = args.limit ?? 7;
-    const reports = await ctx.db
-      .query("dailyReports")
-      .withIndex("by_user_date", (q) => q.eq("userId", args.userId))
-      .order("desc")
-      .take(limit);
-    // Return a condensed version to keep the agent's context tight
-    return reports.map((r) => ({
-      date: r.date,
-      responses: r.responses,
-      submittedAt: r.submittedAt,
-    }));
   },
 });

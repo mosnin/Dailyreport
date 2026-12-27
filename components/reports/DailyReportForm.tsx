@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef } from "react";
+import { useLayoutEffect, useState, useRef } from "react";
 import { useMutation, useAction } from "convex/react";
 import { useReportDraft, clearDraft } from "./ReportDraft";
 import { api } from "@/convex/_generated/api";
@@ -150,17 +150,23 @@ const DRAFT_KEY_PREFIX = "dailyreport-draft-";
 export function DailyReportForm({
   userId,
   initialResponses,
+  submittedAt,
   onSuccess,
   date: dateProp,
 }: {
   userId: Id<"users">;
   initialResponses?: Record<string, unknown>;
+  submittedAt: number | null;
   onSuccess?: () => void;
   date?: string;
 }) {
   const reportDate = dateProp ?? todayString();
   const draftKey = DRAFT_KEY_PREFIX + userId + "-" + reportDate;
   const [saving, setSaving] = useState(false);
+  const [revision, setRevision] = useState(submittedAt);
+  const [editor, resetEditor] = useState(0);
+  // Keep the user's draft mounted while an agent or a different browser saves.
+  const changed = !saving && submittedAt !== null && (revision === null || submittedAt > revision);
   const [status, setStatus] = useState<"idle" | "saved" | "failed" | "edited">("idle");
   const [analysis, setAnalysis] = useState<GoalHealthResult | null>(null);
   const [note, setNote] = useState("");
@@ -180,12 +186,15 @@ export function DailyReportForm({
   }
 
   async function save(r: DailyReportResponses) {
-    if (writing.current) return;
+    if (writing.current || changed) return;
     writing.current = true;
     const request = ++version.current;
     setSaving(true);
     try {
-      await submitDaily({ userId, date: reportDate, responses: { ...initialResponses, ...r } });
+      const result = await submitDaily({
+        userId, date: reportDate, responses: { ...initialResponses, ...r }, expectedSubmittedAt: revision,
+      });
+      if (typeof result !== "string") setRevision(result.submittedAt);
     } catch {
       setStatus("failed");
       return;
@@ -223,11 +232,38 @@ export function DailyReportForm({
   }
   return (
     <>
+      {changed && (
+        <section className="saveReceipt mb-6" role="alert">
+          <p>This report changed in another session. Review the saved version before updating it.</p>
+          <details className="my-3">
+            <summary>Latest saved answers</summary>
+            <p className="whitespace-pre-wrap break-words">{String(initialResponses?.dayActivity ?? "")}</p>
+            <p className="whitespace-pre-wrap break-words">{String(initialResponses?.tomorrowPlan ?? "")}</p>
+            {!!initialResponses?.emotionalDrain && <p>{String(initialResponses.emotionalDrain)}</p>}
+          </details>
+          <div className="flex flex-wrap items-center gap-4">
+            <button type="button" className="q-action" onClick={() => {
+              version.current++;
+              setRevision(submittedAt);
+              setStatus("idle");
+              resetEditor(i => i + 1);
+            }}>Load latest report</button>
+            {(status === "edited" || status === "failed") && (
+              <button type="button" className="q-link" onClick={() => {
+                setRevision(submittedAt);
+                setStatus("edited");
+              }}>Keep editing my version</button>
+            )}
+          </div>
+        </section>
+      )}
       <ReportEditor
+        key={editor}
         initialResponses={initialResponses}
         draftKey={draftKey}
         layoutKey={"reports-quest:questions:v1:" + userId}
         saving={saving}
+        changed={changed}
         save={save}
         onDirty={dirty}
         saved={status === "saved"}
@@ -235,12 +271,12 @@ export function DailyReportForm({
       {status === "edited" && !saving && (
         <p className="mt-4 text-sm text-muted-foreground">Unsaved changes</p>
       )}
-      {status === "failed" && (
+      {status === "failed" && !changed && (
         <p role="alert" className="mt-4 text-sm text-neutral-300">
           Could not save this report. Your answers are still here. Please try again.
         </p>
       )}
-      {status === "saved" && (
+      {status === "saved" && !changed && (
         <section className="saveReceipt">
           <p role="status">Report saved · {reportDate}</p>
           {analyzing && <small>Checking goals…</small>}
@@ -262,6 +298,12 @@ export function DailyReportForm({
     </>
   );
 }
+function focusQuestion(root: HTMLDivElement | null) {
+  if (!root) return;
+  if (root.getBoundingClientRect().top < 60) root.scrollIntoView({ block: "start" });
+  root.querySelector<HTMLElement>("[data-active='true']")?.focus({ preventScroll: true });
+}
+
 export function ReportEditor({
   onDirty,
   saved = false,
@@ -269,6 +311,7 @@ export function ReportEditor({
   draftKey,
   layoutKey,
   saving,
+  changed = false,
   save,
   preview = false,
 }: {
@@ -276,6 +319,7 @@ export function ReportEditor({
   draftKey?: string;
   layoutKey?: string;
   saving?: boolean;
+  changed?: boolean;
   save: (r: DailyReportResponses) => void;
   onDirty?: () => void;
   saved?: boolean;
@@ -301,13 +345,17 @@ export function ReportEditor({
       }
     open(false);
   }
+  // Move focus in the commit that reveals a question. An animation frame
+  // can run after the writer has already placed the cursor in the textarea.
+  const moving = useRef(false);
+  useLayoutEffect(() => {
+    if (moving.current) focusQuestion(top.current);
+    moving.current = false;
+  }, [active]);
   function move(id: string) {
+    if (id === active) return focusQuestion(top.current);
+    moving.current = true;
     choose(id);
-    requestAnimationFrame(() => {
-      if ((top.current?.getBoundingClientRect().top ?? 0) < 60)
-        top.current?.scrollIntoView({ block: "start" });
-      top.current?.querySelector<HTMLElement>("[data-active='true']")?.focus({ preventScroll: true });
-    });
   }
   const {
     data: r,
@@ -696,6 +744,7 @@ export function ReportEditor({
       move(sections[index + 1].id);
       return;
     }
+    if (changed) return;
     const missing = !r.dayActivity.trim() ? "1" : !r.tomorrowPlan.trim() ? "7" : "";
     if (missing) {
       toast.error(missing === "1" ? "Add a note about your day." : "Add tomorrow’s plan.");
@@ -791,10 +840,12 @@ export function ReportEditor({
                 Previous
               </button>
             )}
-            <button type="submit" className="q-action flex-1 disabled:opacity-50" disabled={saving}>
+            <button type="submit" className="q-action flex-1 disabled:opacity-50" disabled={saving || (changed && (!options.focus || last))}>
               {options.focus && !last
                 ? "Next"
-                : saving
+                : changed
+                  ? "Review changes above"
+                  : saving
                   ? "Saving…"
                   : preview
                     ? "Preview report"

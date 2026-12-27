@@ -1,11 +1,11 @@
-import { auth } from "@clerk/nextjs/server";
+import { currentAccount } from "@/lib/auth-server";
 import { learningRequest } from "@/lib/applied";
 import { NextRequest } from "next/server";
 
 export const maxDuration = 30;
 async function handle(req: NextRequest, context: { params: Promise<{ resource: string }> }) {
-  const { userId } = await auth();
-  if (!userId) return Response.json({ error: "Sign in to open your curriculum." }, { status: 401 });
+  const account = await currentAccount();
+  if (!account) return Response.json({ error: "Sign in to open your curriculum." }, { status: 401 });
   const { resource } = await context.params;
   const write = req.method === "POST";
   if (!(write ? ["workspace", "keys", "graph"] : ["workspace", "summary"]).includes(resource))
@@ -13,7 +13,7 @@ async function handle(req: NextRequest, context: { params: Promise<{ resource: s
   if (write && req.headers.get("origin") !== req.nextUrl.origin)
     return Response.json({ error: "Origin mismatch." }, { status: 403 });
   if (!process.env.APPLIED_ISSUER_KEY)
-    return Response.json({ error: "Learn is available in the production workspace." }, { status: 503 });
+    return Response.json({ error: "Applied IQ has not been configured for this workspace." }, { status: 503 });
   if (write && req.headers.get("content-type")?.split(";")[0].trim() !== "application/json")
     return Response.json({ error: "Expected JSON." }, { status: 415 });
   const raw = write ? await req.text() : "";
@@ -30,7 +30,7 @@ async function handle(req: NextRequest, context: { params: Promise<{ resource: s
       return Response.json({ error: "Expected an object." }, { status: 400 });
   }
   try {
-    const res = await learningRequest(userId, resource, data);
+    const res = await learningRequest(account.externalId, resource, data);
     if (!res.headers.get("content-type")?.includes("application/json"))
       throw Error("Invalid upstream response");
     return new Response(res.body, {

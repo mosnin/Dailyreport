@@ -88,7 +88,7 @@ function locationFor(reports, login, path) {
   return (reports ? '' : login || 'https://www.reports.quest') + path
 }
 
-export default function Workspace({ reports = false, preview = false, session = null }) {
+export default function Workspace({ reports = false, preview = false }) {
   const login = process.env.NEXT_PUBLIC_REPORTS_URL
   const publicView = preview || (!reports && !!login)
   const [offline, failed] = useState(''),
@@ -430,7 +430,6 @@ export default function Workspace({ reports = false, preview = false, session = 
   const pageRoots = roots.filter((n) => net.visible.has(n.id))
   return (
     <div className="studio university" data-account={reports ? 'reports' : 'independent'}>
-      {session && user && session(user.clerkPublishableKey)}
       <header className="mast">
         <div className="row headleft" data-picker="">
           <Btn title="Workspace menu" aria-expanded={pop === 'menu'} onClick={() => toggle('menu')}>
@@ -525,6 +524,18 @@ export default function Workspace({ reports = false, preview = false, session = 
                     <BookOpen />
                     Trackers
                   </a>
+                  {reports && (
+                    <>
+                      <a className="line" href="/reports/education">
+                        <BookOpen />
+                        Study log
+                      </a>
+                      <a className="line" href="/agents">
+                        <Plug />
+                        Agent connections
+                      </a>
+                    </>
+                  )}
                   <a className="line" href={locationFor(reports, login, '/calendar')}>
                     <CalendarDays />
                     Calendar
@@ -912,14 +923,12 @@ export default function Workspace({ reports = false, preview = false, session = 
                   <a className="line" href={daily}>
                     Daily report <SquareArrowOutUpRight />
                   </a>
-                  {!session && (
-                    <button
-                      className="line"
-                      onClick={() => window.dispatchEvent(new Event('applied-iq:sign-out'))}
-                    >
-                      Sign out
-                    </button>
-                  )}
+                  <button
+                    className="line"
+                    onClick={() => window.dispatchEvent(new Event('applied-iq:sign-out'))}
+                  >
+                    Sign out
+                  </button>
                 </>
               ) : (
                 <button

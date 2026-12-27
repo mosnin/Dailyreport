@@ -95,7 +95,11 @@ with sync_playwright() as p:
     response(1).fill("Yesterday only")
     click("Next")
     click("Next")
+    # Typing immediately after advancing must survive the next paint.
     response(7).fill("Build a model")
+    page.evaluate("new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))")
+    expect(response(7)).to_be_focused()
+    expect(response(7)).to_have_value("Build a model")
     click("Save report")
     saved()
     page.get_by_label("Next day").click()

@@ -1,4 +1,6 @@
-import { auth } from "@clerk/nextjs/server";
+import { fetchQuery } from "convex/nextjs";
+import { api } from "@/convex/_generated/api";
+import { currentAccount } from "@/lib/auth-server";
 import { NextResponse } from "next/server";
 
 /**
@@ -82,8 +84,8 @@ async function tryActions(
 }
 
 export async function POST(req: Request) {
-  const { userId } = await auth();
-  if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const account = await currentAccount();
+  if (!account) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   let body: { platform?: string; connectionId?: string };
   try {
@@ -92,13 +94,23 @@ export async function POST(req: Request) {
     return NextResponse.json({ projects: [], error: "Invalid request" }, { status: 400 });
   }
 
-  const platform = body.platform?.toLowerCase();
-  const connectionId = body.connectionId;
+  const platform = typeof body?.platform === "string" ? body.platform.toLowerCase() : "";
+  const connectionId = body?.connectionId;
   if (platform !== "clickup" && platform !== "trello") {
     return NextResponse.json({ projects: [], error: "Unsupported platform" }, { status: 400 });
   }
-  if (!connectionId) {
+  if (typeof connectionId !== "string" || !connectionId) {
     return NextResponse.json({ projects: [], error: "Reconnect this tool, then try again." }, { status: 400 });
+  }
+
+  const integrations = await fetchQuery(
+    api.integrations.getUserIntegrations, { userId: account.user._id }, { token: account.token },
+  );
+  const connected = integrations.some(row =>
+    row.connected && row.platform === platform && row.composioConnectionId === connectionId
+  );
+  if (!connected) {
+    return NextResponse.json({ projects: [], error: "Reconnect this tool in Settings." }, { status: 403 });
   }
 
   const apiKey = process.env.COMPOSIO_API_KEY;

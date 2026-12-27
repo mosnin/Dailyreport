@@ -1,4 +1,4 @@
-const CACHE_NAME = "applied-iq-v7";
+const CACHE_NAME = "applied-iq-v8";
 const STATIC_ASSETS = ["/manifest.json", "/icons/icon-192.png", "/icons/icon-512.png"];
 
 self.addEventListener("install", (event) => {
@@ -32,7 +32,7 @@ self.addEventListener("fetch", (event) => {
 });
 
 self.addEventListener("push", (event) => {
-  let data = { title: "Applied IQ", body: "Your daily report is ready to write.", url: "/reports/daily" };
+  let data = { title: "Reports", body: "Your daily report is ready to write.", url: "/reports/daily" };
   try {
     data = { ...data, ...event.data.json() };
   } catch {}

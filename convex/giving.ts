@@ -1,13 +1,6 @@
+import { requireOwner } from "./ownership";
 import { mutation, query } from "./_generated/server";
 import { v } from "convex/values";
-
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-async function assertOwner(ctx: any, userId: string) {
-  const identity = await ctx.auth.getUserIdentity();
-  if (!identity) throw new Error("Not authenticated");
-  const user = await ctx.db.get(userId);
-  if (!user || user.clerkId !== identity.subject) throw new Error("Unauthorized");
-}
 
 export const listByDate = query({
   args: { userId: v.id("users"), date: v.string() },
@@ -15,7 +8,7 @@ export const listByDate = query({
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) return [];
     const user = await ctx.db.get(args.userId);
-    if (!user || user.clerkId !== identity.subject) return [];
+    if (!user || user.authId !== identity.subject) return [];
     return ctx.db
       .query("givingEntries")
       .withIndex("by_user_date", (q) => q.eq("userId", args.userId).eq("date", args.date))
@@ -30,7 +23,7 @@ export const listRecent = query({
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) return [];
     const user = await ctx.db.get(args.userId);
-    if (!user || user.clerkId !== identity.subject) return [];
+    if (!user || user.authId !== identity.subject) return [];
     return ctx.db
       .query("givingEntries")
       .withIndex("by_user_date", (q) => q.eq("userId", args.userId))
@@ -42,7 +35,7 @@ export const listRecent = query({
 export const add = mutation({
   args: { userId: v.id("users"), date: v.string(), text: v.string() },
   handler: async (ctx, args) => {
-    await assertOwner(ctx, args.userId);
+    await requireOwner(ctx, args.userId);
     return ctx.db.insert("givingEntries", {
       userId: args.userId,
       date: args.date,
@@ -57,7 +50,7 @@ export const remove = mutation({
   handler: async (ctx, args) => {
     const item = await ctx.db.get(args.id);
     if (!item) return;
-    await assertOwner(ctx, item.userId);
+    await requireOwner(ctx, item.userId);
     await ctx.db.delete(args.id);
   },
 });
@@ -67,7 +60,7 @@ export const updateText = mutation({
   handler: async (ctx, args) => {
     const item = await ctx.db.get(args.id);
     if (!item) return;
-    await assertOwner(ctx, item.userId);
+    await requireOwner(ctx, item.userId);
     await ctx.db.patch(args.id, { text: args.text });
   },
 });

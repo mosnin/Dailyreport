@@ -1,3 +1,4 @@
+import { requireActionOwner } from "./ownership";
 import { action } from "./_generated/server";
 import { api } from "./_generated/api";
 import { v } from "convex/values";
@@ -15,8 +16,7 @@ export const analyze = action({
     ctx,
     { userId }
   ): Promise<{ summary: string; patterns: { title: string; detail: string; area: string }[] }> => {
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity) throw new Error("Not authenticated");
+    await requireActionOwner(ctx, userId);
 
     const [current, series, health, finance, skills, projects, goals, reports] = await Promise.all([
       ctx.runQuery(api.lifeScore.getCurrent, { userId, windowDays: 14 }),

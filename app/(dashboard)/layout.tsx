@@ -1,7 +1,6 @@
-import { ClerkProvider } from "@clerk/nextjs";
-import { ConvexWithClerkProvider } from "@/components/ConvexWithClerkProvider";
-import { auth } from "@clerk/nextjs/server";
-import { redirect } from "next/navigation";
+import { ReportsProvider } from "@/components/ReportsProvider";
+import { AccountBoundary } from "@/components/AccountBoundary";
+import { requireAccount } from "@/lib/auth-server";
 import { ReportBar } from "@/components/layout/ReportBar";
 import { OnboardingGate } from "@/components/onboarding/OnboardingGate";
 import { CommandPalette } from "@/components/CommandPalette";
@@ -9,12 +8,10 @@ import { KeyboardNavMount } from "@/components/layout/KeyboardNavMount";
 import { PWAInstallBanner } from "@/components/PWAInstallBanner";
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
-  const { userId } = await auth();
-  if (!userId) redirect("/sign-in");
-
+  const { authId, token } = await requireAccount();
   return (
-    <ClerkProvider>
-      <ConvexWithClerkProvider>
+    <AccountBoundary account={authId}>
+      <ReportsProvider token={token}>
         <OnboardingGate>
           <div className="reportsApp">
             <ReportBar />
@@ -26,7 +23,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
           <KeyboardNavMount />
           <PWAInstallBanner />
         </OnboardingGate>
-      </ConvexWithClerkProvider>
-    </ClerkProvider>
+      </ReportsProvider>
+    </AccountBoundary>
   );
 }

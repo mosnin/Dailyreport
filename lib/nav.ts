@@ -9,6 +9,7 @@ import {
   Lightbulb,
   PenLine,
   NotebookPen,
+  Plug,
   type LucideIcon,
 } from "lucide-react";
 
@@ -32,6 +33,7 @@ export const NAV: NavSection[] = [
       { href: "/trackers", label: "Trackers", icon: LayoutGrid },
       { href: "/dashboard", label: "Life score", icon: LayoutDashboard },
       { href: "/analytics", label: "Analytics", icon: LineChart },
+      { href: "/agents", label: "Agent connections", icon: Plug },
     ],
   },
   {

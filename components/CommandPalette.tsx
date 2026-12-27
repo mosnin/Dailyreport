@@ -37,8 +37,8 @@ const ACTIONS = [
 export function CommandPalette() {
   const router = useRouter();
   const [open, setOpen] = useState(false);
-  const { clerkUser, convexUserId } = useConvexUser();
-  const fields = useLearningFields(open ? clerkUser?.id : undefined);
+  const { account, convexUserId } = useConvexUser();
+  const fields = useLearningFields(open ? account?.id : undefined);
   const overview = useQuery(
     api.trackers.getOverview,
     open && convexUserId ? { userId: convexUserId } : "skip",

@@ -1,42 +1,107 @@
-import { mutation, query, internalQuery } from "./_generated/server";
+import { mutation, query, internalQuery, internalMutation, env } from "./_generated/server";
 import { v } from "convex/values";
+import { authComponent } from "./auth";
+import { currentProfile, requireOwner } from "./ownership";
 
-export const getOrCreate = mutation({
-  args: {
-    email: v.string(),
-    name: v.string(),
-  },
-  handler: async (ctx, args) => {
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity) throw new Error("Not authenticated");
-    const clerkId = identity.subject;
+export const current = query({
+  args: {},
+  handler: currentProfile,
+});
 
-    const existing = await ctx.db
-      .query("users")
-      .withIndex("by_clerk_id", (q) => q.eq("clerkId", clerkId))
-      .unique();
+// Bind the stable Reports row only to a verified provider subject. Old profile
+// emails were browser-supplied, so they are never proof of an account link.
+export const ensure = mutation({
+  args: {},
+  handler: async (ctx) => {
+    const identity = await authComponent.getAuthUser(ctx);
+    if (!identity?.email || identity.emailVerified !== true) throw new Error("Verified email required");
+    const existing = await currentProfile(ctx);
+    if (existing) return existing;
 
-    if (existing) return existing._id;
+    const email = identity.email.trim().toLowerCase();
+    const authId = identity._id;
+    // Pause first-time links and registrations while the verified export is being
+    // staged. Existing Better Auth profiles continue to work during a retry.
+    if (env.ACCOUNT_IMPORT_PENDING === "1") return null;
+    const link = await ctx.db.query("accountLinks").withIndex("by_email", q => q.eq("email", email)).unique();
+    if (link) {
+      const user = await ctx.db.query("users")
+        .withIndex("by_clerk_id", q => q.eq("clerkId", link.clerkId)).unique();
+      if (user) {
+        if (user.authId) throw new Error("Account already linked");
+        await ctx.db.patch("users", user._id, { authId, email });
+        await ctx.db.delete("accountLinks", link._id);
+        return { ...user, authId, email };
+      }
+      // Some returning users only opened Learn. Retain their learning subject too.
+      await ctx.db.delete("accountLinks", link._id);
+    } else {
+      // Never silently replace an unclaimed legacy profile with an empty one.
+      const prior = await ctx.db.query("users").withIndex("by_email", q => q.eq("email", email)).first();
+      if (prior) return null;
+    }
 
-    return await ctx.db.insert("users", {
-      clerkId,
-      email: args.email,
-      name: args.name,
+    const id = await ctx.db.insert("users", {
+      authId, email,
+      ...(link ? { clerkId: link.clerkId } : {}),
+      name: identity.name?.trim() || email.split("@")[0],
       onboardingComplete: false,
       createdAt: Date.now(),
     });
+    return ctx.db.get("users", id);
   },
 });
 
-export const getByClerkId = query({
-  args: { clerkId: v.string() },
+// Operator-only import of verified primary addresses from the old provider.
+// Re-running the same import is safe. Conflicting bindings fail the whole batch.
+export const stageLegacyAccounts = internalMutation({
+  args: { accounts: v.optional(v.array(v.object({ clerkId: v.string(), email: v.string() }))) },
   handler: async (ctx, args) => {
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity || identity.subject !== args.clerkId) return null;
-    return await ctx.db
-      .query("users")
-      .withIndex("by_clerk_id", (q) => q.eq("clerkId", args.clerkId))
-      .unique();
+    const batch = args.accounts ? [] : await ctx.db.query("accountImport").take(100);
+    const accounts = args.accounts ?? batch;
+    if (accounts.length > 100) throw new Error("Import at most 100 accounts at a time");
+    let staged = 0;
+    for (const account of accounts) {
+      const clerkId = account.clerkId.trim();
+      const email = account.email.trim().toLowerCase();
+      if (!/^user_[a-zA-Z0-9]+$/.test(clerkId) || !/^[^@\s]+@[^@\s]+$/.test(email))
+        throw new Error("Invalid account");
+      const byEmail = await ctx.db.query("accountLinks").withIndex("by_email", q => q.eq("email", email)).unique();
+      const byId = await ctx.db.query("accountLinks").withIndex("by_legacy", q => q.eq("clerkId", clerkId)).unique();
+      if (byEmail || byId) {
+        if (byEmail?._id !== byId?._id) throw new Error("Conflicting legacy accounts");
+        continue;
+      }
+      const user = await ctx.db.query("users").withIndex("by_clerk_id", q => q.eq("clerkId", clerkId)).unique();
+      const matches = await ctx.db.query("users").withIndex("by_email", q => q.eq("email", email)).take(2);
+      if (matches.some(m => m._id !== user?._id)) throw new Error("Resolve duplicate profiles before linking");
+      if (user?.authId) {
+        if (user.email !== email) throw new Error("Account already linked to another address");
+        continue;
+      }
+      await ctx.db.insert("accountLinks", { email, clerkId });
+      staged++;
+    }
+    for (const row of batch) await ctx.db.delete("accountImport", row._id);
+    return args.accounts ? { staged } : { staged, processed: batch.length };
+  },
+});
+
+// Report counts only. No profile or credential data leaves the deployment.
+export const migrationStatus = internalQuery({
+  args: { cursor: v.union(v.string(), v.null()) },
+  handler: async (ctx, { cursor }) => {
+    const page = await ctx.db.query("users")
+      .withIndex("by_clerk_id", q => q.gt("clerkId", undefined))
+      .paginate({ cursor, numItems: 100 });
+    let linked = 0, pending = 0, missing = 0;
+    for (const profile of page.page) {
+      if (profile.authId) linked++;
+      else if (profile.clerkId && await ctx.db.query("accountLinks")
+        .withIndex("by_legacy", q => q.eq("clerkId", profile.clerkId!)).unique()) pending++;
+      else missing++;
+    }
+    return { linked, pending, missing, cursor: page.isDone ? null : page.continueCursor };
   },
 });
 
@@ -54,10 +119,7 @@ export const completeOnboarding = mutation({
     yearlyGoal: v.string(),
   },
   handler: async (ctx, args) => {
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity) throw new Error("Not authenticated");
-    const user = await ctx.db.get(args.userId);
-    if (!user || user.clerkId !== identity.subject) throw new Error("Unauthorized");
+    await requireOwner(ctx, args.userId);
 
     await ctx.db.patch(args.userId, {
       bio: args.bio,
@@ -96,10 +158,7 @@ export const completeOnboarding = mutation({
 export const migrateLifelongGoals = mutation({
   args: { userId: v.id("users") },
   handler: async (ctx, args) => {
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity) throw new Error("Not authenticated");
-    const user = await ctx.db.get(args.userId);
-    if (!user || user.clerkId !== identity.subject) throw new Error("Unauthorized");
+    const user = await requireOwner(ctx, args.userId);
 
     if (user.lifelongMigrated) return { migrated: 0 };
 
@@ -135,10 +194,7 @@ export const updateStyles = mutation({
     visualizationCustomInstructions: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity) throw new Error("Not authenticated");
-    const user = await ctx.db.get(args.userId);
-    if (!user || user.clerkId !== identity.subject) throw new Error("Unauthorized");
+    await requireOwner(ctx, args.userId);
     await ctx.db.patch(args.userId, {
       affirmationStyle: args.affirmationStyle,
       affirmationCustomInstructions: args.affirmationCustomInstructions,
@@ -153,12 +209,7 @@ export const updateStyles = mutation({
 export const listAll = query({
   args: {},
   handler: async (ctx) => {
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity) return null;
-    const caller = await ctx.db
-      .query("users")
-      .withIndex("by_clerk_id", (q) => q.eq("clerkId", identity.subject))
-      .unique();
+    const caller = await currentProfile(ctx);
     if (!caller || caller.role !== "admin") return null;
     return ctx.db.query("users").order("desc").collect();
   },
@@ -170,12 +221,7 @@ export const adminUpdatePlan = mutation({
     plan: v.union(v.literal("free"), v.literal("pro"), v.literal("unlimited")),
   },
   handler: async (ctx, args) => {
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity) throw new Error("Not authenticated");
-    const caller = await ctx.db
-      .query("users")
-      .withIndex("by_clerk_id", (q) => q.eq("clerkId", identity.subject))
-      .unique();
+    const caller = await currentProfile(ctx);
     if (!caller || caller.role !== "admin") throw new Error("Unauthorized");
     await ctx.db.patch(args.targetUserId, { plan: args.plan, planUpdatedAt: Date.now() });
   },
@@ -187,12 +233,7 @@ export const adminUpdateRole = mutation({
     role: v.union(v.literal("user"), v.literal("admin")),
   },
   handler: async (ctx, args) => {
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity) throw new Error("Not authenticated");
-    const caller = await ctx.db
-      .query("users")
-      .withIndex("by_clerk_id", (q) => q.eq("clerkId", identity.subject))
-      .unique();
+    const caller = await currentProfile(ctx);
     if (!caller || caller.role !== "admin") throw new Error("Unauthorized");
     await ctx.db.patch(args.targetUserId, { role: args.role });
   },
@@ -201,10 +242,7 @@ export const adminUpdateRole = mutation({
 export const updateProfile = mutation({
   args: { userId: v.id("users"), name: v.string(), bio: v.optional(v.string()) },
   handler: async (ctx, args) => {
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity) throw new Error("Not authenticated");
-    const user = await ctx.db.get(args.userId);
-    if (!user || user.clerkId !== identity.subject) throw new Error("Unauthorized");
+    await requireOwner(ctx, args.userId);
     await ctx.db.patch(args.userId, {
       name: args.name.trim(),
       bio: args.bio?.trim() ?? undefined,
@@ -215,21 +253,18 @@ export const updateProfile = mutation({
 export const updateEmailOptOut = mutation({
   args: { userId: v.id("users"), optOut: v.boolean() },
   handler: async (ctx, args) => {
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity) throw new Error("Not authenticated");
-    const user = await ctx.db.get(args.userId);
-    if (!user || user.clerkId !== identity.subject) throw new Error("Unauthorized");
+    await requireOwner(ctx, args.userId);
     await ctx.db.patch(args.userId, { emailOptOut: args.optOut });
   },
 });
 
 export const updateTimezone = mutation({
-  args: { userId: v.id("users"), timezone: v.string() },
+  args: { userId: v.id("users"), timezone: v.string(), ifMissing: v.optional(v.boolean()) },
   handler: async (ctx, args) => {
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity) throw new Error("Not authenticated");
-    const user = await ctx.db.get(args.userId);
-    if (!user || user.clerkId !== identity.subject) throw new Error("Unauthorized");
+    const user = await requireOwner(ctx, args.userId);
+    if (args.ifMissing && user.timezone) return;
+    if (!args.timezone || args.timezone.length > 100) throw new Error("Invalid time zone");
+    new Intl.DateTimeFormat("en-US", { timeZone: args.timezone });
     await ctx.db.patch(args.userId, { timezone: args.timezone });
   },
 });
@@ -240,7 +275,7 @@ export const getUserForScheduler = internalQuery({
   handler: async (ctx, args) => {
     const user = await ctx.db.get(args.userId);
     if (!user) return null;
-    return { name: user.name, timezone: user.timezone ?? "UTC", clerkId: user.clerkId };
+    return { name: user.name, timezone: user.timezone ?? "UTC", externalId: user.clerkId ?? user.authId };
   },
 });
 
@@ -250,7 +285,7 @@ export const getStats = query({
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) return null;
     const user = await ctx.db.get(args.userId);
-    if (!user || user.clerkId !== identity.subject) return null;
+    if (!user || user.authId !== identity.subject) return null;
 
     const now = Date.now();
     const createdAt = user.createdAt;

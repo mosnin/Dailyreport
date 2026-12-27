@@ -453,6 +453,7 @@ function ReportPanel({ userId, date, isEditable }: { userId: Id<"users">; date: 
               <DailyReportForm
                 userId={userId}
                 date={date}
+                submittedAt={existingReport?.submittedAt ?? null}
                 initialResponses={existingReport?.responses as Record<string, unknown> | undefined}
                 onSuccess={() => setEditing(false)}
               />

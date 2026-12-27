@@ -55,7 +55,7 @@ function DailyReportContent() {
           </h1>
         </div>
         <div className="dateControls">
-          <Link aria-label="Previous day" href={url(subDays(entry, 1))}>
+          <Link prefetch={false} aria-label="Previous day" href={url(subDays(entry, 1))}>
             <ChevronLeft />
           </Link>
           <input
@@ -69,7 +69,7 @@ function DailyReportContent() {
             }}
           />
           {date < today ? (
-            <Link aria-label="Next day" href={url(addDays(entry, 1))}>
+            <Link prefetch={false} aria-label="Next day" href={url(addDays(entry, 1))}>
               <ChevronRight />
             </Link>
           ) : (
@@ -83,14 +83,15 @@ function DailyReportContent() {
         key={convexUserId + date}
         userId={convexUserId}
         date={date}
+        submittedAt={existing?.submittedAt ?? null}
         initialResponses={existing?.responses as Record<string, unknown> | undefined}
       />
       <footer>
-        <Link href="/calendar">Calendar</Link>
-        <Link href="/reports/weekly">Weekly report</Link>
-        <Link href="/reports/health">Health</Link>
-        <Link href="/affirmations">Affirmations</Link>
-        <Link href="/goals">Goals</Link>
+        <Link prefetch={false} href="/calendar">Calendar</Link>
+        <Link prefetch={false} href="/reports/weekly">Weekly report</Link>
+        <Link prefetch={false} href="/reports/health">Health</Link>
+        <Link prefetch={false} href="/affirmations">Affirmations</Link>
+        <Link prefetch={false} href="/goals">Goals</Link>
         <a href="/learn">Applied IQ</a>
       </footer>
     </div>

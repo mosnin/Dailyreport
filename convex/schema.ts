@@ -1,9 +1,36 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 
+const access = v.union(v.literal("off"), v.literal("read"), v.literal("write"));
+export const agentAccess = v.object({
+  reports: access,
+  trackers: access,
+  study: access,
+  curriculum: v.union(v.literal("off"), v.literal("read"), v.literal("assess"), v.literal("manage")),
+});
+
 export default defineSchema({
-  users: defineTable({
+  agentKeys: defineTable({
+    userId: v.id("users"),
+    label: v.string(),
+    digest: v.string(),
+    access: agentAccess,
+    expiresAt: v.number(),
+    lastUsedAt: v.optional(v.number()),
+    curriculum: v.optional(v.object({ id: v.string(), wrapped: v.string() })),
+  }).index("by_user_expiry", ["userId", "expiresAt"]).index("by_digest", ["digest"]),
+
+  // Temporary import buffer. The operator tool only sends verified ID/email pairs.
+  accountImport: defineTable({ email: v.string(), clerkId: v.string() }),
+
+  accountLinks: defineTable({
+    email: v.string(),
     clerkId: v.string(),
+  }).index("by_email", ["email"]).index("by_legacy", ["clerkId"]),
+
+  users: defineTable({
+    authId: v.optional(v.string()),
+    clerkId: v.optional(v.string()), // Legacy external reference, never an authentication subject.
     email: v.string(),
     name: v.string(),
     timezone: v.optional(v.string()),
@@ -22,6 +49,8 @@ export default defineSchema({
     emailOptOut: v.optional(v.boolean()),
     createdAt: v.number(),
   })
+    .index("by_auth_id", ["authId"])
+    .index("by_email", ["email"])
     .index("by_clerk_id", ["clerkId"])
     .index("by_creem_subscription", ["creemSubscriptionId"]),
 
@@ -426,6 +455,7 @@ export default defineSchema({
     date: v.string(),
     values: v.any(),                         // { [fieldKey]: number|boolean|string }
     score: v.number(),                       // computed 0-100 for this entry
+    scored: v.optional(v.boolean()),          // false for new notes-only entries, preserve historical scores
     createdAt: v.number(),
   })
     .index("by_tracker_date", ["trackerId", "date"])

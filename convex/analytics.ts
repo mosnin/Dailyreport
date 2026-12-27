@@ -34,7 +34,7 @@ export const getAnalytics = query({
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) return null;
     const user = await ctx.db.get(args.userId);
-    if (!user || user.clerkId !== identity.subject) return null;
+    if (!user || user.authId !== identity.subject) return null;
 
     const numWeeks = Math.min(args.weeks ?? 12, 24);
 
