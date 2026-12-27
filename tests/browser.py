@@ -42,6 +42,9 @@ with sync_playwright() as p:
     def choose_item(name):
         page.locator(".quest-list").get_by_text(name,exact=True).last.click()
     visit("/")
+    expect(page.locator("#hero-title")).to_contain_text("Keep a daily report.")
+    expect(page.locator("canvas[data-renderer]")).to_have_count(0)
+    visit("/explore")
     try:
         canvas=page.locator("canvas[data-renderer]").first
         canvas.wait_for(timeout=60000)

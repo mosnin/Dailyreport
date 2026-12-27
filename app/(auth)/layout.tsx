@@ -42,9 +42,9 @@ export default function AccountLayout({ children }: { children: React.ReactNode 
       }}
     >
       <main className="accountAccess min-h-dvh bg-black px-3 py-10 flex items-center justify-center flex-col">
-        <Link href="/" className="mb-6 font-medium tracking-tight text-base hover:text-white">
-          Applied IQ
-        </Link>
+        <a href="/" className="mb-6 font-medium tracking-tight text-base hover:text-white">
+          Reports
+        </a>
         {children}
         <Link href="/explore" className="mt-6 text-xs text-neutral-400 hover:text-white">
           Explore the sample curriculum
