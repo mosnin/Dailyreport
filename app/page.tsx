@@ -1,7 +1,2 @@
-import { auth } from "@clerk/nextjs/server";
-import { ExampleUniversity, University } from "@/components/University";
-
-export default async function Home() {
-  const { userId } = await auth();
-  return userId ? <University account={userId} /> : <ExampleUniversity />;
-}
+// A visit to the public site never loads a signed-in workspace or a curriculum.
+export { Welcome as default } from "@/components/welcome/Welcome";

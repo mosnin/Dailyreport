@@ -2,6 +2,7 @@ import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
 
 const isPublicRoute = createRouteMatcher([
   "/",
+  "/welcome",
   "/explore",
   "/explore/learn",
   "/explore/report",
@@ -41,5 +42,5 @@ export default clerkMiddleware(async (auth, req) => {
 
 // Public samples have no session or account data.
 export const config = {
-  matcher: ["/((?!explore$|explore/learn$|explore/report$|_next/static/|_next/image).*)"],
+  matcher: ["/((?!$|welcome$|explore$|explore/learn$|explore/report$|_next/static/|_next/image).*)"],
 };

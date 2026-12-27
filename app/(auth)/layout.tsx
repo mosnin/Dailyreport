@@ -6,8 +6,8 @@ export default function AccountLayout({ children }: { children: React.ReactNode 
     <ClerkProvider
       signInUrl="/sign-in"
       signUpUrl="/sign-up"
-      signInFallbackRedirectUrl="/learn"
-      signUpFallbackRedirectUrl="/learn"
+      signInFallbackRedirectUrl="/today"
+      signUpFallbackRedirectUrl="/today"
       localization={{
         signIn: {
           start: {

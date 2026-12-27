@@ -8,14 +8,14 @@ import { ThemeProvider } from "@/components/ThemeProvider";
 import { Toaster } from "@/components/ui/sonner";
 
 export const metadata: Metadata = {
-  title: "Applied IQ",
-  description: "Map a curriculum, examine evidence and write a daily report.",
+  title: "Reports · Daily reports, progress and Applied IQ",
+  description: "Write your daily report, track progress and explore your curriculum with Applied IQ.",
   manifest: "/manifest.json",
   icons: {
     icon: [{ url: "/icon.svg", type: "image/svg+xml" }],
     apple: [{ url: "/icons/icon-192.png" }],
   },
-  appleWebApp: { capable: true, statusBarStyle: "black-translucent", title: "Applied IQ" },
+  appleWebApp: { capable: true, statusBarStyle: "black-translucent", title: "Reports" },
 };
 
 export const viewport: Viewport = {
