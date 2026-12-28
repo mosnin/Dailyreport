@@ -39,10 +39,10 @@ function Setup({ url }: { url: string }) {
   const command = `codex mcp add reports --url ${url} --bearer-token-env-var REPORTS_MCP_TOKEN`;
   return (
     <section className="agentSetup">
-      <h2>Connect your client</h2>
-      <p>Choose Streamable HTTP and use this server URL.</p>
+      <h2>MCP server</h2>
+      <p>Streamable HTTP</p>
       <div className="agentValue"><code>{url}</code><CopyButton text={url} label="Copy URL" /></div>
-      <p>Paste your token into the bearer token field. For a client with custom headers, use</p>
+      <p>Bearer authentication</p>
       <code className="agentSnippet">Authorization: Bearer &lt;your token&gt;</code>
       <details>
         <summary>Set up Codex</summary>
@@ -159,7 +159,6 @@ export default function Connections({ learningEnabled }: { learningEnabled: bool
     <div className="agentPage" ref={main}>
       <header>
         <h1>Agent connections</h1>
-        <p>Connect an assistant through MCP. Give each agent its own token and choose what it can access.</p>
       </header>
       <div className="agentColumns">
         {fresh ? <Token token={fresh.token} close={() => setFresh(undefined)} /> : (
@@ -174,7 +173,7 @@ export default function Connections({ learningEnabled }: { learningEnabled: bool
               return (
                 <div key={key} className="agentScope">
                   <label htmlFor={key}>{title}
-                    <small>{disabled ? "Curriculum access needs the Applied IQ service on this deployment." : description}</small>
+                    <small>{disabled ? "Unavailable" : description}</small>
                   </label>
                   <select id={key} aria-label={title} value={access[key]} disabled={disabled}
                     onChange={e => setAccess({ ...access, [key]: e.target.value })}>
@@ -184,7 +183,7 @@ export default function Connections({ learningEnabled }: { learningEnabled: bool
                 </div>
               );
             })}
-            <p>Tokens expire after 90 days. You can revoke them sooner.</p>
+            <p>Expires in 90 days.</p>
             {error && <p role="alert">{error}</p>}
             <button type="submit" className="q-action" disabled={busy || !enabled}>
               {busy ? "Please wait…" : "Create token"}

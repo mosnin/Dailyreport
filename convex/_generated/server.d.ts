@@ -41,9 +41,6 @@ type Env = {
   readonly POSTMARK_SERVER_TOKEN: string | undefined;
   readonly REPORTS_EMAIL_PROVIDER: "loops" | "smtp2go" | "postmark" | undefined;
   readonly REPORTS_FROM_ADDRESS: string | undefined;
-  readonly REPORTS_IDP_CLIENT_ID: string | undefined;
-  readonly REPORTS_IDP_CLIENT_SECRET: string | undefined;
-  readonly REPORTS_IDP_ISSUER: string | undefined;
   readonly SITE_URL: string;
   readonly SMTP2GO_API_KEY: string | undefined;
 };

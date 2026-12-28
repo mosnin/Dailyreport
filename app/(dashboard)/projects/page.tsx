@@ -371,7 +371,6 @@ export default function ProjectsPage() {
         <PageHeader
           eyebrow="Life domain"
           title="Projects"
-          subtitle="Everything you're building - synced or tracked by hand."
           action={action}
         />
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
@@ -394,19 +393,13 @@ export default function ProjectsPage() {
       <PageHeader
         eyebrow="Life domain"
         title="Projects"
-        subtitle="Everything you're building - synced or tracked by hand."
         action={action}
       />
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         {/* Connect tools */}
         <BentoCard className="col-span-2 lg:col-span-2" delay={0.02}>
-          <p className={SECTION_LABEL}>Connect tools</p>
-          <h2 className="font-semibold mt-1 mb-1">Sync your project tools</h2>
-          <p className="text-xs text-muted-foreground mb-4">
-            Sync projects from ClickUp or Trello and track their progress against
-            your goals.
-          </p>
+          <h2 className="font-semibold mb-4">Project integrations</h2>
           <div className="space-y-2">
             <ConnectorRow
               platform="clickup"
@@ -432,9 +425,6 @@ export default function ProjectsPage() {
         {visibleProjects.length === 0 ? (
           <BentoCard className="col-span-2 lg:col-span-4 flex flex-col items-center justify-center text-center py-12">
             <p className={SECTION_LABEL}>No projects yet</p>
-            <p className="text-sm text-muted-foreground mt-2">
-              Connect a tool above or create your first project by hand.
-            </p>
           </BentoCard>
         ) : (
           visibleProjects.map((p, i) => (

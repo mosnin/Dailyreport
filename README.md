@@ -1,6 +1,6 @@
 # Reports
 
-Reports brings daily reflections, progress trackers and the Applied IQ curriculum together. Visitors see [the live Poggle theme adapted for Reports](scripts/marketing/README.md) with a black palette and an interactive journal. The root always shows the public website. The Open workspace link goes to Today after sign-in. A link to a private page returns to that page after email verification, including the selected report date.
+Reports brings daily reflections, progress trackers and the Applied IQ curriculum together. Visitors see [the live Poggle theme adapted for Reports](scripts/marketing/README.md) with a black palette and an interactive journal. The root always shows the public website. The Open workspace link goes to Today after sign-in. A link to a private page returns to that page after sign-in, including the selected report date.
 
 | Page | What to do |
 | --- | --- |
@@ -17,7 +17,7 @@ Reports brings daily reflections, progress trackers and the Applied IQ curriculu
 
 ## First session
 
-1. Sign in with your existing Reports email. Follow the hosted verification prompt or, if you see the code form, enter the six-digit code within five minutes. Better Auth starts your session and returns you to the page you requested.
+1. [Sign in](https://www.reports.quest/sign-in) with your existing email and password, or [create an account](https://www.reports.quest/sign-up). Reports opens the page you requested. You can change your password in Settings.
 2. Write today's report. Use a tracker for something measurable, such as 40 minutes of practice. Logging 30 minutes gives that entry a score of 75.
 3. Open Applied IQ and choose a curriculum template or create a field. New accounts start without assessment evidence. An agent can teach a concept, test it against a rubric and record what it observed. You review the evidence.
 4. Under **Agent connections**, grant access to the areas your assistant needs. [Connect a client](docs/mcp.md) and try the daily check-in or progress review.
@@ -70,13 +70,13 @@ npx tsc --noEmit
 npx tsc --noEmit -p convex/tsconfig.json
 npm run build
 npm run test:reports
-# With Convex and the web server running, and the manual inbox stopped
+# With the local web server and its backend running
 npm run test:live
-REPORTS_URL=http://localhost:3000 python tests/account.py
+ACCOUNT_METHOD=email REPORTS_URL=http://localhost:3000 python tests/account.py
 REPORTS_URL=http://localhost:3000 python tests/browser.py
 ```
 
-`npm test` runs the Convex functions and Better Auth component with disposable identities. It checks account linking, scoped tools, scoring, billing, migration and the curriculum source manifest. The compiled report test uses Python Playwright with a local transport. The live test creates a synthetic user on anonymous local Convex, signs in, writes a report, exercises both MCP transports and revokes its grants. It leaves the synthetic profile and report in that local database. Set `CHECK_LEARN=1` only for a matching, isolated local Applied IQ test service. Run live tests sequentially and leave a minute between runs to respect email rate limits. Use `BROWSER=firefox` or `BROWSER=webkit` to switch engines. Set `SCREENSHOTS` to a private output directory for non-secret captures.
+`npm test` runs the Convex functions and Better Auth component with disposable identities. It checks account linking, scoped tools, scoring, billing, migration and the curriculum source manifest. The compiled report test uses Python Playwright with a local transport. The live test creates a synthetic user on the local backend, signs in, writes a report, exercises both MCP transports and revokes its grants. For a private build, omit ACCOUNT_METHOD=email, run python tests/private/provider.py for an imported account and use an empty temporary store for live tests. It leaves the synthetic profile and report in that local database. Set `CHECK_LEARN=1` only for a matching, isolated local Applied IQ test service. The alternative Convex tests use a local inbox. Stop the manual inbox before those tests. Use `BROWSER=firefox` or `BROWSER=webkit` to switch engines. Set `SCREENSHOTS` to a private output directory for non-secret captures.
 
 ## Data and deployment
 

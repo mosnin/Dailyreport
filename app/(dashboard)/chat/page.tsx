@@ -135,9 +135,6 @@ export default function ChatPage() {
         <h1 className="font-heading text-[1.9rem] font-semibold tracking-tight leading-tight">
           Ask anything.
         </h1>
-        <p className="text-sm text-muted-foreground mt-1">
-          Every report you&apos;ve written is searchable. Your patterns, your progress, your words.
-        </p>
       </motion.div>
 
       {/* Messages */}
@@ -149,14 +146,8 @@ export default function ChatPage() {
             transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
             className="flex flex-col justify-center h-full gap-8 py-8"
           >
-            <p className="font-heading italic text-muted-foreground/60 text-base leading-relaxed max-w-xs">
-              &ldquo;The unexamined life is not worth living.&rdquo;
-            </p>
 
             <div className="space-y-2">
-              <p className="text-[10px] font-semibold tracking-[0.16em] uppercase text-muted-foreground/40 mb-3">
-                Start with a question
-              </p>
               {SUGGESTED.map((s) => (
                 <motion.button
                   key={s}

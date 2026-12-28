@@ -21,12 +21,10 @@ export default function TrackersPage() {
       <PageHeader
         eyebrow="Reports"
         title="Trackers"
-        subtitle="Choose what you want to measure, how often and how it counts."
       />
 
       <BentoCard delay={0.02}>
-        <h2 className="font-semibold mb-1">Create a tracker</h2>
-        <p className="text-sm text-muted-foreground mb-3">Start from scratch, pick a template or ask AI to draft one. You can edit every field before saving.</p>
+        <h2 className="font-semibold mb-3">Create a tracker</h2>
         {convexUserId && <TrackerCreator userId={convexUserId} />}
       </BentoCard>
 

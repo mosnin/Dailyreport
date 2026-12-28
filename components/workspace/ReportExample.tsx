@@ -24,7 +24,7 @@ export function ReportExample({ ready }: { ready: boolean }) {
         <div className="mt-5">
           <p className="mb-4" role="status">
             {ready
-              ? "Try this report without signing in. Refreshing resets your edits. Sign in to save your own report."
+              ? "Edits reset on refresh."
               : "Loading the sample editor…"}
           </p>
           <ReportEditor

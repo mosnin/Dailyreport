@@ -31,7 +31,7 @@ export function Explore() {
       status: done.filter(Boolean).length + " / 3",
       href: "#example-rituals",
       action: "Update rituals",
-      description: "Try marking a ritual complete. This example resets when you refresh.",
+      description: "",
     },
   ];
   return (
@@ -45,7 +45,7 @@ export function Explore() {
         <Workspace
           name="Alex"
           storage="demo"
-          date="Sample · Friday, October 16"
+          date="Friday, October 16"
           items={items}
           streak={12}
           credit={762}
@@ -91,10 +91,7 @@ export function Explore() {
           <fieldset id="builder" className="min-w-0" disabled={!ready}
             aria-label="Sample tracker builder" aria-busy={!ready}>
             <BentoCard>
-              <h3>Try the tracker builder</h3>
-              <p className="my-2 text-sm text-neutral-300">
-                Adjust a template and preview a score. This sandbox resets on refresh.
-              </p>
+              <h3>Tracker builder</h3>
               <div className="flex gap-2 flex-wrap my-4">
                 {TRACKER_TEMPLATES.map((t) => (
                   <button className="q-layout" key={t.name} onClick={() => setDraft(t)}>
@@ -114,8 +111,7 @@ export function Explore() {
             <BentoCard>
               <h3>How the life score works</h3>
               <p>
-                This sample averages the current scores for sleep, deep work and movement to 84%. On the 300
-                to 850 scale that comes to 762. Reports, rituals and curriculum evidence stay separate.
+                Sleep, deep work and movement average 84%, or 762 on the 300–850 scale.
               </p>
             </BentoCard>
           </section>

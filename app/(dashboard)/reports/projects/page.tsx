@@ -181,7 +181,6 @@ export default function ProjectProgressReportPage() {
         <PageHeader
           eyebrow="Daily report"
           title="Project progress"
-          subtitle="Move your projects forward and tie the work to your goals."
         />
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
           <Skeleton className="col-span-2 h-64 rounded-3xl" />
@@ -204,7 +203,6 @@ export default function ProjectProgressReportPage() {
       <PageHeader
         eyebrow="Daily report"
         title="Project progress"
-        subtitle="Move your projects forward and tie the work to your goals."
       />
 
       {activeProjects.length === 0 ? (

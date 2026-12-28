@@ -1,43 +1,62 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore, type FormEvent } from "react";
+import {
+  useEffect,
+  useState,
+  useSyncExternalStore,
+  type FormEvent,
+} from "react";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { authClient, signOut } from "@/lib/auth-client";
+import { PasswordField } from "@/components/account/PasswordField";
 
-// Fragments stay in the browser through the initial HTTP redirect. Carry
-// known curriculum views through form switches and email verification too.
+// A fragment on a protected curriculum link never reaches the server.
 function listenForView(update: () => void) {
   window.addEventListener("hashchange", update);
   return () => window.removeEventListener("hashchange", update);
 }
 function curriculumView() {
   const hash = window.location.hash;
-  return /^#(table|pages|tree|mermaid|mastery|graph|curricula|analytics|evidence|agents)$/.test(hash) ? hash : "";
+  return /^#(table|pages|tree|mermaid|mastery|graph|curricula|analytics|evidence|agents)$/.test(
+    hash,
+  )
+    ? hash
+    : "";
 }
 
 type AccountFormProps = {
   signup: boolean;
   next: string;
   pending: boolean;
-  method: "email" | "provider" | "unavailable";
-  failed: boolean;
+  method: "password" | "email" | "unavailable";
+  codes: boolean;
 };
 
-export function AccountForm({ signup, next, pending, method, failed }: AccountFormProps) {
-  const view = useSyncExternalStore(listenForView, curriculumView, () => "");
-  const target = /^\/learn(?:\?|$)/.test(next) && !next.includes("#") ? next + view : next;
+export function AccountForm({
+  signup,
+  next,
+  pending,
+  method,
+  codes,
+}: AccountFormProps) {
+  const view = useSyncExternalStore(listenForView, curriculumView, () => null);
+  const target =
+    /^\/learn(?:\?|$)/.test(next) && !next.includes("#")
+      ? next + (view ?? "")
+      : next;
+  const [useCode, selectCode] = useState(false);
+  const [sent, setSent] = useState(false);
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
-  const [sent, setSent] = useState(false);
-  const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [remaining, setRemaining] = useState(0);
+  const password = method === "password" && !useCode;
   useEffect(() => {
     if (!remaining) return;
-    const timer = setTimeout(() => setRemaining(remaining - 1), 1000);
-    return () => clearTimeout(timer);
+    const timer = window.setTimeout(() => setRemaining(remaining - 1), 1000);
+    return () => window.clearTimeout(timer);
   }, [remaining]);
 
   async function send() {
@@ -45,20 +64,24 @@ export function AccountForm({ signup, next, pending, method, failed }: AccountFo
     setBusy(true);
     setError("");
     try {
-      const { error } = await authClient.emailOtp.sendVerificationOtp({
-        email: email.trim(), type: "sign-in",
+      const result = await authClient.emailOtp.sendVerificationOtp({
+        email: email.trim(),
+        type: "sign-in",
       });
-      if (error) {
-        if (error.status === 429) setRemaining(60);
-        setError(error.status === 429 ? "Please wait a minute before requesting another code." :
-          "We couldn’t send a code. Check your email address and try again.");
+      if (result.error) {
+        setError(
+          result.error.status === 429
+            ? "Wait a minute and try again."
+            : method === "password"
+              ? "Use your password to sign in."
+              : "Couldn’t send a code. Try again.",
+        );
         return;
       }
       setSent(true);
-      setCode("");
       setRemaining(30);
     } catch {
-      setError("Couldn’t reach Reports. Check your connection and try again.");
+      setError("Couldn’t reach Reports. Try again.");
     } finally {
       setBusy(false);
     }
@@ -66,117 +89,201 @@ export function AccountForm({ signup, next, pending, method, failed }: AccountFo
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!sent) return send();
-    if (busy) return;
+    if (busy || view === null) return;
+    const form = new FormData(event.currentTarget);
+    if (!password && !sent) return send();
+    const address = (sent ? email : String(form.get("email")))
+      .trim()
+      .toLowerCase();
+    const display = signup && !sent ? String(form.get("name")).trim() : name;
+    if (signup && !display.trim()) return setError("Enter your name.");
     setBusy(true);
     setError("");
     try {
-      const { error } = await authClient.signIn.emailOtp({
-        email: email.trim(), otp: code, ...(name.trim() ? { name: name.trim() } : {}),
-      });
-      if (error) {
-        setError(error.status === 429 ? "Too many attempts. Please wait a minute and request a new code." :
-          "That code is invalid or expired. Check the most recent email or request a new code.");
+      const credentials = {
+        email: address,
+        password: String(form.get("password") ?? ""),
+      };
+      const result = password
+        ? signup
+          ? await authClient.signUp.email({ ...credentials, name: display })
+          : await authClient.signIn.email(credentials)
+        : await authClient.signIn.emailOtp({
+            email: address,
+            otp: String(form.get("code")),
+            ...(display ? { name: display } : {}),
+          });
+      if (result.error || !result.data) {
+        const status = result.error?.status;
+        setError(
+          status === 429
+            ? "Too many attempts. Wait a minute and try again."
+            : status === 409 || (status && status >= 500)
+              ? "Couldn’t complete that request. Try again."
+              : !password
+                ? "That code is incorrect or expired."
+                : signup
+                  ? status === 422
+                    ? "This email already has an account. Sign in instead."
+                    : "Check your email and password."
+                  : "Incorrect email or password.",
+        );
         setBusy(false);
         return;
       }
       window.location.replace(target);
     } catch {
-      setError("Couldn’t verify that code. Check your connection and try again.");
+      setError("Couldn’t reach Reports. Try again.");
       setBusy(false);
     }
   }
 
-  if (pending) return (
-    <section className="accountCard">
-      <h1>Connect your existing account</h1>
-      <p>Your email is verified. The site administrator needs to finish linking your previous Reports account. Your entries are unchanged.</p>
-      <button className="accountContinue" onClick={async () => { if (await signOut()) window.location.replace("/"); }}>Sign out</button>
-    </section>
-  );
-
-  if (method === "unavailable") return (
-    <section className="accountCard">
-      <h1>Sign-in is temporarily unavailable</h1>
-      <p>We couldn’t reach the account service. Your saved entries are unchanged.</p>
-      <button className="accountContinue" onClick={() => window.location.reload()}>Retry</button>
-    </section>
-  );
-
-  async function verifyAccount() {
-    if (busy) return;
-    setBusy(true);
-    setError("");
-    try {
-      const response = await authClient.signIn.social({
-        provider: "reports",
-        callbackURL: target,
-        errorCallbackURL: "/sign-in?redirect_url=" + encodeURIComponent(target),
-      });
-      if (response.error || !response.data?.url) throw new Error();
-    } catch {
-      setError("Couldn’t open sign-in. Please try again.");
-      setBusy(false);
-    }
-  }
-
-  if (method === "provider") return (
-    <section className="accountCard">
-      <h1>{signup ? "Create your account" : "Sign in to Reports"}</h1>
-      <p>{signup ? "Use one email for daily reports, trackers and Applied IQ." :
-        "Continue with the same email you used for your reports and curriculum."}</p>
-      {(error || failed) && <p role="alert">{error || "Sign-in was interrupted. Verify your email and try again."}</p>}
-      <button className="accountContinue" disabled={busy} onClick={verifyAccount}>
-        {busy ? "Opening sign-in…" : "Continue to sign in"} <ArrowRight size={18} />
-      </button>
-      <footer>Verify your email on accounts.reports.quest to continue.</footer>
-    </section>
-  );
+  if (pending)
+    return (
+      <section className="accountCard">
+        <h1>Account linking pending</h1>
+        <button
+          className="accountContinue"
+          onClick={async () => {
+            if (await signOut()) window.location.replace("/");
+          }}
+        >
+          Sign out
+        </button>
+      </section>
+    );
+  if (method === "unavailable")
+    return (
+      <section className="accountCard">
+        <h1>Sign-in is unavailable</h1>
+        <button
+          className="accountContinue"
+          onClick={() => window.location.reload()}
+        >
+          Retry
+        </button>
+      </section>
+    );
 
   return (
     <section className="accountCard">
-      <h1>{sent ? "Check your email" : signup ? "Create your account" : "Sign in"}</h1>
-      <p aria-live="polite">
-        {sent ? <>Enter the 6-digit code sent to <strong>{email.trim()}</strong>. It expires in 5 minutes.</>
-          : signup ? "One account for daily reports, trackers and Applied IQ."
-          : "Use your Reports email. We’ll send you a one-time code."}
-      </p>
+      <h1>
+        {sent ? "Check your email" : signup ? "Create your account" : "Sign in"}
+      </h1>
+      {sent && (
+        <p>
+          Enter the 6-digit code sent to <strong>{email.trim()}</strong>.
+        </p>
+      )}
       <form method="post" onSubmit={submit}>
-        {sent ? (
-          <label>Sign-in code
-            <input key="code" autoFocus autoComplete="one-time-code" inputMode="numeric"
-              value={code} required pattern="[0-9]{6}" maxLength={6}
-              onChange={(event) => setCode(event.target.value.replace(/\D/g, ""))} />
-          </label>
-        ) : (
-          <>
-            {signup && <label>Name
-              <input type="text" name="name" autoComplete="name" value={name}
-                onChange={(event) => setName(event.target.value)} maxLength={100} required />
-            </label>}
-            <label>Email address
-              <input key="email" type="email" name="email" autoComplete="email" value={email}
-                onChange={(event) => setEmail(event.target.value)} maxLength={254} required />
+        <fieldset disabled={busy || view === null}>
+          {sent ? (
+            <label>
+              Sign-in code
+              <input
+                key="code"
+                name="code"
+                autoFocus
+                autoComplete="one-time-code"
+                inputMode="numeric"
+                required
+                pattern="[0-9]{6}"
+                maxLength={6}
+              />
             </label>
-          </>
-        )}
-        {error && <p role="alert">{error}</p>}
-        <button className="accountContinue" type="submit" disabled={busy || (!sent && remaining > 0)}>
-          {busy ? (sent ? "Checking…" : "Sending…") : sent ? "Continue" : remaining ? `Send code in ${remaining}s` : "Send code"}
-          <ArrowRight size={16} />
-        </button>
+          ) : (
+            <>
+              {signup && (
+                <label>
+                  Name
+                  <input
+                    type="text"
+                    name="name"
+                    autoComplete="name"
+                    defaultValue={name}
+                    onChange={(event) => setName(event.target.value)}
+                    maxLength={100}
+                    required
+                  />
+                </label>
+              )}
+              <label>
+                Email address
+                <input
+                  type="email"
+                  name="email"
+                  autoComplete={password ? "username" : "email"}
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  defaultValue={email}
+                  onChange={(event) => setEmail(event.target.value)}
+                  maxLength={254}
+                  required
+                />
+              </label>
+              {password && <PasswordField create={signup} />}
+            </>
+          )}
+          {error && <p role="alert">{error}</p>}
+          <button
+            className="accountContinue"
+            type="submit"
+            disabled={!password && !sent && remaining > 0}
+          >
+            {busy
+              ? "Please wait…"
+              : password
+                ? signup
+                  ? "Create account"
+                  : "Sign in"
+                : sent
+                  ? "Continue"
+                  : remaining
+                    ? "Send code in " + remaining + "s"
+                    : "Send code"}
+            <ArrowRight size={17} aria-hidden="true" />
+          </button>
+        </fieldset>
       </form>
       {sent ? (
         <footer>
-          <button disabled={busy} onClick={() => { setSent(false); setRemaining(0); setError(""); }}>Change email</button>
+          <button
+            disabled={busy}
+            onClick={() => {
+              setSent(false);
+              setRemaining(0);
+              setError("");
+            }}
+          >
+            Change email
+          </button>
           <button disabled={busy || remaining > 0} onClick={send}>
-            {remaining ? `Resend in ${remaining}s` : "Resend code"}
+            {remaining ? "Resend in " + remaining + "s" : "Resend code"}
           </button>
         </footer>
       ) : (
         <footer>
+          {codes && !signup && method === "password" && (
+            <button
+              className="w-full"
+              disabled={busy}
+              onClick={() => {
+                selectCode(!useCode);
+                setError("");
+              }}
+            >
+              {useCode ? "Use password" : "Use email code"}
+            </button>
+          )}
           {signup ? "Already have an account?" : "New to Reports?"}
-          <Link href={(signup ? "/sign-in" : "/sign-up") + "?redirect_url=" + encodeURIComponent(target)}>
+          <Link
+            prefetch={false}
+            href={
+              (signup ? "/sign-in" : "/sign-up") +
+              "?redirect_url=" +
+              encodeURIComponent(target)
+            }
+          >
             {signup ? "Sign in" : "Sign up"}
           </Link>
         </footer>

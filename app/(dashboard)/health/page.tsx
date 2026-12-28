@@ -85,7 +85,6 @@ export default function HealthAnalyticsPage() {
     <PageHeader
       eyebrow="Life domain"
       title="Health"
-      subtitle="Trends across sleep, movement, nutrition and energy."
       action={<LogTodayLink />}
     />
   );
@@ -114,10 +113,6 @@ export default function HealthAnalyticsPage() {
         {header}
         <BentoCard className="flex flex-col items-center justify-center text-center py-16 gap-4">
           <p className="text-base font-semibold">No health logs yet</p>
-          <p className="text-sm text-muted-foreground max-w-sm">
-            Start logging your sleep, movement, nutrition and mood to see your
-            trends build over time.
-          </p>
           <LogTodayLink />
         </BentoCard>
       </div>

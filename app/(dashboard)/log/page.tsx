@@ -42,12 +42,9 @@ export default function LogTodayPage() {
   if (due.length === 0) {
     return (
       <div className="space-y-4 pb-6">
-        <PageHeader eyebrow="Log today" title="Nothing due" subtitle="You have no daily trackers yet." />
+        <PageHeader eyebrow="Log today" title="Nothing due" />
         <BentoCard className="text-center py-10">
-          <p className="font-semibold">No daily trackers</p>
-          <p className="text-sm text-muted-foreground mt-1">
-            Set one up in <Link href="/trackers" className="text-primary">Trackers</Link> and it will appear here every day.
-          </p>
+          <Link href="/trackers" className="q-action">Create a tracker</Link>
         </BentoCard>
       </div>
     );
@@ -89,8 +86,7 @@ export default function LogTodayPage() {
     <div className="space-y-4 pb-6">
       <PageHeader
         eyebrow="Log today"
-        title="One pass, every tracker"
-        subtitle="Fill each tracker and move on. Takes seconds."
+        title="Daily log"
         action={<Link href="/today" className="text-sm text-muted-foreground hover:text-foreground">Done</Link>}
       />
 
@@ -186,7 +182,7 @@ export default function LogTodayPage() {
           </span>
           <div className="flex-1">
             <p className="text-sm font-semibold">Everything logged for today</p>
-            <p className="text-xs text-muted-foreground">Nice work. Your scores are up to date.</p>
+            <p className="text-xs text-muted-foreground">Scores updated.</p>
           </div>
           <Link href="/today" className="rounded-full bg-accent px-4 py-2 text-sm font-semibold">Home</Link>
         </BentoCard>

@@ -1,4 +1,6 @@
-# Verification email for Reports
+# Optional sign-in codes for Reports
+
+Production sign-up and sign-in work with passwords alone. The private backend only accepts codes for previously verified addresses. Keep password access active regardless of delivery status.
 
 Better Auth generates a six-digit sign-in code, stores its hash and verifies the answer. Codes expire after five minutes and allow three attempts. The private backend only asks the mail service to send a code after the matching database update has committed.
 
@@ -29,9 +31,9 @@ Confirm the selected sender in the provider dashboard. If using a forwarded addr
 
 ## Activate and test
 
-1. Leave `REPORTS_EMAIL_PROVIDER` unset while preparing the sender. The configured hosted verifier stays active. A key by itself cannot change the sign-in method.
+1. Leave `REPORTS_EMAIL_PROVIDER` unset while preparing the sender. Reports continues to accept passwords. A key by itself cannot enable code sign-in.
 2. With an approved test mailbox, verify the provider on an isolated deployment before changing the public site. Set `REPORTS_EMAIL_PROVIDER` to exactly `loops`, `smtp2go` or `postmark` on the intended production release and redeploy. Test a returning account, its original documents and a bookmarked report date. The same Better Auth account and owner IDs persist.
-3. Verify a code works once, the inbox delivery time is comfortably under five minutes and the provider dashboard shows delivery. Requests never retry through a second provider. If delivery fails, unset the selector and redeploy to restore the hosted verifier while diagnosing the sender. Retire the temporary identity client after the transition has been confirmed.
+3. Verify a code works once, the inbox delivery time is comfortably under five minutes and the provider dashboard shows delivery. Requests never retry through a second provider. If delivery fails, unset the selector and redeploy to hide the code option.
 4. Run `npm test` and `npm run test:private` for offline operator, sender, account-continuity and receipt checks. These tests use fictional addresses and intercepted network requests.
 
 ## Weekly reminders and summaries

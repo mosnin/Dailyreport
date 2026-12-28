@@ -236,11 +236,14 @@ export class Records {
       | undefined;
   }
   ensure(person: Identity) {
-    if (!person.emailVerified || !person.id)
-      throw Error("Verified account required");
+    if (!person.id || (!person.emailVerified && !person.hasPassword))
+      throw Error("Authenticated account required");
     const email = person.email.toLowerCase().trim();
     const profile = this.profile(person.id);
     if (profile) {
+      // An unverified address can only be used for its own new workspace.
+      if (!person.emailVerified && (profile.clerkId || profile.role === "admin"))
+        throw Error("Verified account required");
       if (profile.email.toLowerCase().trim() !== email)
         throw Error("Account email mismatch");
       return profile;

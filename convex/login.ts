@@ -1,59 +1,20 @@
-import { genericOAuth } from "better-auth/plugins/generic-oauth";
-import { sendSignInCode, emailReady, loopback } from "./delivery";
+import { sendSignInCode, emailReady } from "./delivery";
 import { emailOTP } from "better-auth/plugins/email-otp";
-import { env } from "./_generated/server";
 
-export function signInMethod(): "email" | "provider" | "unavailable" {
-  if (emailReady()) return "email";
-  if (
-    env.REPORTS_IDP_CLIENT_ID &&
-    env.REPORTS_IDP_CLIENT_SECRET &&
-    env.REPORTS_IDP_ISSUER
-  )
-    return "provider";
-  return "unavailable";
-}
-
-// Temporary verified identity source while a dedicated sender is being set up.
-// Only Better Auth issues sessions. Setting a sender turns this bridge off.
-function hostedVerification() {
-  const issuer = new URL(env.REPORTS_IDP_ISSUER!);
-  const local =
-    !process.env.VERCEL && loopback(env.SITE_URL) && loopback(issuer.origin);
-  if (issuer.protocol !== "https:" && !local)
-    throw new Error("Use an HTTPS identity provider");
-  return genericOAuth({
-    config: [
-      {
-        providerId: "reports",
-        name: "Reports",
-        discoveryUrl: issuer.origin + "/.well-known/openid-configuration",
-        clientId: env.REPORTS_IDP_CLIENT_ID!,
-        clientSecret: env.REPORTS_IDP_CLIENT_SECRET!,
-        scopes: ["openid", "profile", "email"],
-        pkce: true,
-        requireIdTokenVerification: true,
-        tokenEndpointAuth: { method: "client_secret_basic" },
-        mapProfileToUser(profile) {
-          if (profile.emailVerified !== true || !profile.email || !profile.sub)
-            throw new Error("Verify your primary email before signing in");
-          return { name: profile.name || profile.email.split("@")[0] };
-        },
-      },
-    ],
-  });
+// Only the separate Convex deployment requires emailed codes. Reports'
+// private backend uses Better Auth passwords, even without a mail service.
+export function signInMethod(): "email" | "unavailable" {
+  return emailReady() ? "email" : "unavailable";
 }
 
 export function verification(deliver: typeof sendSignInCode = sendSignInCode) {
-  return signInMethod() === "provider"
-    ? hostedVerification()
-    : emailOTP({
-        storeOTP: "hashed",
-        expiresIn: 300,
-        allowedAttempts: 3,
-        async sendVerificationOTP({ email, otp, type }) {
-          if (type !== "sign-in") throw new Error("Use a sign-in code.");
-          await deliver(email, otp);
-        },
-      });
+  return emailOTP({
+    storeOTP: "hashed",
+    expiresIn: 300,
+    allowedAttempts: 3,
+    async sendVerificationOTP({ email, otp, type }) {
+      if (type !== "sign-in") throw new Error("Use a sign-in code.");
+      await deliver(email, otp);
+    },
+  });
 }

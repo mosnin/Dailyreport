@@ -48,10 +48,10 @@ export default function AnalyticsPage() {
   if (trackers.length === 0) {
     return (
       <div className="space-y-4 pb-6">
-        <PageHeader eyebrow="Analytics" title="The full picture" subtitle="Create trackers and your analytics appear here." />
+        <PageHeader title="Analytics" />
         <BentoCard className="text-center py-10">
           <p className="font-semibold">Nothing to analyze yet</p>
-          <p className="text-sm text-muted-foreground mt-1">Head to <Link href="/trackers" className="text-primary">Trackers</Link> to set up what you measure.</p>
+          <p className="text-sm text-muted-foreground mt-1"><Link href="/trackers" className="q-link">Add a tracker</Link></p>
         </BentoCard>
       </div>
     );
@@ -77,7 +77,7 @@ export default function AnalyticsPage() {
 
   return (
     <div className="space-y-4 pb-6">
-      <PageHeader eyebrow="Analytics" title="The full picture" subtitle="Every tracker, measured over time." action={rangeToggle} />
+      <PageHeader title="Analytics" action={rangeToggle} />
 
       {/* AI recommendations: cross-references trackers + daily reports */}
       <BentoCard delay={0.01}>

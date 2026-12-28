@@ -205,9 +205,6 @@ export default function CustomizePage() {
       {/* Header */}
       <motion.div {...fadeUp(0)}>
         <h1 className="font-heading text-[1.9rem] font-semibold tracking-tight leading-tight">Personalize</h1>
-        <p className="text-sm text-muted-foreground mt-1">
-          Choose how your affirmations and visualizations are written. Applied the next time you generate.
-        </p>
       </motion.div>
 
       {/* Affirmation style */}
@@ -256,9 +253,6 @@ export default function CustomizePage() {
                 rows={4}
                 className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 resize-none placeholder:text-muted-foreground/50"
               />
-              <p className="text-xs text-muted-foreground/60">
-                Be specific. Describe the opening format, tone, length, and any phrases to use or avoid.
-              </p>
             </motion.div>
           )}
         </AnimatePresence>
@@ -312,9 +306,6 @@ export default function CustomizePage() {
                 rows={4}
                 className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 resize-none placeholder:text-muted-foreground/50"
               />
-              <p className="text-xs text-muted-foreground/60">
-                Describe the perspective, tense, pacing, energy level, and any specific language patterns you want.
-              </p>
             </motion.div>
           )}
         </AnimatePresence>
@@ -323,7 +314,7 @@ export default function CustomizePage() {
       {/* Save */}
       <div className="flex items-center justify-between pt-2 pb-8">
         <p className="text-xs text-muted-foreground">
-          Changes apply to new generations only - existing affirmations are unaffected.
+          Applies to new content only.
         </p>
         <motion.button
           whileTap={{ scale: 0.97 }}

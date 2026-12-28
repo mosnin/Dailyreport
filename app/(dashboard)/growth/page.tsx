@@ -241,7 +241,6 @@ export default function GrowthPage() {
         <PageHeader
           eyebrow="Life domain"
           title="Skills & Fears"
-          subtitle="Level up new skills and overcome what holds you back."
         />
         <Skeleton className="h-44 rounded-3xl" />
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 sm:gap-4">
@@ -259,7 +258,6 @@ export default function GrowthPage() {
       <PageHeader
         eyebrow="Life domain"
         title="Skills & Fears"
-        subtitle="Level up new skills and overcome what holds you back."
       />
 
       {/* Add */}

@@ -273,7 +273,6 @@ export default function GoalsPage() {
       <PageHeader
         eyebrow="Life domain"
         title="Goals"
-        subtitle="Your ambitions across every horizon - short, mid and long-term."
         action={
           <Link
             href="/projects"

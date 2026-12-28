@@ -126,7 +126,6 @@ export default function EducationReportPage() {
         <PageHeader
           eyebrow="Daily report"
           title="Study log"
-          subtitle="Record time and notes here. Open Learn to map a curriculum and review evidence of mastery."
         action={<a className="q-action" href="/learn">Open Learn</a>}
         />
         <Skeleton className="h-64 rounded-3xl" />
@@ -144,7 +143,6 @@ export default function EducationReportPage() {
       <PageHeader
         eyebrow="Daily report"
         title="Study log"
-        subtitle="Record time and notes here. Open Learn to map a curriculum and review evidence of mastery."
         action={<a className="q-action" href="/learn">Open Learn</a>}
       />
 
@@ -236,7 +234,7 @@ export default function EducationReportPage() {
             <div className="flex flex-col items-center justify-center text-center py-8 text-muted-foreground">
               <p className="text-sm">No sessions yet today.</p>
               <p className="text-xs text-muted-foreground/70 mt-1">
-                Log your first learning block.
+                No study sessions yet.
               </p>
             </div>
           ) : (
@@ -281,7 +279,7 @@ export default function EducationReportPage() {
         ) : skillSummary.length === 0 ? (
           <BentoCard>
             <p className="text-sm text-muted-foreground">
-              No skills tracked yet. Log a session above to start building your library.
+              No skills logged yet.
             </p>
           </BentoCard>
         ) : (

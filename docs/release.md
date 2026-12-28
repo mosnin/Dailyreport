@@ -3,7 +3,7 @@
 **Check the active backend first.** When `NEXT_PUBLIC_REPORTS_BACKEND=private`, follow the [private storage runbook](private-storage.md). The two backends have independent journals. Keep the active setting until the complete account database and all subsequent updates have been reconciled.
 
 
-Start with an isolated preview. A public homepage works without a database, but sign-in requires a matching web build, Convex deployment and either email delivery or an OpenID Connect provider. The private curriculum also requires Applied IQ. The local inbox only handles fictional addresses. Use a verified sender for hosted environments.
+Start with an isolated preview. A public homepage works without a database, but sign-in requires a matching web build, Convex deployment and email delivery. The private curriculum also requires Applied IQ. The local inbox only handles fictional addresses. Use a verified sender for hosted environments.
 
 ## Configuration
 
@@ -18,13 +18,12 @@ Store secrets in the named service's private configuration. Only values prefixed
 | Convex | `SITE_URL` | Exact trusted browser origin, including the scheme and port. In production use `https://www.reports.quest` and redirect the apex to it. |
 | Convex | `BETTER_AUTH_SECRET` | Stable random secret, at least 32 bytes. Generate once. Retain it privately across deployments. |
 | Convex | `REPORTS_EMAIL_PROVIDER` and the matching [private sender settings](email.md) | Select `loops`, `smtp2go` or `postmark` for verified email codes. |
-| Convex | `REPORTS_IDP_ISSUER`, `REPORTS_IDP_CLIENT_ID`, `REPORTS_IDP_CLIENT_SECRET` | Temporary hosted verification while setting up a sender. Use the original Reports issuer. Require PKCE and the exact callback `https://www.reports.quest/api/auth/callback/reports`. Grant only openid, profile and email. |
 | Convex | `ACCOUNT_IMPORT_PENDING` | Temporarily set to `1` during the existing-account migration. Remove after verification. |
 | Next.js | `APPLIED_ISSUER_KEY`, `APPLIED_URL` | Existing Reports Ed25519 private key, base64 DER PKCS8, and the learning service origin. The default is `https://applied-iq.vercel.app`. Keep the key stable for linked grants. |
 | Applied IQ | `REPORTS_VERIFY_KEY`, `APPLIED_RECORD_KEY`, `EDUCATE_SIGNING_KEY` | Matching public key in base64 DER SPKI, separate 32-byte encryption key in base64, and existing evidence signing key. Preserve all three. |
 | Applied IQ | `NEO4J_URI`, `NEO4J_USERNAME`, `NEO4J_PASSWORD`, `NEO4J_DATABASE` | Dedicated Aura graph. Run `npm run graph:migrate` in educate for a new environment. Set `NEXT_PUBLIC_REPORTS_URL` there to the matching Reports origin. |
 
-Better Auth owns sessions in both modes. The hosted verification option requires signed ID tokens and a verified primary email. Configuring direct mail disables this provider automatically. First confirm mail delivery with a test account, then retire the temporary integration. Weekly email requires a sender and honors the user's preferences. The hosted identity provider only sends its own verification messages.
+This alternative Convex backend uses Better Auth email codes. For production password sign-in see [private storage](private-storage.md).
 
 Keep `LOCAL_AUTH_MAILBOX` unset outside local development. Avoid pasting secrets into build logs, URLs, PRs or chat. To inspect Convex settings without values, use `npx convex env list --prod --names-only`. For a new secret on an authorized production deployment **only if it does not exist**, use a secret manager or pipe `openssl rand -hex 48` into `npx convex env set --prod BETTER_AUTH_SECRET`.
 

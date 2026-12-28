@@ -1,5 +1,5 @@
 """Browser + real Better Auth, Convex and MCP on a disposable localhost deployment.
-No OTP or agent token is printed, passed on the command line or written to disk.
+No password, OTP or agent token is printed, passed on the command line or written to disk.
 """
 import json
 import os
@@ -22,6 +22,8 @@ learn = os.getenv("CHECK_LEARN") == "1"
 if learn:
     assert re.search(r"^APPLIED_URL=http://(127.0.0.1|localhost):", env, re.M)
 address = "local-" + uuid.uuid4().hex + "@example.test"
+native = bool(re.search(r"^NEXT_PUBLIC_REPORTS_BACKEND=private$", env, re.M))
+password = uuid.uuid4().hex
 today = datetime.now(timezone.utc).date().isoformat()
 mailbox = {}
 screenshots = os.environ.get("SCREENSHOTS")
@@ -42,8 +44,9 @@ def exercise(token, mode):
     assert proc.returncode == 0, proc.stderr.replace(token, "[redacted]")[:1600]
     return json.loads(proc.stdout) if proc.stdout else None
 
-server = HTTPServer(("127.0.0.1", 3225), Handler)
-threading.Thread(target=server.serve_forever, daemon=True).start()
+server = None if native else HTTPServer(("127.0.0.1", 3225), Handler)
+if server:
+    threading.Thread(target=server.serve_forever, daemon=True).start()
 try:
     with sync_playwright() as driver:
         options = {}
@@ -55,6 +58,13 @@ try:
         page = context.new_page()
         page.set_default_timeout(40000)
         errors = []
+        if native:
+            def check_request(request):
+                parts = urlsplit(request.url)
+                if "clerk" in (parts.hostname or "") or parts.hostname == "accounts.reports.quest" or any(
+                        part in parts.path for part in ["/sign-in/social", "/email-otp", "/callback/reports"]):
+                    errors.append("Unexpected external verification")
+            context.on("request", check_request)
         page.on("pageerror", lambda e: errors.append((urlsplit(page.url).path, str(e)[:150])))
         if os.getenv("TRACE_AUTH"):
             page.on("requestfailed", lambda r: print("Cancelled", urlsplit(page.url).path, urlsplit(r.url).path, r.failure, flush=True)
@@ -72,8 +82,17 @@ try:
             if screenshots:
                 Path(screenshots).mkdir(parents=True, exist_ok=True)
                 page.screenshot(path=Path(screenshots) / (engine + "-" + name + ".png"), caret="initial")
-        def login():
+        def login(signup=False):
             page.get_by_label("Email address").fill(address)
+            if native:
+                expect(page.locator(".accountAccess a[href^='/explore']")).to_have_count(0)
+                page.get_by_label("Password", exact=True).fill(password)
+                route = "/api/auth/sign-up/email" if signup else "/api/auth/sign-in/email"
+                with page.expect_response(lambda r: r.url == base + route) as action:
+                    click("Create account" if signup else "Sign in")
+                assert action.value.status == 200, ("Account request", action.value.status)
+                assert 'location' not in action.value.headers
+                return
             with page.expect_response(lambda r: r.url.endswith("/email-otp/send-verification-otp")) as sending:
                 click("Send code")
             assert sending.value.ok, ("Code delivery", sending.value.status)
@@ -93,7 +112,7 @@ try:
         visit(report)
         page.get_by_role("link", name="Sign up", exact=True).click()
         page.get_by_label("Name", exact=True).fill("Avery")
-        login()
+        login(signup=True)
         page.wait_for_url(base + report)
         page.locator('[data-report-id="1"] textarea').fill("Saved from the browser")
         page.locator('[data-report-id="7"] textarea').fill("Repeat the trial")
@@ -101,10 +120,19 @@ try:
         expect(page.locator(".saveReceipt")).to_contain_text("Report saved", timeout=20000)
         print("Better Auth registration, dated return and browser save passed", flush=True)
 
-        if re.search(r"^NEXT_PUBLIC_REPORTS_BACKEND=private$", env, re.M):
+        if native:
             visit("/settings")
-            expect(page.get_by_text("Daily reminders are paused.")).to_be_visible()
-            expect(page.get_by_text("Weekly delivery is paused.", exact=False)).to_be_visible()
+            expect(page.get_by_text("Paused", exact=True)).to_be_visible()
+            expect(page.get_by_text("Delivery paused", exact=True)).to_be_visible()
+            page.get_by_text("Change password", exact=True).click()
+            page.get_by_label("Current password", exact=True).fill(password)
+            password = uuid.uuid4().hex
+            page.get_by_label("New password", exact=True).fill(password)
+            with page.expect_response(lambda r: r.url == base+"/api/auth/change-password") as changed:
+                click("Save password")
+            assert changed.value.status == 200
+            expect(page.locator(".passwordSettings")).not_to_have_attribute("open", "")
+            print("Password changed in Settings without email", flush=True)
             digest = page.get_by_role("switch", name="Email digest")
             expect(digest).to_be_checked()
             digest.click()
@@ -218,5 +246,6 @@ try:
         assert not errors, errors
         browser.close()
 finally:
-    server.shutdown()
-    server.server_close()
+    if server:
+        server.shutdown()
+        server.server_close()
