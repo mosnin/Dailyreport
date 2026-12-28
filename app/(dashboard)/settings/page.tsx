@@ -15,6 +15,10 @@ import { Check } from "lucide-react";
 import { motion } from "motion/react";
 import { fadeUp } from "@/lib/motion";
 
+// Scheduled delivery runs on the Convex backend only. Continue to save
+// the user’s preference while the private journal is active.
+const deliveryPaused = process.env.NEXT_PUBLIC_REPORTS_BACKEND === "private";
+
 const PLATFORM_NAMES = {
   googlecalendar: "Google Calendar", gmail: "Gmail", clickup: "ClickUp",
   trello: "Trello", slack: "Slack", notion: "Notion", asana: "Asana",
@@ -280,8 +284,10 @@ export default function SettingsPage() {
       <motion.div {...fadeUp(0.19)}>
         <SectionLabel>Notifications</SectionLabel>
         <BentoCard className="!py-1">
-          <Row label="Push notifications" sub={subscribed ? "Active - you'll be reminded at 8pm" : "Off - enable to get daily reminders"}>
-            {subscribed ? (
+          <Row label="Push notifications" sub={deliveryPaused ? "Daily reminders are paused." : subscribed ? "Daily reminder at 8 pm" : "Enable daily reminders"}>
+            {deliveryPaused ? (
+              <span className="text-xs text-muted-foreground">Paused</span>
+            ) : subscribed ? (
               <span className="flex items-center gap-1.5 text-xs text-emerald-600 dark:text-emerald-400 font-medium">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
                 On
@@ -296,13 +302,15 @@ export default function SettingsPage() {
               </button>
             )}
           </Row>
-          <Row label="Email digest" sub="Monday summary + Sunday nudge if no weekly review">
+          <Row label="Email digest" sub={deliveryPaused
+            ? "Weekly delivery is paused. Your preference will apply when it resumes."
+            : "Monday summary and a Sunday reminder if you missed your weekly review"}>
             <Toggle
               on={!emailOptOut}
               onToggle={async () => {
                 if (!convexUserId) return;
                 await updateEmailOptOut({ userId: convexUserId, optOut: !emailOptOut });
-                toast.success(emailOptOut ? "Emails re-enabled." : "Emails turned off.");
+                toast.success(deliveryPaused ? "Email preference saved." : emailOptOut ? "Emails re-enabled." : "Emails turned off.");
               }}
             />
           </Row>
@@ -355,7 +363,7 @@ export default function SettingsPage() {
       <motion.div {...fadeUp(0.30)}>
         <SectionLabel>Timezone</SectionLabel>
         <BentoCard className="!py-1">
-          <Row label="Your timezone" sub="Reminders are sent at 8pm in your local time">
+          <Row label="Your timezone" sub={deliveryPaused ? "Your local time zone for reports" : "Reminders arrive at 8 pm local time"}>
             <div className="flex items-center gap-2">
               <select
                 aria-label="Your time zone"

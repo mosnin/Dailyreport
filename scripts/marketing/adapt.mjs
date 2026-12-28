@@ -2,6 +2,7 @@
 // The theme is built separately. Its source and distribution stay out of Git.
 // Change the data and journal geometry only, keeping the original components,
 // responsive layout, effects, transitions and controls.
+import mark from "../../lib/reports-mark.json" with { type: "json" };
 import { parse } from "acorn";
 import { journal } from "./journal.mjs";
 import * as content from "./content.mjs";
@@ -166,8 +167,8 @@ const prop = (node, name) =>
 const logo = `function Xk({size=24,className}) {
   const h=Fe().createElement;
   return h("svg",{width:size,height:size,viewBox:"0 0 32 32",fill:"none",className,"aria-hidden":true},
-    h("path",{d:"M2 6Q9 4 15 8V27Q9 23 2 25ZM30 6Q23 4 17 8V27Q23 23 30 25Z",fill:"currentColor"}),
-    h("path",{d:"M6 11L11 12.3M6 15L11 16.3M21 15L23 17L27 12",stroke:"var(--background)",strokeWidth:1.8,strokeLinecap:"round",strokeLinejoin:"round"}));
+    h("path",{d:${stringify(mark.pages)},fill:"currentColor"}),
+    h("path",{d:${stringify(mark.pencil)},stroke:"var(--background)",strokeWidth:1.8,strokeLinecap:"round",strokeLinejoin:"round"}));
 }`;
 export function adapt(source) {
   const tree = parse(source, { ecmaVersion: "latest" });

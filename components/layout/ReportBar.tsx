@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { ReportsMark } from "@/components/ReportsMark";
 import { signOut } from "@/lib/auth-client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -92,7 +93,7 @@ function Bar({
         <button aria-label="Workspace menu" ref={button} aria-expanded={open} onClick={() => toggle(!open)}>
           {open ? <X /> : <Menu />}
         </button>
-        <a href={preview ? "/" : "/today"}>Reports</a>
+        <a href={preview ? "/" : "/today"}><ReportsMark size={22} />Reports</a>
         {preview && <small>Sample</small>}
       </div>
       <nav aria-label="Reports">
