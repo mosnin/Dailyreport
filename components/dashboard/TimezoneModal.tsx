@@ -67,7 +67,7 @@ export function TimezoneModal({
         <DialogHeader>
           <DialogTitle>Set your timezone</DialogTitle>
           <DialogDescription>
-            We&apos;ll send your daily report reminder at 8pm in your local timezone.
+            Choose the local time zone you use for your daily reports.
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-4 pt-2">

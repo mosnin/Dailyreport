@@ -101,6 +101,18 @@ try:
         expect(page.locator(".saveReceipt")).to_contain_text("Report saved", timeout=20000)
         print("Better Auth registration, dated return and browser save passed", flush=True)
 
+        if re.search(r"^NEXT_PUBLIC_REPORTS_BACKEND=private$", env, re.M):
+            visit("/settings")
+            expect(page.get_by_text("Daily reminders are paused.")).to_be_visible()
+            expect(page.get_by_text("Weekly delivery is paused.", exact=False)).to_be_visible()
+            digest = page.get_by_role("switch", name="Email digest")
+            expect(digest).to_be_checked()
+            digest.click()
+            expect(digest).not_to_be_checked()
+            visit("/settings")
+            expect(digest).not_to_be_checked()
+            print("Paused delivery and saved email preference passed", flush=True)
+
         editor = context.new_page()
         editor.goto(base + report, wait_until="domcontentloaded")
         editor.locator('[data-report-id="7"] textarea').fill("My unsaved alternative")
