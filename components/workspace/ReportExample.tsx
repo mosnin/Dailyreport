@@ -8,7 +8,7 @@ const example = {
     "I wrote the research outline before checking email. Walking after lunch helped me come back with a clearer question about the model.",
   tomorrowPlan: "Use the first hour to test the demand estimate against a case with limited supply.",
 };
-export function ReportExample() {
+export function ReportExample({ ready }: { ready: boolean }) {
   const [saved, save] = useState<DailyReportResponses>();
   const [editing, edit] = useState(true);
   const report = saved ?? example;
@@ -22,8 +22,10 @@ export function ReportExample() {
       </div>
       {editing ? (
         <div className="mt-5">
-          <p className="mb-4">
-            Sample entry. Your changes last until you refresh. Sign in to save your own report.
+          <p className="mb-4" role="status">
+            {ready
+              ? "Try this report without signing in. Refreshing resets your edits. Sign in to save your own report."
+              : "Loading the sample editor…"}
           </p>
           <ReportEditor
             initialResponses={report}

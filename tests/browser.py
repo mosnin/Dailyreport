@@ -41,6 +41,16 @@ with sync_playwright() as p:
         expect(page.locator(".q-selected h2")).to_have_text(t)
     def choose_item(name):
         page.locator(".quest-list").get_by_text(name,exact=True).last.click()
+    # Reproduce the interval on a slow phone before the editor has loaded.
+    # Native controls must not accept changes that hydration would erase.
+    initial=browser.new_page(java_script_enabled=False,ignore_https_errors=True,viewport={"width":390,"height":844})
+    try:
+        initial.goto(origin+"/explore/report",wait_until="domcontentloaded",timeout=60000)
+        expect(initial.locator('[data-report-id="1"] textarea')).to_be_disabled()
+        expect(initial.get_by_role("button",name="Preview report")).to_be_disabled()
+        expect(initial.locator("#builder").get_by_label("Tracker name")).to_be_disabled()
+    finally:
+        initial.close()
     visit("/")
     expect(page.locator("#hero-title")).to_contain_text("Keep a daily report.")
     expect(page.locator("canvas[data-renderer]")).to_have_count(0)
@@ -70,6 +80,8 @@ with sync_playwright() as p:
         link("Sample report").click()
         editor=page.locator(".reflection-editor")
         editor.wait_for(timeout=40000)
+        expect(editor.locator('[data-report-id="1"] textarea')).to_be_editable()
+        expect(page.locator("#example-report")).to_contain_text("without signing in")
         expect(link("Sign in")).to_have_attribute("href","/sign-in?redirect_url=%2Freports%2Fdaily")
         expect(editor.locator("[data-report-id]:visible")).to_have_count(7)
         assert page.locator(".reportsApp").evaluate("el=>getComputedStyle(el).backgroundColor")=="rgb(0, 0, 0)"
