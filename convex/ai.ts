@@ -1393,7 +1393,7 @@ export const analyzeGoalHealth = action({
       ctx.runQuery(internal.aiInternal.getRecentReportDatesForGoalHealth, { userId: args.userId }),
     ]);
 
-    if (!goals.length || !process.env.OPENAI_API_KEY) return { touched: [], dark: [], encouragement: "Keep building your goals." };
+    if (!goals.length || !process.env.OPENAI_API_KEY) return { touched: [], dark: [], encouragement: "" };
 
     const openai = getOpenAI();
 

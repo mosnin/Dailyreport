@@ -35,10 +35,12 @@ type Entry = { data?: unknown; events: Set<() => void> };
 const id = (ref: Ref, args: Args) =>
   JSON.stringify({ name: getFunctionName(ref), args });
 
-// Subscriptions belong to a single, verified account. Only operation names
+class InvalidQuery extends Error {}
+
+// Subscriptions belong to a single signed-in account. Only operation names
 // and arguments go over the wire. The server verifies the session again on
 // each request and rejects a tab that still refers to a previous account.
-class Reader {
+export class Reader {
   items = new Map<string, Entry>();
   pending = new Set<string>();
   queued = false;
@@ -61,6 +63,8 @@ class Reader {
       location.replace("/");
       throw Error("Your session has ended");
     }
+    if (body.kind === "query" && response.status === 400)
+      throw new InvalidQuery("Could not read the selected entries.");
     if (!response.ok)
       throw Error(
         response.status === 409
@@ -98,13 +102,19 @@ class Reader {
       if (generation !== this.generation) return;
       keys.forEach((key, i) => this.change(key, values[i]));
       this.warned = false;
-    } catch {
-      if (keys.length > 1) {
-        // An obsolete selection after a deletion cannot block unrelated views.
+    } catch (error) {
+      // Split invalid selections only. Retrying a canceled batch during page
+      // navigation would issue a separate failed request for every field.
+      if (
+        generation !== this.generation ||
+        !keys.some((key) => this.items.has(key))
+      )
+        return;
+      if (error instanceof InvalidQuery && keys.length > 1) {
         const middle = Math.floor(keys.length / 2);
         await this.refresh(keys.slice(0, middle), generation);
         await this.refresh(keys.slice(middle), generation);
-      } else if (!this.warned && this.items.has(keys[0])) {
+      } else if (!this.warned && document.visibilityState === "visible") {
         this.warned = true;
         toast.error("Some entries couldn’t refresh. Reports will retry.");
       }
@@ -159,9 +169,13 @@ class Reader {
     try {
       const value = await this.send({ kind, call });
       this.channel?.postMessage("refresh");
-      return value;
-    } finally {
       this.invalidate();
+      return value;
+    } catch (error) {
+      // Reconcile a possibly committed write or optimistic edit. A canceled
+      // action can wait for the usual focus or timer refresh.
+      if (kind === "mutation" || update) this.invalidate();
+      throw error;
     }
   }
 }

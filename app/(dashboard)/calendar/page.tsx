@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {customResponses} from "@/lib/reflection"
 import { useQuery } from "@/lib/report-hooks";
 import { api } from "@/convex/_generated/api";
@@ -485,7 +485,8 @@ function ReportPanel({ userId, date, isEditable }: { userId: Id<"users">; date: 
 export default function CalendarPage() {
   const { convexUserId, isLoading } = useConvexUser();
   const todayStr = format(new Date(), "yyyy-MM-dd");
-  const [selectedDate, setSelectedDate] = useState<string | null>(todayStr);
+  const [selectedDate, setSelectedDate] = useState(todayStr);
+  const reportPanel = useRef<HTMLDivElement>(null);
 
   if (isLoading || !convexUserId) {
     return (
@@ -513,21 +514,23 @@ export default function CalendarPage() {
             userId={convexUserId}
             clickable
             selectedDate={selectedDate}
-            onDateSelect={setSelectedDate}
+            onDateSelect={(date) => {
+              setSelectedDate(date);
+              if (window.matchMedia("(max-width: 1023px)").matches)
+                reportPanel.current?.scrollIntoView({ block: "start" });
+            }}
           />
         </motion.div>
 
         {/* Report viewer */}
-        <motion.div {...fadeUp(0.14)} className="min-h-[300px]">
+        <motion.div ref={reportPanel} {...fadeUp(0.14)} className="min-h-[300px] scroll-mt-28">
           <AnimatePresence mode="wait">
-            {selectedDate && (
-              <ReportPanel
-                key={selectedDate}
-                userId={convexUserId}
-                date={selectedDate}
-                isEditable={selectedDate <= todayStr}
-              />
-            )}
+            <ReportPanel
+              key={selectedDate}
+              userId={convexUserId}
+              date={selectedDate}
+              isEditable={selectedDate <= todayStr}
+            />
           </AnimatePresence>
         </motion.div>
       </div>

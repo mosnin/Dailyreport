@@ -49,3 +49,5 @@ The original Convex database is a historical backup. There is no automatic repli
 ## Local checks
 
 Run `npm run test:private` for the isolated import, account, concurrency and MCP tests. A local instance also accepts `node --env-file=.env.local --import=tsx scripts/private/import.ts --local-empty` with an empty protected local directory, independent test keys and a loopback URL. Build with the private backend and run `python tests/private/provider.py` for a returning account with a local password fixture. Neither check needs a real user's email.
+
+For touch controls, point `REPORTS_URL` at that disposable localhost server and run `BROWSER=webkit python tests/private/phone.py`. It registers a fictional user, saves a report without automatic coaching, opens the selected day, edits it, signs out and reopens the dated report after signing back in. Use a fresh store for each test run.

@@ -1,0 +1,100 @@
+"""Check the mobile account, save and calendar flow on a disposable localhost store."""
+import os
+import secrets
+from datetime import datetime, timezone
+from pathlib import Path
+from urllib.parse import urlsplit
+
+from playwright.sync_api import expect, sync_playwright
+
+origin = os.environ["REPORTS_URL"].rstrip("/")
+url = urlsplit(origin)
+assert url.scheme == "http" and url.hostname in ("127.0.0.1", "localhost") and not url.path
+assert "NEXT_PUBLIC_REPORTS_BACKEND=private" in Path(".env.local").read_text()
+assert not os.environ.get("VERCEL")
+engine = os.getenv("BROWSER", "webkit")
+shots = os.getenv("SCREENSHOTS")
+day = datetime.now(timezone.utc).date().isoformat()
+email = secrets.token_hex(14) + "@example.test"
+password = secrets.token_hex(24)
+requests, errors, actions = [], [], []
+
+with sync_playwright() as driver:
+    options = {}
+    if engine == "chromium" and Path("/usr/bin/chromium").exists():
+        options["executable_path"] = "/usr/bin/chromium"
+    browser = getattr(driver, engine).launch(**options)
+    context = browser.new_context(
+        viewport={"width": 390, "height": 844}, is_mobile=True,
+        has_touch=True, timezone_id="UTC", reduced_motion="reduce",
+    )
+    page = context.new_page()
+    page.set_default_timeout(35000)
+
+    def monitor(req):
+        parts = urlsplit(req.url)
+        if parts.hostname and parts.hostname != url.hostname:
+            errors.append("Off-site request")
+        if parts.path.startswith("/api/auth/") and req.method == "POST":
+            requests.append(parts.path)
+        if parts.path == "/api/records" and req.method == "POST":
+            body = req.post_data_json
+            if body["kind"] == "action":
+                actions.append(body["call"]["name"])
+
+    context.on("request", monitor)
+    page.on("pageerror", lambda err: errors.append(err.name))
+
+    def button(name):
+        return page.get_by_role("button", name=name, exact=True).first
+
+    def capture(name):
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+        if shots:
+            Path(shots).mkdir(parents=True, exist_ok=True)
+            page.screenshot(path=Path(shots) / (engine + "-" + name + ".png"))
+
+    def submit(signup):
+        if signup:
+            page.get_by_label("Name", exact=True).fill("Avery")
+        page.get_by_label("Email address", exact=True).fill(email)
+        page.get_by_label("Password", exact=True).fill(password)
+        endpoint = "/api/auth/sign-up/email" if signup else "/api/auth/sign-in/email"
+        with page.expect_response(lambda r: r.url == origin + endpoint) as result:
+            button("Create account" if signup else "Sign in").tap()
+        assert result.value.status == 200 and "location" not in result.value.headers
+        page.wait_for_url(origin + "/reports/daily**")
+
+    page.goto(origin + "/sign-up?redirect_url=%2Freports%2Fdaily", wait_until="domcontentloaded")
+    submit(True)
+    activity = page.locator('[data-report-id="1"] textarea')
+    activity.fill("Compared two models of supply and demand.")
+    page.locator('[data-report-id="7"] textarea').fill("Test the new assumptions.")
+    button("Save report").tap()
+    expect(page.locator(".saveReceipt [role=status]")).to_contain_text("Report saved", timeout=25000)
+    expect(page.locator(".saveReceipt details")).not_to_have_attribute("open", "")
+    assert "ai:generateSubmitCallback" not in actions and "ai:analyzeGoalHealth" not in actions
+    print(engine, "registered and saved without mail or automatic coaching", flush=True)
+    page.get_by_label("Calendar", exact=True).first.tap()
+    chosen = button(day + " · submitted")
+    expect(chosen).to_have_attribute("aria-pressed", "true", timeout=20000)
+    chosen.tap()
+    expect(chosen).to_have_attribute("aria-pressed", "true")
+    expect(button("Edit")).to_be_in_viewport(timeout=10000)
+    capture("calendar")
+    button("Edit").tap()
+    activity.fill("Compared two models and found a price ceiling.")
+    button("Update report").tap()
+    expect(page.get_by_text("Compared two models and found a price ceiling.", exact=True)).to_be_visible(timeout=20000)
+    print(engine, "opened and edited the selected calendar date", flush=True)
+    button("Workspace menu").tap()
+    button("Sign out").tap()
+    page.wait_for_url(origin + "/")
+    page.goto(origin + "/reports/daily?date=" + day, wait_until="domcontentloaded")
+    submit(False)
+    expect(activity).to_have_value("Compared two models and found a price ceiling.", timeout=20000)
+    capture("return")
+    assert requests == ["/api/auth/sign-up/email", "/api/auth/sign-out", "/api/auth/sign-in/email"]
+    assert not errors, errors
+    print(engine, "signed back in and reopened the edited report on mobile", flush=True)
+    browser.close()

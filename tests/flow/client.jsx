@@ -88,6 +88,7 @@ export function useMutation(api) {
 export function useAction(api) {
   const name = getFunctionName(api);
   return useCallback(async () => {
+    window.dispatchEvent(new Event("review-request"));
     await new Promise((r) => setTimeout(r, 500));
     if (name === "ai:generateSubmitCallback") return "Review the observed delay.";
     throw Error("Offline AI");
