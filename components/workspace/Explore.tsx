@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { TrackerEditor } from "@/components/trackers/TrackerEditor";
 import { TRACKER_TEMPLATES } from "@/lib/trackerTemplates";
 import { ReportExample } from "./ReportExample";
@@ -9,7 +9,12 @@ import { BentoCard } from "@/components/bento/BentoCard";
 import { Workspace, type Item } from "./Workspace";
 import { report, trackers, rituals, fields } from "./sample";
 
+// The server renders the example before React can receive edits. An early
+// keystroke would be overwritten when the controlled inputs take over.
+const subscribe = () => () => {};
+
 export function Explore() {
+  const ready = useSyncExternalStore(subscribe, () => true, () => false);
   const [draft, setDraft] = useState(TRACKER_TEMPLATES[0]);
   const [done, change] = useState([true, true, false]);
   const items: Item[] = [
@@ -33,9 +38,10 @@ export function Explore() {
     <div className="reportsApp">
       <ExampleBar />
       <main className="mx-auto w-full max-w-6xl px-4 pb-16 md:px-8 pt-5">
-        <section id="example-report" className="q-reflection exampleEditor">
-          <ReportExample />
-        </section>
+        <fieldset id="example-report" className="q-reflection exampleEditor min-w-0"
+          disabled={!ready} aria-label="Sample daily report" aria-busy={!ready}>
+          <ReportExample ready={ready} />
+        </fieldset>
         <Workspace
           name="Alex"
           storage="demo"
@@ -82,7 +88,8 @@ export function Explore() {
               </div>
             </BentoCard>
           </section>
-          <section id="builder">
+          <fieldset id="builder" className="min-w-0" disabled={!ready}
+            aria-label="Sample tracker builder" aria-busy={!ready}>
             <BentoCard>
               <h3>Try the tracker builder</h3>
               <p className="my-2 text-sm text-neutral-300">
@@ -102,7 +109,7 @@ export function Explore() {
                 <TrackerEditor draft={draft} change={setDraft} />
               </details>
             </BentoCard>
-          </section>
+          </fieldset>
           <section id="score">
             <BentoCard>
               <h3>How the life score works</h3>
