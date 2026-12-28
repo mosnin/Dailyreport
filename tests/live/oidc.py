@@ -13,7 +13,7 @@ def run(name, data):
     return json.loads(convex("run",name,json.dumps(data)))
 settings = {"REPORTS_IDP_CLIENT_ID":"local-reports", "REPORTS_IDP_CLIENT_SECRET":"local-fixture-only",
             "REPORTS_IDP_ISSUER":"http://127.0.0.1:3226"}
-assert not set(convex("env","list","--names-only").split()) & (set(settings)|{"ACCOUNT_IMPORT_PENDING","AGENTMAIL_API_KEY","RESEND_API_KEY"})
+assert not set(convex("env","list","--names-only").split()) & (set(settings)|{"ACCOUNT_IMPORT_PENDING","REPORTS_EMAIL_PROVIDER","LOOPS_API_KEY","SMTP2GO_API_KEY","POSTMARK_SERVER_TOKEN"})
 assert convex("env","get","LOCAL_AUTH_MAILBOX") == "http://127.0.0.1:3225"
 id = uuid.uuid4().hex
 email = "fixture-"+id+"@example.test"

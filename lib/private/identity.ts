@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { getSessionCookie } from "better-auth/cookies";
 import { betterAuth } from "better-auth";
 import { getMigrations } from "better-auth/db/migration";
+import { sendSignInCode } from "../../convex/delivery";
 import { verification, signInMethod } from "../../convex/login";
 import { Conflict, exclusive, required, save } from "./storage";
 
@@ -15,7 +16,8 @@ export type Identity = {
   emailVerified: boolean;
 };
 
-function options(database: DatabaseSync) {
+type Sender = typeof sendSignInCode;
+function options(database: DatabaseSync, sender?: Sender) {
   const origin = new URL(process.env.SITE_URL!).origin;
   const secret = process.env.BETTER_AUTH_SECRET;
   if (
@@ -38,15 +40,15 @@ function options(database: DatabaseSync) {
       max: 100,
       customRules: { "/get-session": false as const },
     },
-    plugins: [verification()],
+    plugins: [verification(sender)],
     telemetry: { enabled: false },
     logger: { disabled: true },
   };
 }
 
 type Instance = ReturnType<typeof create>;
-function create(db: DatabaseSync) {
-  return betterAuth(options(db));
+function create(db: DatabaseSync, sender?: Sender) {
+  return betterAuth(options(db, sender));
 }
 
 // Each operation gets an independent SQLite connection. Only return a changed
@@ -112,11 +114,14 @@ export async function inspectAccounts(buffer: Buffer) {
   ).result;
 }
 
-async function identity<T>(op: (auth: Instance) => Promise<T>) {
+async function identity<T>(
+  op: (auth: Instance) => Promise<T>,
+  sender?: Sender,
+) {
   return exclusive("identity", async () => {
     const current = await required("identity");
     const { result, bytes } = await database(current.bytes, (db) =>
-      op(create(db)),
+      op(create(db, sender)),
     );
     if (!bytes.equals(current.bytes))
       await save("identity", bytes, current.etag);
@@ -156,7 +161,17 @@ export async function accountRoute(req: Request) {
   if (!allowed.has(req.method + " " + pathname))
     return new Response(null, { status: 404 });
   try {
-    const result = await identity((auth) => auth.handler(req));
+    // Persist the hashed code before sending the email. A failed conditional
+    // write must never deliver a code that only existed in a temporary database.
+    // Keep the plaintext solely in this request until the provider accepts it.
+    const pending: Array<() => Promise<void>> = [];
+    const result = await identity(
+      (auth) => auth.handler(req),
+      async (to, code) => {
+        pending.push(() => sendSignInCode(to, code));
+      },
+    );
+    if (result.ok) for (const send of pending) await send();
     result.headers.set("Cache-Control", "private, no-store");
     return result;
   } catch (error) {

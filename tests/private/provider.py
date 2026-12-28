@@ -21,7 +21,7 @@ with tempfile.TemporaryDirectory() as location:
           "BETTER_AUTH_SECRET":secrets.token_hex(40),"LOCAL_AUTH_MAILBOX":"","LOCAL_TEST_ADDRESS":email,
           "PRIVATE_FIXTURE":"1","REPORTS_IDP_CLIENT_ID":"local-reports","REPORTS_IDP_CLIENT_SECRET":"local-fixture-only",
           "REPORTS_IDP_ISSUER":"http://127.0.0.1:3226","NEXT_PUBLIC_REPORTS_BACKEND":"private",
-          "BLOB_READ_WRITE_TOKEN":"","RESEND_API_KEY":"","AGENTMAIL_API_KEY":"","OPENAI_API_KEY":""}
+          "BLOB_READ_WRITE_TOKEN":"","REPORTS_EMAIL_PROVIDER":"","LOOPS_API_KEY":"","SMTP2GO_API_KEY":"","POSTMARK_SERVER_TOKEN":"","OPENAI_API_KEY":""}
     def operator(mode):
         result=subprocess.run(["node","--import=tsx","scripts/private/import.ts",mode],input=json.dumps(source),text=True,env=env,capture_output=True,timeout=30)
         assert result.returncode==0 and "accounts: 1" in result.stdout

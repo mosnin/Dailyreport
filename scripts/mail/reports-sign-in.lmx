@@ -1,0 +1,6 @@
+<Style backgroundColor="#000000" bodyColor="#000000" bodyXPadding="24" bodyYPadding="36" heading1Color="#ffffff" textBaseColor="#eeeeee" />
+<Paragraph fontSize="24" paddingBottom="28"><Strong>reports</Strong></Paragraph>
+<H1 fontSize="22" paddingBottom="8">Your sign-in code</H1>
+<Paragraph fontSize="16" lineHeight="150" paddingBottom="22">Enter this code in Reports within 5 minutes.</Paragraph>
+<Paragraph fontSize="34" align="center" blockColor="#ffffff" blockBorderRadius="12" paddingTop="20" paddingBottom="20"><Strong textColor="#000000">{data.otpCode}</Strong></Paragraph>
+<Paragraph fontSize="14" lineHeight="150" paddingTop="22"><Text textColor="#cccccc">Never share this code. If you didn’t request it, ignore this email.</Text></Paragraph>

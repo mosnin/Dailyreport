@@ -3,7 +3,7 @@
 import { internalAction } from "./_generated/server";
 import { internal } from "./_generated/api";
 import { v } from "convex/values";
-import { deliver } from "./delivery";
+import { sendWeeklyEmail } from "./delivery";
 
 function appUrl() {
   return process.env.SITE_URL ?? "https://www.reports.quest";
@@ -136,11 +136,11 @@ export const sendWeeklyDigestToUser = internalAction({
       d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
     const weekLabel = `${fmt(monday)} - ${fmt(sunday)}`;
 
-    await deliver({
+    await sendWeeklyEmail({
       to: data.email,
       subject: `Your week in review - ${weekLabel}`,
       html: weeklyDigestHtml({ ...data, name: escapeText(data.name), weekLabel }),
-    });
+    }, {kind: "digest", weekLabel, reportDays: data.reportsThisWeek});
 
     await ctx.runMutation(internal.emailInternal.markEmailSent, {
       userId: args.userId,
@@ -160,11 +160,11 @@ export const sendWeeklyReminderToUser = internalAction({
     if (!user) return;
 
     // Re-fetch just name + email (getDigestData doubles as a user lookup)
-    await deliver({
+    await sendWeeklyEmail({
       to: user.email,
       subject: "Complete your weekly review",
       html: weeklyReminderHtml(escapeText(user.name)),
-    });
+    }, {kind: "reminder"});
 
     await ctx.runMutation(internal.emailInternal.markEmailSent, {
       userId: args.userId,

@@ -29,7 +29,7 @@ if (process.argv.includes("--setup")) {
   const current = cli("list", "--names-only");
   if (current.status !== 0) throw Error("Unable to reach the local Convex deployment.");
   const names = new Set(current.stdout.split(/\s+/));
-  if (names.has("RESEND_API_KEY")) throw Error("This deployment already has an email service.");
+  if (["REPORTS_EMAIL_PROVIDER", "LOOPS_API_KEY", "POSTMARK_SERVER_TOKEN", "SMTP2GO_API_KEY"].some(name => names.has(name))) throw Error("This deployment already has an email service.");
   for (const [name, value] of [["SITE_URL", "http://localhost:3000"], ["LOCAL_AUTH_MAILBOX", "http://" + address],
     ["BETTER_AUTH_SECRET"]]) {
     if (names.has(name)) {

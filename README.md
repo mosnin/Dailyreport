@@ -84,4 +84,4 @@ Better Auth manages sessions. The private adapter stores its account database an
 
 The curriculum client is a checked-in snapshot. Edit the upstream browser modules in the sibling `educate` repository, then run `node scripts/sync-university.mjs` and commit the copied modules, licenses and manifest. The Reports server signs short-lived, operation-specific assertions for the learning service. The service receives a pseudonymous subject and the selected operation. The Reports API never forwards browser cookies or the user's journal to Applied IQ.
 
-Read the [private storage runbook](docs/private-storage.md) before changing the production backend. The [Convex runbook](docs/release.md) applies to deployments still on Convex. The production branch is `main`.
+Read the [private storage runbook](docs/private-storage.md) before changing the production backend. The [Convex runbook](docs/release.md) applies to deployments still on Convex. [Configure the verification sender](docs/email.md) separately from weekly reminders. The production branch is `main`.
