@@ -44,7 +44,7 @@ export default function LogTodayPage() {
       <div className="space-y-4 pb-6">
         <PageHeader eyebrow="Log today" title="Nothing due" />
         <BentoCard className="text-center py-10">
-          <Link href="/trackers" className="q-action">Create a tracker</Link>
+          <Link prefetch={false} href="/trackers" className="q-action">Create a tracker</Link>
         </BentoCard>
       </div>
     );
@@ -87,7 +87,7 @@ export default function LogTodayPage() {
       <PageHeader
         eyebrow="Log today"
         title="Daily log"
-        action={<Link href="/today" className="text-sm text-muted-foreground hover:text-foreground">Done</Link>}
+        action={<Link prefetch={false} href="/today" className="text-sm text-muted-foreground hover:text-foreground">Done</Link>}
       />
 
       {/* Progress dots */}
@@ -184,7 +184,7 @@ export default function LogTodayPage() {
             <p className="text-sm font-semibold">Everything logged for today</p>
             <p className="text-xs text-muted-foreground">Scores updated.</p>
           </div>
-          <Link href="/today" className="rounded-full bg-accent px-4 py-2 text-sm font-semibold">Home</Link>
+          <Link prefetch={false} href="/today" className="rounded-full bg-accent px-4 py-2 text-sm font-semibold">Home</Link>
         </BentoCard>
       )}
     </div>

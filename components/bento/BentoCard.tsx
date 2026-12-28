@@ -38,7 +38,7 @@ export function BentoCard({ children, className, href, onClick, interactive }: B
 
   if (href) {
     return (
-      <Link href={href} className={itemClass}>
+      <Link prefetch={false} href={href} className={itemClass}>
         {inner}
       </Link>
     );

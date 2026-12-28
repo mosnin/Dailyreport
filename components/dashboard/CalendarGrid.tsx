@@ -120,7 +120,7 @@ export function CalendarGrid({
   userId: Id<"users">;
   clickable?: boolean;
   selectedDate?: string | null;
-  onDateSelect?: (date: string | null) => void;
+  onDateSelect?: (date: string) => void;
 }) {
   const [current, setCurrent] = useState(new Date());
   const [internalSelectedDate, setInternalSelectedDate] = useState<string | null>(null);
@@ -170,7 +170,7 @@ export function CalendarGrid({
     if (isFuture(day) && !isToday(day)) return;
     const key = format(day, "yyyy-MM-dd");
     if (isControlled) {
-      onDateSelect(selectedDate === key ? null : key);
+      onDateSelect(key);
     } else {
       setInternalSelectedDate((prev) => (prev === key ? null : key));
     }

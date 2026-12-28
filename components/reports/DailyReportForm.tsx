@@ -143,8 +143,55 @@ type GoalHealthResult = {
   encouragement: string;
 };
 
-// A successful write must never depend on a coaching action. Keep the editor
-// mounted and attach advice only to the revision that requested it.
+// A saved report stays independent of optional coaching. Only request the
+// review when opened and keep it scoped to that particular saved revision.
+function SavedReflection({
+  userId, date, reportText,
+}: {
+  userId: Id<"users">;
+  date: string;
+  reportText: string;
+}) {
+  const analyzeGoals = useAction(api.ai.analyzeGoalHealth);
+  const callback = useAction(api.ai.generateSubmitCallback);
+  const [review, setReview] = useState<{ goals?: GoalHealthResult; note?: string }>();
+  const [loading, setLoading] = useState(false);
+
+  async function load() {
+    if (review || loading) return;
+    setLoading(true);
+    const [goals, message] = await Promise.allSettled([
+      analyzeGoals({ userId, reportText }),
+      callback({ userId, reportText, date }),
+    ]);
+    setReview({
+      goals: goals.status === "fulfilled" ? goals.value : undefined,
+      note: message.status === "fulfilled" ? message.value : undefined,
+    });
+    setLoading(false);
+  }
+
+  const goals = review?.goals;
+  const empty = !review?.note && !goals?.touched.length && !goals?.dark.length && !goals?.encouragement;
+  return (
+    <details onToggle={(event) => { if (event.currentTarget.open) void load(); }}>
+      <summary>Reflection and goals</summary>
+      <div aria-live="polite">
+        {loading && <small>Checking goals…</small>}
+        {review && empty && <p>No reflection available.</p>}
+        {review?.note && <p>{review.note}</p>}
+        {goals?.touched.map((g, i) => (
+          <p key={i}>
+            <b>{g.goalTitle}</b> · {g.evidence}
+          </p>
+        ))}
+        {!!goals?.dark.length && <p>Other active goals · {goals.dark.join(", ")}</p>}
+        {goals?.encouragement && <p>{goals.encouragement}</p>}
+      </div>
+    </details>
+  );
+}
+
 const DRAFT_KEY_PREFIX = "dailyreport-draft-";
 
 export function DailyReportForm({
@@ -168,21 +215,15 @@ export function DailyReportForm({
   // Keep the user's draft mounted while an agent or a different browser saves.
   const changed = !saving && submittedAt !== null && (revision === null || submittedAt > revision);
   const [status, setStatus] = useState<"idle" | "saved" | "failed" | "edited">("idle");
-  const [analysis, setAnalysis] = useState<GoalHealthResult | null>(null);
-  const [note, setNote] = useState("");
-  const [analyzing, setAnalyzing] = useState(false);
+  const [reviewText, setReviewText] = useState("");
   const version = useRef(0);
   const writing = useRef(false);
   const submitDaily = useMutation(api.reports.submitDaily);
-  const analyzeGoals = useAction(api.ai.analyzeGoalHealth);
-  const callback = useAction(api.ai.generateSubmitCallback);
 
   function dirty() {
     version.current++;
     setStatus("edited");
-    setAnalysis(null);
-    setNote("");
-    setAnalyzing(false);
+    setReviewText("");
   }
 
   async function save(r: DailyReportResponses) {
@@ -205,8 +246,7 @@ export function DailyReportForm({
     if (request !== version.current) return;
     clearDraft(draftKey);
     setStatus("saved");
-    setNote("");
-    setAnalysis(null);
+    setReviewText("");
     onSuccess?.();
     if (onSuccess) return;
     const reportText = [
@@ -219,16 +259,7 @@ export function DailyReportForm({
     ]
       .filter(Boolean)
       .join(" ");
-    setAnalyzing(true);
-    void Promise.allSettled([
-      analyzeGoals({ userId, reportText }),
-      callback({ userId, reportText, date: reportDate }),
-    ]).then(([goals, message]) => {
-      if (request !== version.current) return;
-      if (goals.status === "fulfilled") setAnalysis(goals.value);
-      if (message.status === "fulfilled") setNote(message.value);
-      setAnalyzing(false);
-    });
+    setReviewText(reportText.trim());
   }
   return (
     <>
@@ -279,19 +310,8 @@ export function DailyReportForm({
       {status === "saved" && !changed && (
         <section className="saveReceipt">
           <p role="status">Report saved · {reportDate}</p>
-          {analyzing && <small>Checking goals…</small>}
-          {(analysis || note) && (
-            <details>
-              <summary>Reflection and goals</summary>
-              {note && <p>{note}</p>}
-              {analysis?.touched.map((g, i) => (
-                <p key={i}>
-                  <b>{g.goalTitle}</b> · {g.evidence}
-                </p>
-              ))}
-              {!!analysis?.dark.length && <p>Other active goals · {analysis.dark.join(", ")}</p>}
-              {analysis?.encouragement && <p>{analysis.encouragement}</p>}
-            </details>
+          {reviewText && (
+            <SavedReflection key={revision} userId={userId} date={reportDate} reportText={reviewText} />
           )}
         </section>
       )}
