@@ -117,7 +117,7 @@ export default function TrackerDetailPage() {
         action={
           <div className="flex items-center gap-3">
             <button onClick={() => setEditing((v) => !v)} className="text-sm text-muted-foreground hover:text-foreground">{editing ? "Close" : "Edit"}</button>
-            <Link href="/trackers" className="text-sm text-muted-foreground hover:text-foreground">All</Link>
+            <Link prefetch={false} href="/trackers" className="text-sm text-muted-foreground hover:text-foreground">All</Link>
           </div>
         }
       />

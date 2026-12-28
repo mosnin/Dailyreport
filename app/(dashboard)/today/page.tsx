@@ -183,7 +183,7 @@ export default function TodayPage() {
               <div className="q-between">
                 <span className="q-label">Coach</span>
                 {coach.focusTrackerId && (
-                  <Link className="q-link" href={`/trackers/${coach.focusTrackerId}`}>
+                  <Link prefetch={false} className="q-link" href={`/trackers/${coach.focusTrackerId}`}>
                     Open tracker
                   </Link>
                 )}
@@ -205,7 +205,7 @@ export default function TodayPage() {
           <BentoCard delay={0.12}>
             <div className="q-between mb-3">
               <h3>Daily rituals</h3>
-              <Link href="/rituals" className="q-link">
+              <Link prefetch={false} href="/rituals" className="q-link">
                 Manage
               </Link>
             </div>
