@@ -31,7 +31,7 @@ function TryScore({ draft }: { draft: TrackerDraft }) {
     <details className="try-tracker">
       <summary>Preview an entry</summary>
       <div className="q-between mb-4">
-        <span className="text-sm text-muted-foreground">These test values are never logged.</span>
+        <span className="text-sm text-muted-foreground">Preview only</span>
         <strong aria-live="polite" className="whitespace-nowrap">
           {score === null ? "No score" : score + "%"}
         </strong>

@@ -33,7 +33,7 @@ export const currentAccount = cache(async () => {
     if (!person) return null;
     const user = await lookup(person);
     return {
-      user, token: "", authId: person.id,
+      user, token: "", authId: person.id, emailVerified: person.emailVerified,
       externalId: user.clerkId ?? person.id,
     };
   }
@@ -48,6 +48,7 @@ export const currentAccount = cache(async () => {
     // Keep the original pseudonymous learning subject and Composio connections.
     externalId: user.clerkId ?? user.authId,
     authId: user.authId,
+    emailVerified: true,
   };
 });
 

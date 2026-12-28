@@ -15,8 +15,6 @@ import {
   ChevronDown,
   ChevronUp,
   ChevronRight,
-  Sparkles,
-  RotateCcw,
   BrainCircuit,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -257,13 +255,11 @@ export default function ProblemsPage() {
       <motion.div {...fadeUp(0)} className="flex items-start justify-between gap-4">
         <div>
           <h1 className="font-heading text-[1.9rem] font-semibold tracking-tight leading-tight">Problems</h1>
-          <p className="text-sm text-muted-foreground mt-0.5">
-            All problems you&apos;ve logged across your daily reports, tracked in one place.
-          </p>
         </div>
         <Button
           size="sm"
           variant="outline"
+          title="Check daily reports for resolved problems with Claude"
           onClick={handleAnalyze}
           disabled={analyzing || !problems || problems.length === 0}
           className="shrink-0"
@@ -343,6 +339,7 @@ export default function ProblemsPage() {
           {resolvedProblems.length > 0 && (
             <div>
               <button
+                aria-expanded={resolvedOpen}
                 onClick={() => setResolvedOpen((v) => !v)}
                 className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors py-2 w-full"
               >
@@ -350,8 +347,6 @@ export default function ProblemsPage() {
                 <CheckCircle2 className="w-4 h-4 text-emerald-500" />
                 <span className="font-medium">Resolved</span>
                 <span className="text-xs bg-muted px-2 py-0.5 rounded-full">{resolvedProblems.length}</span>
-                <RotateCcw className="w-3.5 h-3.5 ml-auto opacity-50" />
-                <span className="text-xs opacity-50">click any to reopen</span>
               </button>
 
               <AnimatePresence>
@@ -376,21 +371,6 @@ export default function ProblemsPage() {
         </div>
       )}
 
-      {/* AI info banner */}
-      {problems && problems.length > 0 && !problems.some((p) => p.aiEvidence) && (
-        <motion.div {...fadeUp(0.3)}>
-          <Card className="border-primary/20 bg-primary/5">
-            <CardContent className="py-4 flex items-start gap-3">
-              <Sparkles className="w-4 h-4 text-primary shrink-0 mt-0.5" />
-              <p className="text-xs text-muted-foreground">
-                Hit <strong className="text-foreground">AI Analysis</strong> to cross-reference your problems against your
-                daily reports - Claude will check what you said you solved and what you planned, and surface which
-                problems are likely still open.
-              </p>
-            </CardContent>
-          </Card>
-        </motion.div>
-      )}
     </div>
   );
 }

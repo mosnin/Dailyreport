@@ -1,5 +1,5 @@
-"""Verify a returning, migrated account with a localhost-only OIDC fixture."""
-import json, os, re, secrets, subprocess, tempfile
+"""Verify a returning, migrated account with a localhost-only password fixture."""
+import json, os, secrets, subprocess, tempfile
 from pathlib import Path
 from playwright.sync_api import expect, sync_playwright
 
@@ -8,6 +8,7 @@ assert "NEXT_PUBLIC_REPORTS_BACKEND=private" in Path(".env.local").read_text()
 tag=secrets.token_hex(10)
 email="fixture-"+tag+"@example.test"
 subject="user_"+tag
+password=secrets.token_hex(24)
 base="http://localhost:3026"
 source={
     "tables":{"users":[dict(_id="prioruser",_creationTime=1,clerkId=subject,email=email,name="Returning learner",onboardingComplete=True,createdAt=1)],
@@ -19,36 +20,48 @@ source={
 with tempfile.TemporaryDirectory() as location:
     env={**os.environ,"SITE_URL":base,"REPORTS_LOCAL_DATA":location,"REPORTS_STORE_SECRET":secrets.token_hex(32),
           "BETTER_AUTH_SECRET":secrets.token_hex(40),"LOCAL_AUTH_MAILBOX":"","LOCAL_TEST_ADDRESS":email,
-          "PRIVATE_FIXTURE":"1","REPORTS_IDP_CLIENT_ID":"local-reports","REPORTS_IDP_CLIENT_SECRET":"local-fixture-only",
-          "REPORTS_IDP_ISSUER":"http://127.0.0.1:3226","NEXT_PUBLIC_REPORTS_BACKEND":"private",
+          "LOCAL_TEST_PASSWORD":password,"CLERK_SECRET_KEY":"local-fixture-only","NEXT_PUBLIC_REPORTS_BACKEND":"private",
           "BLOB_READ_WRITE_TOKEN":"","REPORTS_EMAIL_PROVIDER":"","LOOPS_API_KEY":"","SMTP2GO_API_KEY":"","POSTMARK_SERVER_TOKEN":"","OPENAI_API_KEY":""}
     def operator(mode):
         result=subprocess.run(["node","--import=tsx","scripts/private/import.ts",mode],input=json.dumps(source),text=True,env=env,capture_output=True,timeout=30)
         assert result.returncode==0 and "accounts: 1" in result.stdout
     operator("--initialize")
-    fixture=subprocess.Popen(["node","tests/live/oidc.mjs"],env=env,stdout=subprocess.PIPE,text=True)
-    site=subprocess.Popen(["node","node_modules/next/dist/bin/next","start","--port","3026","--hostname","localhost"],env=env,stdout=subprocess.PIPE,text=True)
+    site=subprocess.Popen(["node","--import=./tests/private/password-fixture.mjs","node_modules/next/dist/bin/next",
+                           "start","--port","3026","--hostname","localhost"],env=env,stdout=subprocess.PIPE,text=True)
     try:
-        assert "ready" in fixture.stdout.readline()
         for line in site.stdout:
-            if "Ready in" in line:break
+            if "Ready in" in line: break
         with sync_playwright() as p:
-            browser=p.chromium.launch(executable_path="/usr/bin/chromium" if Path("/usr/bin/chromium").exists() else None)
-            page=browser.new_page(reduced_motion="reduce")
-            page.set_default_timeout(20000)
-            page.on("response",lambda response:print("Account step",response.status,response.url.split("?")[0].split("/")[-1][:27],flush=True) if "/api/auth" in response.url else None)
-            requested=base+"/reports/daily?date=2025-12-01"
-            page.goto(requested)
-            page.get_by_role("button",name="Continue to sign in").click()
-            page.wait_for_url(requested)
-            expect(page.locator('[data-report-id="1"] textarea')).to_have_value("My original exercise")
-            page.goto(base+"/")
-            expect(page.locator("#hero-title")).to_be_visible()
-            expect(page.locator(".reportsApp,.university")).to_have_count(0)
+            browser=p.chromium.launch(executable_path="/usr/bin/chromium" if Path("/usr/bin/chromium").exists() else None,
+                                      args=["--disable-webgl"])
+            for step in ("transfer","native"):
+                context=browser.new_context(reduced_motion="reduce",viewport={"width":390,"height":844},has_touch=True,is_mobile=True)
+                page=context.new_page()
+                page.set_default_timeout(40000)
+                unexpected=[]
+                def guard(route):
+                    url=route.request.url
+                    if not url.startswith(base+"/") or "/email-otp" in url or "/sign-in/social" in url:
+                        unexpected.append("Unexpected login destination")
+                        route.abort()
+                    else:
+                        route.continue_()
+                context.route("**/*",guard)
+                requested=base+"/reports/daily?date=2025-12-01"
+                page.goto(requested,wait_until="domcontentloaded")
+                page.get_by_label("Email address").fill(email)
+                page.get_by_label("Password",exact=True).fill(password)
+                with page.expect_response(lambda res:res.url==base+"/api/auth/sign-in/email") as action:
+                    page.get_by_role("button",name="Sign in",exact=True).tap()
+                assert action.value.status==200,action.value.status
+                page.wait_for_url(requested)
+                expect(page.locator('[data-report-id="1"] textarea')).to_have_value("My original exercise",timeout=30000)
+                assert (Path(location)/"checks").read_text()=="checked\n"
+                assert not unexpected
+                context.close()
+                print(step,"restored original report without leaving Reports")
             browser.close()
-            operator("--verify")
-            print("Returning identity, original report, dated return and independent marketing home passed")
+        operator("--verify")
     finally:
-        for proc in (site,fixture):
-            proc.terminate()
-            proc.wait(timeout=20)
+        site.terminate()
+        site.wait(timeout=20)

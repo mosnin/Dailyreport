@@ -7,6 +7,7 @@ import { useConvexUser } from "@/hooks/useConvexUser";
 import { usePushSubscription } from "@/hooks/usePushSubscription";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "sonner";
+import { ChangePassword } from "@/components/account/ChangePassword";
 import { signOut } from "@/lib/auth-client";
 import { BentoCard } from "@/components/bento/BentoCard";
 import { setStillBackground, useStillBackground } from "@/hooks/useBackdropMotion";
@@ -223,7 +224,6 @@ export default function SettingsPage() {
       {/* ── Page header ── */}
       <motion.div {...fadeUp(0)}>
         <h1 className="font-heading text-[1.9rem] font-semibold tracking-tight leading-tight">Settings</h1>
-        <p className="text-sm text-muted-foreground mt-0.5">Your account and preferences.</p>
       </motion.div>
 
       {/* ── Identity card ── */}
@@ -244,17 +244,17 @@ export default function SettingsPage() {
       <motion.div {...fadeUp(0.12)}>
         <SectionLabel>Workspace</SectionLabel>
         <BentoCard className="!py-2">
-          <Row label="Today" sub="Choose the view, section order and visible items.">
+          <Row label="Today">
             <a className="q-link" href="/today#customize">Edit layout</a>
           </Row>
-          <Row label="Daily report" sub="Choose prompts and add your own.">
+          <Row label="Daily report">
             <a className="q-link" href="/reports/daily#questions">Edit questions</a>
           </Row>
-          <Row label="Agent connections" sub="Choose what your MCP clients can read and change.">
+          <Row label="Agent connections">
             <a className="q-link" href="/agents">Connect an agent</a>
           </Row>
-          <Row label="Applied IQ" sub="Manage your curriculum, evidence and agents.">
-            <a className="q-link" href="/learn">Open Applied IQ</a>
+          <Row label="Applied IQ">
+            <a className="q-link" href="/learn">Open</a>
           </Row>
           <div className="py-4">
             <div className="flex items-center flex-wrap justify-between gap-3">
@@ -273,9 +273,6 @@ export default function SettingsPage() {
                 ))}
               </div>
             </div>
-            <p className="mt-2 text-xs text-muted-foreground leading-relaxed">
-              System follows your device’s reduced motion setting. Still reduces transitions in this browser.
-            </p>
           </div>
         </BentoCard>
       </motion.div>
@@ -284,7 +281,7 @@ export default function SettingsPage() {
       <motion.div {...fadeUp(0.19)}>
         <SectionLabel>Notifications</SectionLabel>
         <BentoCard className="!py-1">
-          <Row label="Push notifications" sub={deliveryPaused ? "Daily reminders are paused." : subscribed ? "Daily reminder at 8 pm" : "Enable daily reminders"}>
+          <Row label="Push notifications" sub={deliveryPaused ? undefined : "Daily at 8 pm"}>
             {deliveryPaused ? (
               <span className="text-xs text-muted-foreground">Paused</span>
             ) : subscribed ? (
@@ -302,9 +299,7 @@ export default function SettingsPage() {
               </button>
             )}
           </Row>
-          <Row label="Email digest" sub={deliveryPaused
-            ? "Weekly delivery is paused. Your preference will apply when it resumes."
-            : "Monday summary and a Sunday reminder if you missed your weekly review"}>
+          <Row label="Email digest" sub={deliveryPaused ? "Delivery paused" : "Monday summary and Sunday reminder"}>
             <Toggle
               on={!emailOptOut}
               onToggle={async () => {
@@ -356,6 +351,9 @@ export default function SettingsPage() {
               {profileSaved ? <><Check className="w-3.5 h-3.5 text-emerald-500" /> Saved</> : savingProfile ? "Saving…" : "Save"}
             </button>
           </div>
+          {process.env.NEXT_PUBLIC_REPORTS_BACKEND === "private" && (
+            <ChangePassword email={account?.email ?? ""} />
+          )}
         </BentoCard>
       </motion.div>
 
@@ -363,7 +361,7 @@ export default function SettingsPage() {
       <motion.div {...fadeUp(0.30)}>
         <SectionLabel>Timezone</SectionLabel>
         <BentoCard className="!py-1">
-          <Row label="Your timezone" sub={deliveryPaused ? "Your local time zone for reports" : "Reminders arrive at 8 pm local time"}>
+          <Row label="Your timezone" sub={deliveryPaused ? undefined : "Reminders at 8 pm local time"}>
             <div className="flex items-center gap-2">
               <select
                 aria-label="Your time zone"
@@ -394,7 +392,7 @@ export default function SettingsPage() {
         <BentoCard className="!py-1">
           <Row
             label="Google Calendar"
-            sub={gcalConnected ? "Connected - today's events appear in your morning brief" : "Show today's schedule in your morning brief"}
+            sub={gcalConnected ? "Connected" : undefined}
           >
             <div className="flex items-center gap-2">
               {gcalConnected ? (
@@ -416,7 +414,7 @@ export default function SettingsPage() {
           </Row>
           <Row
             label="Gmail"
-            sub={gmailConnected ? "Connected - email context included in morning brief" : "Include email context in your morning brief"}
+            sub={gmailConnected ? "Connected" : undefined}
           >
             <div className="flex items-center gap-2">
               {gmailConnected ? (
@@ -428,7 +426,7 @@ export default function SettingsPage() {
           </Row>
           <Row
             label="ClickUp"
-            sub={clickupConnected ? "Connected - sync projects on the Projects page" : "Sync your ClickUp projects into Daily Report"}
+            sub={clickupConnected ? "Connected" : undefined}
           >
             <div className="flex items-center gap-2">
               {clickupConnected ? (
@@ -440,7 +438,7 @@ export default function SettingsPage() {
           </Row>
           <Row
             label="Trello"
-            sub={trelloConnected ? "Connected - sync boards on the Projects page" : "Sync your Trello boards into Daily Report"}
+            sub={trelloConnected ? "Connected" : undefined}
           >
             <div className="flex items-center gap-2">
               {trelloConnected ? (

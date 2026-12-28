@@ -97,9 +97,7 @@ export default function TodayPage() {
       status: reportDone ? "Submitted" : "Due",
       href: "/reports/daily",
       action: reportDone ? "Review report" : "Start reflection",
-      description: reportDone
-        ? "You’ve recorded today. Revisit what you wrote or update tomorrow’s plan."
-        : "Capture what you did, who you met and the one thing you want to move forward tomorrow.",
+      description: "",
     },
     ...trackers.map((t): Item => {
       const status =
@@ -130,7 +128,7 @@ export default function TodayPage() {
           " tracker with " +
           t.fieldCount +
           (t.fieldCount === 1 ? " field." : " fields.") +
-          (t.lastEntry ? " Last logged " + t.lastEntry + "." : " Ready for your first entry.") +
+          (t.lastEntry ? " Last logged " + t.lastEntry + "." : "") +
           trend,
       };
     }),
@@ -149,9 +147,7 @@ export default function TodayPage() {
         : "Set up",
       href: "/rituals",
       action: "Manage rituals",
-      description: rituals.length
-        ? "Check off your daily rituals below or edit the list."
-        : "Choose the small actions that you want to repeat each day.",
+      description: "",
     },
   ];
   return (
@@ -176,7 +172,6 @@ export default function TodayPage() {
         <section className="q-onboard">
           <BentoCard>
             <h3>Set up your first tracker</h3>
-            <p className="mb-4">Build it yourself, start with a template or describe it to AI.</p>
             <TrackerCreator userId={convexUserId} />
           </BentoCard>
         </section>

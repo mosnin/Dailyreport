@@ -205,7 +205,6 @@ export default function InspirationPage() {
       <PageHeader
         eyebrow="Practice"
         title="Today's Coaching"
-        subtitle="Drawn from your reports, written for where you are right now."
         action={
           <button
             onClick={handleRegenerate}
@@ -249,17 +248,11 @@ export default function InspirationPage() {
             </div>
           )}
 
-          <p className="text-[11px] text-muted-foreground/50 text-center pt-2">
-            Refreshes daily based on your reports, goals, and recent patterns.
-          </p>
         </motion.div>
       ) : !generating ? (
         <motion.div {...fadeUp(0.1)} className="text-center py-16 space-y-4">
           <div>
             <p className="font-semibold">No stories yet</p>
-            <p className="text-sm text-muted-foreground mt-1 max-w-xs mx-auto">
-              Add some goals or daily reports and come back for your first coaching reflections.
-            </p>
           </div>
           <button
             onClick={handleRegenerate}

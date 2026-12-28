@@ -7,6 +7,7 @@ import { betterAuth } from "better-auth";
 import { getMigrations } from "better-auth/db/migration";
 import { sendSignInCode } from "../../convex/delivery";
 import { verification, signInMethod } from "../../convex/login";
+import { beforeAccount, passwordOptions } from "./password";
 import { Conflict, exclusive, required, save } from "./storage";
 
 export type Identity = {
@@ -14,6 +15,7 @@ export type Identity = {
   email: string;
   name: string;
   emailVerified: boolean;
+  hasPassword?: boolean;
 };
 
 type Sender = typeof sendSignInCode;
@@ -32,13 +34,18 @@ function options(database: DatabaseSync, sender?: Sender) {
     baseURL: origin,
     trustedOrigins: [origin],
     database,
-    account: { encryptOAuthTokens: true },
+    emailAndPassword: passwordOptions,
+    hooks: { before: beforeAccount },
     rateLimit: {
       enabled: true,
       storage: "database" as const,
       window: 60,
       max: 100,
-      customRules: { "/get-session": false as const },
+      customRules: {
+        "/get-session": false as const,
+        "/sign-in/email": { window: 60, max: 8 },
+        "/sign-up/email": { window: 60, max: 4 },
+      },
     },
     plugins: [verification(sender)],
     telemetry: { enabled: false },
@@ -130,15 +137,28 @@ async function identity<T>(
 }
 
 export async function getIdentity(headers: Headers): Promise<Identity | null> {
-  const session = await identity((auth) =>
-    auth.api.getSession({
+  return identity(async (auth) => {
+    const session = await auth.api.getSession({
       headers,
       query: { disableCookieCache: true, disableRefresh: true },
-    }),
-  );
-  if (!session?.user.emailVerified || !session.user.email) return null;
-  const { id, email, name } = session.user;
-  return { id, email, name, emailVerified: true };
+    });
+    if (!session?.user.email) return null;
+    const { id, email, name, emailVerified } = session.user;
+    if (emailVerified) return { id, email, name, emailVerified };
+    const accounts = await (
+      await auth.$context
+    ).internalAdapter.findAccounts(id);
+    const hasPassword = accounts.some(
+      (a) =>
+        a.providerId === "credential" &&
+        a.accountId === id &&
+        a.userId === id &&
+        !!a.password,
+    );
+    return hasPassword
+      ? { id, email, name, emailVerified: false, hasPassword }
+      : null;
+  });
 }
 
 export async function accountRoute(req: Request) {
@@ -149,17 +169,23 @@ export async function accountRoute(req: Request) {
   const allowed = new Set([
     "GET /api/auth/get-session",
     "POST /api/auth/sign-out",
+    "POST /api/auth/sign-in/email",
+    "POST /api/auth/sign-up/email",
+    "POST /api/auth/change-password",
   ]);
-  if (method === "provider") {
-    allowed.add("POST /api/auth/sign-in/social");
-    allowed.add("GET /api/auth/callback/reports");
-  }
   if (method === "email") {
     allowed.add("POST /api/auth/email-otp/send-verification-otp");
     allowed.add("POST /api/auth/sign-in/email-otp");
   }
   if (!allowed.has(req.method + " " + pathname))
     return new Response(null, { status: 404 });
+  if (
+    req.method === "POST" &&
+    pathname !== "/api/auth/sign-out" &&
+    (req.headers.get("origin") !== new URL(process.env.SITE_URL!).origin ||
+      !/^application\/json(?:;|$)/i.test(req.headers.get("content-type") || ""))
+  )
+    return new Response(null, { status: 403 });
   try {
     // Persist the hashed code before sending the email. A failed conditional
     // write must never deliver a code that only existed in a temporary database.

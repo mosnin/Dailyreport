@@ -9,6 +9,7 @@ from urllib.parse import urljoin, urlsplit, parse_qs
 from playwright.sync_api import expect, sync_playwright
 
 origin = os.environ["REPORTS_URL"].rstrip("/")
+passwords = os.getenv("ACCOUNT_METHOD", "password") == "password"
 engine = os.getenv("BROWSER", "chromium")
 shots = os.getenv("SCREENSHOTS")
 errors = []
@@ -36,7 +37,21 @@ with sync_playwright() as p:
             target = parse_qs(urlsplit(page.url).query)["redirect_url"][0]
             assert urljoin(origin, target) == origin + destination
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
-        expect(page.get_by_role("button",name="Send code")).to_be_visible()
+        expect(page.locator("a[href*='/explore'], .accountExamples")).to_have_count(0)
+        expect(page.locator("body")).not_to_contain_text("accounts.reports.quest")
+        if passwords:
+            field=page.get_by_label("Password", exact=True)
+            expect(field).to_be_editable(timeout=30000)
+            expect(field).to_have_attribute("autocomplete", "new-password" if signup else "current-password")
+            expect(page.get_by_role("button", name="Create account" if signup else "Sign in", exact=True)).to_be_enabled()
+            expect(page.locator(".accountCard > p")).to_have_count(0)
+            expect(page.get_by_role("button",name="Continue to sign in")).to_have_count(0)
+            page.get_by_role("button",name="Show password").click()
+            expect(field).to_have_attribute("type","text")
+            page.get_by_role("button",name="Hide password").click()
+            expect(field).to_have_attribute("type","password")
+        else:
+            expect(page.get_by_role("button",name="Send code")).to_be_visible()
         for selector in [".accountCard", ".accountAccess"]:
             element = page.locator(selector).first
             expect(element).to_have_css("background-color", "rgb(0, 0, 0)")

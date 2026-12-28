@@ -81,7 +81,7 @@ with sync_playwright() as p:
         editor=page.locator(".reflection-editor")
         editor.wait_for(timeout=40000)
         expect(editor.locator('[data-report-id="1"] textarea')).to_be_editable()
-        expect(page.locator("#example-report")).to_contain_text("without signing in")
+        expect(page.locator("#example-report")).to_contain_text("Edits reset on refresh.")
         expect(link("Sign in")).to_have_attribute("href","/sign-in?redirect_url=%2Freports%2Fdaily")
         expect(editor.locator("[data-report-id]:visible")).to_have_count(7)
         assert page.locator(".reportsApp").evaluate("el=>getComputedStyle(el).backgroundColor")=="rgb(0, 0, 0)"

@@ -247,9 +247,6 @@ export default function EnergyPage() {
               <Zap className="w-5 h-5 text-amber-500" />
             </div>
             <p className="text-sm font-medium">No energy data yet</p>
-            <p className="text-xs text-muted-foreground max-w-xs mx-auto">
-              Fill in the emotional drain field in your daily reports to unlock energy pattern tracking.
-            </p>
           </motion.div>
         )}
       </AnimatePresence>

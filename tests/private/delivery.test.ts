@@ -82,21 +82,21 @@ function direct(name: "postmark" | "smtp2go") {
   });
 }
 
-test("credentials alone, a missing template or a sandbox token keep hosted verification available", async () => {
+test("credentials alone, a missing template or a sandbox token never enable an external sign-in redirect", async () => {
   Object.assign(process.env, {
     LOOPS_API_KEY: key,
     REPORTS_IDP_CLIENT_ID: "fictional-id",
     REPORTS_IDP_CLIENT_SECRET: "fictional",
     REPORTS_IDP_ISSUER: "https://example.test",
   });
-  assert.equal(signInMethod(), "provider");
+  assert.equal(signInMethod(), "unavailable");
   process.env.REPORTS_EMAIL_PROVIDER = "loops";
-  assert.equal(signInMethod(), "provider");
+  assert.equal(signInMethod(), "unavailable");
   loops();
   assert.equal(signInMethod(), "email");
   direct("postmark");
   process.env.POSTMARK_SERVER_TOKEN = "POSTMARK_API_TEST";
-  assert.equal(signInMethod(), "provider");
+  assert.equal(signInMethod(), "unavailable");
   direct("smtp2go");
   process.env.REPORTS_FROM_ADDRESS =
     "bad@example.test\nBcc: other@example.test";
@@ -214,7 +214,7 @@ test("Better Auth uses a Loops code once and opens the original verified account
     REPORTS_IDP_CLIENT_SECRET: "fixture-only",
     REPORTS_IDP_ISSUER: "https://id.example.test",
   });
-  assert.equal(signInMethod(), "provider");
+  assert.equal(signInMethod(), "unavailable");
   const existing = await prepareAccounts([
     { email: address, name: "Existing learner" },
   ]);

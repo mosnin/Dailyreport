@@ -49,10 +49,10 @@ export default function DashboardPage() {
   if (trackers.length === 0) {
     return (
       <div className="space-y-4 pb-6">
-        <PageHeader eyebrow="Overview" title="Your Life Score" subtitle="Set up what you measure and your score appears here." />
+        <PageHeader eyebrow="Overview" title="Your Life Score" />
         <BentoCard delay={0.04}>
           <h2 className="font-semibold mb-1">Build your dashboard</h2>
-          <p className="text-sm text-muted-foreground mb-3">Your <Link href="/reports/daily" className="text-primary">daily report</Link> is the foundation. Add trackers to score anything else over time. Describe what you want to track and the AI designs it.</p>
+          <p className="text-sm text-muted-foreground mb-3"><Link href="/reports/daily" className="q-link">Daily report</Link></p>
           {convexUserId && <TrackerCreator userId={convexUserId} />}
         </BentoCard>
         {convexUserId && <TimezoneModal userId={convexUserId} open={showTz} onClose={() => setShowTz(false)} />}
@@ -74,7 +74,6 @@ export default function DashboardPage() {
       <PageHeader
         eyebrow="Overview"
         title="Your Life Score"
-        subtitle="A single weighted score across everything you track."
         action={<Link href="/analytics" className="hidden sm:inline-flex items-center rounded-full bg-accent px-4 py-2 text-sm font-medium hover:bg-accent/70">Analytics</Link>}
       />
 

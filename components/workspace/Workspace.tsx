@@ -125,7 +125,6 @@ function Editor({
             <X size={18} />
           </button>
         </div>
-        <p>Choose what appears on Today. These settings apply to this browser.</p>
         <label>
           Default view
           <select value={o.view} onChange={(e) => set({ ...o, view: e.target.value })}>
@@ -181,7 +180,7 @@ function Editor({
                 {choices.filter((i) => !o.omitted.includes(i.id)).length} of {choices.length}
               </span>
             </summary>
-            <p>Choose which trackers and fields appear. Totals still include all your data.</p>
+            <p>Hidden items still count toward totals.</p>
             {choices.map((item) => (
               <label key={item.id}>
                 <input
@@ -421,8 +420,7 @@ export function Workspace({
           )}
           <div className="q-between q-caption">
             <span>
-              {scope.length} {scope.length === 1 ? "item" : "items"} ·{" "}
-              {view === "Graph" ? "Select a node" : "Select a row"}
+              {scope.length} {scope.length === 1 ? "item" : "items"}
             </span>
             {pages > 1 && view === "Graph" ? (
               <div>
@@ -446,14 +444,12 @@ export function Workspace({
                   Next
                 </button>
               </div>
-            ) : (
-              <span>{demo ? "Sample data" : "Personal workspace"}</span>
-            )}
+            ) : null}
           </div>
         </BentoCard>
         <div className="q-right">
-          <BentoCard className="q-selected" delay={0.04}>
-            {selected ? (
+          {selected && (
+            <BentoCard className="q-selected" delay={0.04}>
               <div aria-live="polite">
                 <div className="q-between">
                   <span className="q-label">{selected.group}</span>
@@ -471,7 +467,7 @@ export function Workspace({
                     <Spark item={selected} />
                   </div>
                 )}
-                <p>{selected.description}</p>
+                {selected.description && <p>{selected.description}</p>}
                 {selected.group === "Report" && selected.samples.length > 0 && (
                   <div className="q-week">
                     <Spark item={selected} />
@@ -484,10 +480,8 @@ export function Workspace({
                   {selected.action}
                 </a>
               </div>
-            ) : (
-              <p>Select a section to see details.</p>
-            )}
-          </BentoCard>
+            </BentoCard>
+          )}
           <BentoCard className="q-stats" delay={0.08}>
             <h3>At a glance</h3>
             <a href={demo ? "#score" : "/dashboard"}>

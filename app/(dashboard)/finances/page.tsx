@@ -185,7 +185,6 @@ export default function FinancesPage() {
     <PageHeader
       eyebrow="Life domain"
       title="Finances"
-      subtitle="Savings rate, spending discipline, and money stress over time."
     />
   );
 
@@ -432,10 +431,6 @@ export default function FinancesPage() {
       {!hasAnyLogs && (
         <BentoCard className="flex flex-col items-center justify-center text-center py-12 gap-3">
           <p className="text-base font-semibold">No finance logs yet</p>
-          <p className="text-sm text-muted-foreground max-w-sm">
-            Use the money check-in above to log income, spending and savings.
-            Your trends and score will build over time.
-          </p>
         </BentoCard>
       )}
 

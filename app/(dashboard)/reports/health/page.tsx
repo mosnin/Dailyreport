@@ -105,7 +105,6 @@ export default function HealthReportPage() {
         <PageHeader
           eyebrow="Daily report"
           title="Health & wellness"
-          subtitle="Log how your body and mind are doing today."
         />
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
           <Skeleton className="col-span-2 lg:col-span-3 h-72 rounded-3xl" />
@@ -205,7 +204,6 @@ function HealthEntry({
       <PageHeader
         eyebrow="Daily report"
         title="Health & wellness"
-        subtitle="Log how your body and mind are doing today."
       />
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">

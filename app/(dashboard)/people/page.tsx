@@ -83,7 +83,6 @@ export default function PeoplePage() {
       <PageHeader
         eyebrow="Life domain"
         title="People"
-        subtitle="Your connection patterns across all reports."
       />
 
       {data && (

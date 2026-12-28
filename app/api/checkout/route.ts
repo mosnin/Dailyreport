@@ -22,7 +22,7 @@ export async function POST() {
     success_url: `${baseUrl}/settings?subscription=success`,
     metadata: { reportsUserId: account.user._id },
   };
-  if (email) body.customer = { email };
+  if (account.emailVerified && email) body.customer = { email };
 
   const res = await fetch(`${CREEM_API_URL}/checkouts`, {
     method: "POST",

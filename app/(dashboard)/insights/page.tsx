@@ -141,9 +141,6 @@ export default function InsightsPage() {
       {/* Header */}
       <motion.div {...fadeUp(0)}>
         <h1 className="font-heading text-[1.9rem] font-semibold tracking-tight leading-tight">Progress</h1>
-        <p className="text-sm text-muted-foreground mt-0.5">
-          Your direction at a glance - ask anything about your patterns.
-        </p>
       </motion.div>
 
       {/* Progress scores dashboard */}
@@ -162,10 +159,7 @@ export default function InsightsPage() {
             className="rounded-2xl border border-dashed border-border/60 px-6 py-10 text-center"
           >
             <Sparkles className="w-6 h-6 text-indigo-500 mx-auto mb-3" />
-            <p className="text-sm font-medium mb-1">Ready when you are.</p>
-            <p className="text-xs text-muted-foreground">
-              Pick a starter below or ask anything about your reports.
-            </p>
+            <p className="text-sm font-medium mb-1">Ask about your reports</p>
           </motion.div>
         )}
 

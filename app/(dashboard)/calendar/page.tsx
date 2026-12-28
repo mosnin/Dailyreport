@@ -484,8 +484,8 @@ function ReportPanel({ userId, date, isEditable }: { userId: Id<"users">; date: 
 
 export default function CalendarPage() {
   const { convexUserId, isLoading } = useConvexUser();
-  const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const todayStr = format(new Date(), "yyyy-MM-dd");
+  const [selectedDate, setSelectedDate] = useState<string | null>(todayStr);
 
   if (isLoading || !convexUserId) {
     return (
@@ -504,7 +504,6 @@ export default function CalendarPage() {
       <PageHeader
         eyebrow="Reflect"
         title="History"
-        subtitle="Select a day to read or edit your report and see the weekly review."
       />
 
       <div className="grid grid-cols-1 lg:grid-cols-[380px_1fr] gap-6 items-start">
@@ -521,26 +520,13 @@ export default function CalendarPage() {
         {/* Report viewer */}
         <motion.div {...fadeUp(0.14)} className="min-h-[300px]">
           <AnimatePresence mode="wait">
-            {selectedDate ? (
+            {selectedDate && (
               <ReportPanel
                 key={selectedDate}
                 userId={convexUserId}
                 date={selectedDate}
                 isEditable={selectedDate <= todayStr}
               />
-            ) : (
-              <motion.div
-                key="empty"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: 0.2 }}
-                className="flex flex-col items-center justify-center h-full min-h-[280px] rounded-xl border border-dashed border-border/50 text-center gap-3 px-6"
-              >
-                <p className="text-sm text-muted-foreground/50">
-                  Select a day on the calendar to read your reports.
-                </p>
-              </motion.div>
             )}
           </AnimatePresence>
         </motion.div>

@@ -48,9 +48,9 @@ export function ReportSettings({
         </div>
         <p>
           {preview
-            ? "Changes in the sample reset on refresh."
-            : "This question list is saved in this browser. Your answers are saved with each submitted report."}{" "}
-          Today and tomorrow are always included. Questions with answers stay visible.
+            ? "Resets on refresh."
+            : "Layout saved on this device."}{" "}
+          Answered questions stay visible.
         </p>
         <div className="q-actions flex-wrap">
           <button type="button" className="q-layout" onClick={() => set({ ...options, hidden: optionalIds })}>

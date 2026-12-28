@@ -263,9 +263,6 @@ function EnergyTab({ userId }: { userId: Id<"users"> }) {
           <motion.div key="empty" {...fadeUp(0.1)}>
             <div className="py-16 text-center space-y-3">
               <p className="font-heading text-lg text-muted-foreground/50 italic">No energy data yet.</p>
-              <p className="text-sm text-muted-foreground/40 max-w-xs mx-auto leading-relaxed">
-                Fill in the emotional check-in on your daily report and patterns will emerge here.
-              </p>
             </div>
           </motion.div>
         )}
@@ -433,9 +430,6 @@ function PeopleTab({ userId }: { userId: Id<"users"> }) {
           {data.allPeople.length === 0 && (
             <div className="py-16 text-center space-y-3">
               <p className="font-heading text-lg text-muted-foreground/50 italic">No connections tracked yet.</p>
-              <p className="text-sm text-muted-foreground/40 max-w-xs mx-auto leading-relaxed">
-                Track who you talk to in the daily report and your network map grows here.
-              </p>
             </div>
           )}
         </>
@@ -659,6 +653,7 @@ function ProblemsTab({ userId }: { userId: Id<"users"> }) {
         <Button
           size="sm"
           variant="outline"
+          title="Check daily reports for resolved problems with Claude"
           onClick={handleAnalyze}
           disabled={analyzing || !problems || problems.length === 0}
           className="shrink-0"
@@ -700,9 +695,6 @@ function ProblemsTab({ userId }: { userId: Id<"users"> }) {
       ) : problems.length === 0 ? (
         <div className="py-16 text-center space-y-3">
           <p className="font-heading text-lg text-muted-foreground/50 italic">No problems logged.</p>
-          <p className="text-sm text-muted-foreground/40 max-w-xs mx-auto leading-relaxed">
-            Write down what&apos;s blocking you in the daily form. Seeing them named is the first step.
-          </p>
         </div>
       ) : (
         <div className="space-y-4">
@@ -737,12 +729,12 @@ function ProblemsTab({ userId }: { userId: Id<"users"> }) {
           {resolvedProblems.length > 0 && (
             <div>
               <button
+                aria-expanded={resolvedOpen}
                 onClick={() => setResolvedOpen((v) => !v)}
                 className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors py-2 w-full"
               >
                 <span className="font-medium">Resolved</span>
                 <span className="text-xs bg-muted px-2 py-0.5 rounded-full">{resolvedProblems.length}</span>
-                <span className="text-xs opacity-50 ml-auto">click any to reopen</span>
               </button>
 
               <AnimatePresence>
@@ -767,20 +759,6 @@ function ProblemsTab({ userId }: { userId: Id<"users"> }) {
         </div>
       )}
 
-      {/* AI info banner */}
-      {problems && problems.length > 0 && !problems.some((p) => p.aiEvidence) && (
-        <motion.div {...fadeUp(0.3)}>
-          <Card className="border-primary/20 bg-primary/5">
-            <CardContent className="py-4 flex items-start gap-3">
-              <p className="text-xs text-muted-foreground">
-                Hit <strong className="text-foreground">AI Analysis</strong> to cross-reference your problems against your
-                daily reports - Claude will check what you said you solved and what you planned, and surface which
-                problems are likely still open.
-              </p>
-            </CardContent>
-          </Card>
-        </motion.div>
-      )}
     </div>
   );
 }
@@ -1153,9 +1131,6 @@ function GivingTab({ userId }: { userId: Id<"users"> }) {
       {pastDates.length === 0 && entries !== undefined && entries.length === 0 && (
         <div className="py-16 text-center space-y-3">
           <p className="font-heading text-lg text-muted-foreground/50 italic">No giving entries yet.</p>
-          <p className="text-sm text-muted-foreground/40 max-w-xs mx-auto leading-relaxed">
-            Log what you contributed to others. It matters more than you think.
-          </p>
         </div>
       )}
     </div>
@@ -1178,7 +1153,6 @@ export default function PatternsPage() {
       <PageHeader
         eyebrow="Reflect"
         title="Patterns"
-        subtitle="How you spend energy, who you connect with, what you solve, and how you give."
       />
 
       {/* Tab bar */}

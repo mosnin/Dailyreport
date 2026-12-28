@@ -16,10 +16,15 @@ Configure these on the Reports Vercel project in the **production** environment.
 | `REPORTS_THEME_ORIGIN` | HTTPS origin and asset path for the [owner's pinned theme](../scripts/marketing/README.md). |
 | `APPLIED_ISSUER_KEY` and optional `APPLIED_URL` | Keep the current learning service and its matching signing key. See the [service configuration](release.md#configuration). |
 
-Configure one of the following verification options in the same production environment.
+## Sign-in and password transfer
 
-* For direct email codes, [verify the sender and select Loops, SMTP2GO or Postmark](email.md). Supply the credentials in production and set `REPORTS_EMAIL_PROVIDER` after validation.
-* During the transition, set `REPORTS_IDP_ISSUER`, `REPORTS_IDP_CLIENT_ID` and `REPORTS_IDP_CLIENT_SECRET` for the existing OpenID provider. Register `https://www.reports.quest/api/auth/callback/reports` as the exact redirect. Require a verified email, a signed ID token and S256 PKCE. Remove the temporary integration once direct delivery and returning-user sign-in are confirmed.
+The private backend always uses Better Auth email and password forms on the Reports domain. Sign-up does not require mail. New addresses remain unverified. Each account is bound to its own Better Auth user ID and cannot acquire a previously imported workspace by matching an email. Settings lets the owner change their password and revoke other sessions. Email recovery is unavailable without a verified sender.
+
+For a previously imported member, retain the existing server-only `CLERK_SECRET_KEY` until every eligible member has transferred. On first password sign-in only, the server checks the immutable owner mapping, the still-verified primary address, account status, MFA and the password using [Clerk’s verification API](https://clerk.com/docs/reference/backend/user/verify-password). It honors lockouts. An ineligible account or a failed check never creates a password. A successful transfer attaches a Better Auth credential to the existing identity. The web browser stays on Reports. No Clerk sessions or hosted redirects are used.
+
+A later sign-in always uses the local credential, including after a password change. Never log request bodies or ask users for a password or sign-in code. Retire the remaining provider secret only after confirming all imported accounts have local credentials and reconciling any blocked accounts. The old OAuth client settings are unused.
+
+A [verified sender](email.md) can optionally enable code sign-in for addresses already verified in Better Auth. Leave the selector unset to keep delivery off.
 
 Never configure `LOCAL_AUTH_MAILBOX` or `REPORTS_LOCAL_DATA` on Vercel. Avoid sending production requests to a test deployment. Use a dedicated test store or localhost with entirely separate keys.
 
@@ -43,4 +48,4 @@ The original Convex database is a historical backup. There is no automatic repli
 
 ## Local checks
 
-Run `npm run test:private` for the isolated import, account, concurrency and MCP tests. A local instance also accepts `node --env-file=.env.local --import=tsx scripts/private/import.ts --local-empty` with an empty protected local directory, independent test keys and a loopback URL. Build with the private backend and run `python tests/private/provider.py` for a returning account with a signed localhost identity fixture. Neither check needs a real user's email.
+Run `npm run test:private` for the isolated import, account, concurrency and MCP tests. A local instance also accepts `node --env-file=.env.local --import=tsx scripts/private/import.ts --local-empty` with an empty protected local directory, independent test keys and a loopback URL. Build with the private backend and run `python tests/private/provider.py` for a returning account with a local password fixture. Neither check needs a real user's email.

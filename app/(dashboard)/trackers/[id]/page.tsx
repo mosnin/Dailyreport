@@ -236,7 +236,7 @@ export default function TrackerDetailPage() {
       <BentoCard delay={0.12}>
         <h2 className="font-semibold mb-3">History</h2>
         {history.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No entries yet. Log above to start your history.</p>
+          <p className="text-sm text-muted-foreground">No entries yet.</p>
         ) : (
           <div className="divide-y divide-border/40">
             {history.map((e) => {
