@@ -18,7 +18,7 @@ Configure these on the Reports Vercel project in the **production** environment.
 
 Configure one of the following verification options in the same production environment.
 
-* For direct email codes, set `RESEND_API_KEY` and `RESEND_FROM_ADDRESS` for a verified sender, or `AGENTMAIL_API_KEY` and `AGENTMAIL_INBOX_ID` for a dedicated inbox. Resend takes priority. Test delivery with an authorized address before switching. Setting a complete provider pair automatically replaces hosted verification on the next deployment. Codes are hashed and expire in five minutes.
+* For direct email codes, [verify the sender and select Loops, SMTP2GO or Postmark](email.md). Supply the credentials in production and set `REPORTS_EMAIL_PROVIDER` after validation.
 * During the transition, set `REPORTS_IDP_ISSUER`, `REPORTS_IDP_CLIENT_ID` and `REPORTS_IDP_CLIENT_SECRET` for the existing OpenID provider. Register `https://www.reports.quest/api/auth/callback/reports` as the exact redirect. Require a verified email, a signed ID token and S256 PKCE. Remove the temporary integration once direct delivery and returning-user sign-in are confirmed.
 
 Never configure `LOCAL_AUTH_MAILBOX` or `REPORTS_LOCAL_DATA` on Vercel. Avoid sending production requests to a test deployment. Use a dedicated test store or localhost with entirely separate keys.

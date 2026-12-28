@@ -1,5 +1,5 @@
 import { genericOAuth } from "better-auth/plugins/generic-oauth";
-import { deliver, emailReady, loopback } from "./delivery";
+import { sendSignInCode, emailReady, loopback } from "./delivery";
 import { emailOTP } from "better-auth/plugins/email-otp";
 import { env } from "./_generated/server";
 
@@ -44,7 +44,7 @@ function hostedVerification() {
   });
 }
 
-export function verification() {
+export function verification(deliver: typeof sendSignInCode = sendSignInCode) {
   return signInMethod() === "provider"
     ? hostedVerification()
     : emailOTP({
@@ -53,14 +53,7 @@ export function verification() {
         allowedAttempts: 3,
         async sendVerificationOTP({ email, otp, type }) {
           if (type !== "sign-in") throw new Error("Use a sign-in code.");
-          await deliver(
-            {
-              to: email,
-              subject: "Your Reports sign-in code",
-              text: `Enter ${otp} in Reports to continue. This code expires in 5 minutes. If you didn't request it, ignore this email.`,
-            },
-            true,
-          );
+          await deliver(email, otp);
         },
       });
 }

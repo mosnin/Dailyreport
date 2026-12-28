@@ -17,8 +17,7 @@ Store secrets in the named service's private configuration. Only values prefixed
 | Vercel build | `CONVEX_DEPLOY_KEY` | Deployment credential scoped to the intended project and environment. |
 | Convex | `SITE_URL` | Exact trusted browser origin, including the scheme and port. In production use `https://www.reports.quest` and redirect the apex to it. |
 | Convex | `BETTER_AUTH_SECRET` | Stable random secret, at least 32 bytes. Generate once. Retain it privately across deployments. |
-| Convex | `RESEND_API_KEY`, `RESEND_FROM_ADDRESS` | Transactional email credentials and a sender on a verified domain. Codes expire in five minutes. |
-| Convex | `AGENTMAIL_API_KEY`, `AGENTMAIL_INBOX_ID` | Alternative sender. Use a dedicated inbox belonging to Reports. Resend takes priority when both are configured. |
+| Convex | `REPORTS_EMAIL_PROVIDER` and the matching [private sender settings](email.md) | Select `loops`, `smtp2go` or `postmark` for verified email codes. |
 | Convex | `REPORTS_IDP_ISSUER`, `REPORTS_IDP_CLIENT_ID`, `REPORTS_IDP_CLIENT_SECRET` | Temporary hosted verification while setting up a sender. Use the original Reports issuer. Require PKCE and the exact callback `https://www.reports.quest/api/auth/callback/reports`. Grant only openid, profile and email. |
 | Convex | `ACCOUNT_IMPORT_PENDING` | Temporarily set to `1` during the existing-account migration. Remove after verification. |
 | Next.js | `APPLIED_ISSUER_KEY`, `APPLIED_URL` | Existing Reports Ed25519 private key, base64 DER PKCS8, and the learning service origin. The default is `https://applied-iq.vercel.app`. Keep the key stable for linked grants. |
