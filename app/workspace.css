@@ -681,9 +681,6 @@
 .quest-list button .q-report-history span {
   width: auto;
 }
-.q-mobile-current {
-  display: none;
-}
 .reflection-editor {
   min-width: 0;
 }
@@ -718,22 +715,12 @@
   overflow-wrap: anywhere;
 }
 @media (max-width: 850px), (min-width: 1024px) and (max-width: 1199px) {
-  .q-mobile-current {
-    display: flex;
-    align-items: center;
-    font-size: 0.82rem;
-    gap: 10px;
-    justify-content: space-between;
-    padding: 10px 16px 0;
+  .quest-list {
+    min-height: 0;
+    flex: 0 1 auto;
   }
-  .q-mobile-current span {
-    overflow-wrap: anywhere;
-    color: #e8e8e8;
-  }
-  .q-mobile-current a {
-    font-size: 0.78rem;
-    text-align: right;
-    flex-shrink: 0;
+  .q-selected > div {
+    scroll-margin-block: 104px 20px;
   }
 }
 @media (max-width: 650px) {

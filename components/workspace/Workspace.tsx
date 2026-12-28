@@ -275,6 +275,7 @@ export function Workspace({
   const [choice, setOpts] = useState<Options>();
   const opts = choice ?? existing;
   const [selection, select] = useState<string>();
+  const details = useRef<HTMLDivElement>(null);
   const [mode, setView] = useState<string>();
   const view = mode ?? opts.view;
   const active = selection ?? opts.focus;
@@ -318,6 +319,10 @@ export function Workspace({
     learning.length === 1 ? "1 field" : learning.length ? learning.length + " fields" : "Open Learn";
   function choose(id: string) {
     select(id);
+    // Stacked layouts have a single detail card below the list or graph.
+    if (window.matchMedia("(max-width: 850px), (min-width: 1024px) and (max-width: 1199px)").matches) {
+      requestAnimationFrame(() => details.current?.scrollIntoView({ block: "nearest" }));
+    }
   }
   return (
     <div className={"quest " + (opts.dense ? "dense" : "")}>
@@ -408,16 +413,6 @@ export function Workspace({
               </button>
             </div>
           )}
-          {selected && (
-            <div className="q-mobile-current">
-              <span>
-                {selected.label} · {selected.score === null ? selected.status : selected.score + "%"}
-              </span>
-              <a className="q-link" href={selected.href}>
-                {selected.action}
-              </a>
-            </div>
-          )}
           <div className="q-between q-caption">
             <span>
               {scope.length} {scope.length === 1 ? "item" : "items"}
@@ -450,7 +445,7 @@ export function Workspace({
         <div className="q-right">
           {selected && (
             <BentoCard className="q-selected" delay={0.04}>
-              <div aria-live="polite">
+              <div ref={details} aria-live="polite">
                 <div className="q-between">
                   <span className="q-label">{selected.group}</span>
                   <span className="q-status" style={{ color: selected.color }}>
