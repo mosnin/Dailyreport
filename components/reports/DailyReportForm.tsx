@@ -7,7 +7,7 @@ import { Segments } from "@/components/ui/segments";
 import { Button, Pressable } from "@/components/ui/button";
 import { useLayoutEffect, useState, useRef } from "react";
 import { useMutation, useAction } from "@/lib/report-hooks";
-import { useReportDraft, clearDraft } from "./ReportDraft";
+import { useReportDraft, clearDraft, SavedAnswers } from "./ReportDraft";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { toast } from "@/components/ui/notifications";
@@ -20,6 +20,7 @@ import {
 } from "@/components/icons";
 import { cn } from "@/lib/utils";
 import { useWorkspaceDialog } from "@/hooks/useWorkspaceDialog";
+import { ReportContext } from "./ReportContext";
 import { ReportSettings } from "./ReportSettings";
 import {
   customResponses,
@@ -271,12 +272,10 @@ export function DailyReportForm({
     <>
       {changed && (
         <section className="saveReceipt mb-6" role="alert">
-          <p>This report changed in another session. Review the saved version before updating it.</p>
+          <p>This report changed in another session. Compare the versions. Saving your draft will replace the latest answers.</p>
           <details className="my-3">
             <summary>Latest saved answers</summary>
-            <p className="whitespace-pre-wrap break-words">{String(initialResponses?.dayActivity ?? "")}</p>
-            <p className="whitespace-pre-wrap break-words">{String(initialResponses?.tomorrowPlan ?? "")}</p>
-            {!!initialResponses?.emotionalDrain && <p>{String(initialResponses.emotionalDrain)}</p>}
+            <SavedAnswers answers={initialResponses} />
           </details>
           <div className="flex flex-wrap items-center gap-4">
             <Pressable type="button" className="q-action" onClick={() => {
@@ -297,6 +296,7 @@ export function DailyReportForm({
       <ReportEditor
         key={editor}
         question={question}
+        reference={{userId,start:reportDate}}
         initialResponses={initialResponses}
         draftKey={draftKey}
         layoutKey={"reports-quest:questions:v1:" + userId}
@@ -335,6 +335,7 @@ function focusQuestion(root: HTMLDivElement | null) {
 
 export function ReportEditor({
   question,
+  reference,
   onDirty,
   saved = false,
   earned = false,
@@ -349,6 +350,7 @@ export function ReportEditor({
 }: {
   initialResponses?: Record<string, unknown>;
   question?: string;
+  reference?: { userId:Id<"users">; start:string };
   draftKey?: string;
   layoutKey?: string;
   saving?: boolean;
@@ -815,6 +817,8 @@ export function ReportEditor({
               onClick={() => open(true)}><SlidersHorizontal size={16} /><span>Customize<span> questions</span></span>
             </Pressable>
           </div>
+          {reference && !preview && <ReportContext {...reference} text={r.dayActivity} disabled={saving}
+            onChange={value=>set("dayActivity",value)} />}
           {(volatile || storageError) && (
             <p role="alert" className="journal-warning">Browser storage is off. Save before leaving this page.</p>
           )}

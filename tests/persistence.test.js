@@ -370,3 +370,52 @@ describe("Workspace search", () => {
     expect(match("limits")[0]).toMatchObject({kind:"page",title:"Sequences"});
   });
 });
+
+describe("Report review context", () => {
+  it("uses only this owner's exact week, notes and previous plan, including a month boundary", async () => {
+    const { owner, other, userId, peerId } = await fixture();
+    const weekly = { userId, start: "2026-08-31", weekly: true };
+    await owner.mutation(api.reports.submitWeekly, {
+      userId, weekStartDate:"2026-08-24", responses:{nextWeekPlan:"Explain delays."},
+    });
+    const trackerId = await owner.mutation(api.trackers.create, {
+      userId, name:"Practice", color:"blue", cadence:"daily",
+      fields:[{key:"attempts",label:"Attempts",type:"number",target:2,weight:1,direction:"higher"}],
+    });
+    for (const day of ["2026-08-30","2026-08-31","2026-09-01","2026-09-06","2026-09-07"]) {
+      await owner.mutation(api.reports.submitDaily, {userId, date:day, responses:entry});
+      await owner.mutation(api.education.log, {userId, date:day, topicId:"systems",skill:"Model",minutes:16,
+        whatLearned:"a".repeat(320)});
+      await owner.mutation(api.trackers.logEntry,{trackerId,userId,date:day, values:{attempts:1}});
+    }
+    await other.mutation(api.education.log, {userId:peerId,date:weekly.start,skill:"Peer",minutes:4,whatLearned:"Private"});
+    await other.mutation(api.reports.submitDaily, {userId:peerId,date:weekly.start,responses:entry});
+    const context = await owner.query(api.reports.reviewContext,weekly);
+    expect(context).toMatchObject({previous:"2026-08-24",plan:"Explain delays.",trackers:3,loggedDays:3});
+    const days = ["2026-08-31","2026-09-01","2026-09-06"];
+    expect(context.daily.map(d=>d.date)).toEqual(days);
+    expect(context.sessions.map(d=>d.date)).toEqual(days);
+    expect(context.sessions.every(d=>d.topic==="systems" && d.text.length===300)).toBe(true);
+    const daily = await owner.query(api.reports.reviewContext,{...weekly,weekly:false});
+    expect(daily).toMatchObject({previous:"2026-08-30",plan:entry.tomorrowPlan,trackers:1,loggedDays:1,daily:[]});
+    expect(daily.sessions.map(d=>d.date)).toEqual([weekly.start]);
+    await expect(other.query(api.reports.reviewContext,weekly)).rejects.toThrow();
+    await expect(owner.query(api.reports.reviewContext,{...weekly,start:"2026-09-31"})).rejects.toThrow();
+  });
+  it("guards weekly changes within a millisecond without losing optional answers", async () => {
+    const {owner,userId} = await fixture();
+    const week = {userId,weekStartDate:"2026-09-14"};
+    const responses = {weekActivity:"Field notes",nextWeekPlan:"Test the model",
+      peopleMetThisWeek:[{id:"a",name:"A",goalRelated:false,notes:"Example"}],weeklyGoals:["Walk"],
+      emotionalDrain:"A long walk",problemsToSolve:[{id:"1",title:"Sample",solutions:"Trial"}],
+      problemsSolvedThisWeek:["Result"],didAffirmations:false,legacy:{untouched:true}};
+    const first = await owner.mutation(api.reports.submitWeekly,{...week,responses,expectedSubmittedAt:null});
+    const update = {...week,responses:{...responses,weekActivity:"Edited"},expectedSubmittedAt:first.submittedAt};
+    const second = await owner.mutation(api.reports.submitWeekly,update);
+    expect(first.reportId).toBe(second.reportId);
+    expect(second.submittedAt).toBe(first.submittedAt+1);
+    await expect(owner.mutation(api.reports.submitWeekly,update)).rejects.toThrow(/changed/);
+    await expect(owner.mutation(api.reports.submitWeekly,{...week,responses,expectedSubmittedAt:null})).rejects.toThrow(/changed/);
+    expect((await owner.query(api.reports.getWeeklyReport,week)).responses).toEqual(update.responses);
+  });
+});

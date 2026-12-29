@@ -85,3 +85,49 @@ export function useReportDraft<T>(
     ) : null;
   return { data, update, prompt, storageError };
 }
+
+const answerLabels: Record<string, string> = {
+  dayActivity: "Today",
+  weekActivity: "This week",
+  tomorrowPlan: "Tomorrow",
+  nextWeekPlan: "Next week",
+  peopleMetToday: "People",
+  peopleMetThisWeek: "People",
+  dailyGoals: "Goals",
+  weeklyGoals: "Goals",
+  emotionalDrain: "Energy",
+  problemsToSolve: "Open problems",
+  problemsSolvedToday: "Solutions",
+  problemsSolvedThisWeek: "Solutions",
+  didAffirmations: "Affirmations",
+  additionalQuestions: "Personal questions",
+};
+
+function answerText(value: unknown): string {
+  if (typeof value === "string") return value.trim();
+  if (typeof value === "boolean") return value ? "Yes" : "No";
+  if (Array.isArray(value)) return value.map(answerText).filter(Boolean).join("\n");
+  if (!value || typeof value !== "object") return "";
+  const detail = value as Record<string, unknown>;
+  const linked =
+    typeof detail.goalRelated === "boolean" ? "Goal connection · " + answerText(detail.goalRelated) : "";
+  return [detail.name, detail.title, detail.answer, detail.solutions, detail.notes, linked]
+    .filter((x) => typeof x === "string" && x.trim())
+    .join(" · ");
+}
+
+export function SavedAnswers({ answers }: { answers?: Record<string, unknown> }) {
+  return (
+    <dl className="my-4 space-y-3">
+      {Object.entries(answerLabels).map(([key, label]) => {
+        const text = answerText(answers?.[key]);
+        return text ? (
+          <div key={key}>
+            <dt className="text-sm text-muted-foreground">{label}</dt>
+            <dd className="whitespace-pre-wrap break-words">{text}</dd>
+          </div>
+        ) : null;
+      })}
+    </dl>
+  );
+}

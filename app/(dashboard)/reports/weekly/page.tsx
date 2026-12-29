@@ -52,12 +52,12 @@ function WeeklyReview({ weekStart }: { weekStart: string }) {
   }
 
   return (
-    <div className="reportSheet">
+    <div className="reportSheet journal-sheet">
       <header>
         <div>
           <span>Weekly review {existing ? " · Saved" : ""}</span>
-          <h1>
-            {format(first, "MMM d")} to {format(addDays(first, 6), "MMM d, yyyy")}
+          <h1 className="text-balance">
+            {format(first, first.getFullYear() === addDays(first, 6).getFullYear() ? "MMM d" : "MMM d, yyyy")} – {format(addDays(first, 6), "MMM d, yyyy")}
           </h1>
         </div>
         <nav className="dateControls" aria-label="Weekly reviews">
@@ -82,6 +82,7 @@ function WeeklyReview({ weekStart }: { weekStart: string }) {
         key={convexUserId + weekStart}
         weekStart={weekStart}
         userId={convexUserId}
+        submittedAt={existing?.submittedAt ?? null}
         initialResponses={existing?.responses as Record<string, unknown> | undefined}
         draftBullets={weekDraft?.bullets}
       />

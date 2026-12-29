@@ -79,6 +79,7 @@ export const submitWeekly = mutation({
     userId: v.id("users"),
     weekStartDate: v.string(),
     responses: v.any(),
+    expectedSubmittedAt: v.optional(v.union(v.number(),v.null())),
   },
   handler: async (ctx, args) => {
     await requireOwner(ctx, args.userId);
@@ -90,11 +91,14 @@ export const submitWeekly = mutation({
       )
       .unique();
 
+    if (args.expectedSubmittedAt !== undefined && args.expectedSubmittedAt !== (existing?.submittedAt ?? null))
+      throw Error("This review changed in another session. Compare it before saving.");
+    const submittedAt=Math.max(Date.now(),(existing?.submittedAt ?? 0)+1);
     let reportId;
     if (existing) {
       await ctx.db.patch(existing._id, {
         responses: args.responses,
-        submittedAt: Date.now(),
+        submittedAt,
         embedding: undefined,
       });
       reportId = existing._id;
@@ -103,11 +107,12 @@ export const submitWeekly = mutation({
         userId: args.userId,
         weekStartDate: args.weekStartDate,
         responses: args.responses,
-        submittedAt: Date.now(),
+        submittedAt,
       });
     }
 
-    if ((await ctx.db.get("users",args.userId))?.automaticAI !== true) return reportId;
+    const result=args.expectedSubmittedAt===undefined ? reportId : {reportId,submittedAt};
+    if ((await ctx.db.get("users",args.userId))?.automaticAI !== true) return result;
     await ctx.scheduler.runAfter(0, internal.ai.embedWeeklyReport, {
       reportId,
     });
@@ -116,7 +121,7 @@ export const submitWeekly = mutation({
       weekStartDate: args.weekStartDate,
     });
 
-    return reportId;
+    return result;
   },
 });
 
@@ -414,5 +419,46 @@ export const findEntries = query({
     const previous=[priorDaily?.date,priorWeekly?.weekStartDate,priorNote?.date]
       .filter((d):d is string=>!!d && isDay(d)).sort().at(-1) ?? null;
     return {hits,previous};
+  },
+});
+
+// A report can refer to existing work without copying the entire journal
+// into the form. Only the active profile's selected day or week is read.
+export const reviewContext = query({
+  args: { userId:v.id("users"), start:v.string(), weekly:v.boolean() },
+  handler: async (ctx,{userId,start,weekly}) => {
+    await requireOwner(ctx,userId);
+    if (!isDay(start)) throw Error("Choose a report date.");
+    const through=weekly ? shiftDay(start,6) : start;
+    const previous=shiftDay(start,weekly ? -7 : -1);
+    const [prior, daily, notes, logged] = await Promise.all([
+      weekly
+        ? ctx.db.query("weeklyReports").withIndex("by_user_week",q=>q.eq("userId",userId).eq("weekStartDate",previous)).first()
+        : ctx.db.query("dailyReports").withIndex("by_user_date",q=>q.eq("userId",userId).eq("date",previous)).first(),
+      weekly ? ctx.db.query("dailyReports").withIndex("by_user_date",q=>q.eq("userId",userId)
+        .gte("date",start).lte("date",through)).collect() : [],
+      ctx.db.query("educationLogs").withIndex("by_user_date",q=>q.eq("userId",userId)
+        .gte("date",start).lte("date",through)).collect(),
+      ctx.db.query("trackerEntries").withIndex("by_user_date",q=>q.eq("userId",userId)
+        .gte("date",start).lte("date",through)).collect(),
+    ]);
+    const response=prior?.responses?.[weekly?"nextWeekPlan":"tomorrowPlan"];
+    const summary=(v:unknown) => {
+      const str=typeof v==="string" ? v.trim() : "";
+      return str.length<=300 ? str : str.slice(0,299)+"…";
+    };
+    const trackers = new Map<string,number>();
+    for (const entry of logged) trackers.set(entry.date,(trackers.get(entry.date) || 0)+1);
+    return {
+      previous, plan:summary(response),
+      daily:daily.filter(r=>isDay(r.date) && hasReflection(r.responses)).map(r=>({
+        date:r.date, text:summary(r.responses?.dayActivity || r.responses?.tomorrowPlan),
+      })),
+      sessions:notes.filter(r=>isDay(r.date)).map(r=>({
+        id:r._id, date:r.date, title:r.skill, minutes:r.minutes, text:summary(r.whatLearned),
+        topic:r.topicId ?? null,
+      })),
+      trackers:logged.length, loggedDays:trackers.size,
+    };
   },
 });

@@ -1,32 +1,30 @@
 "use client";
 
-import { MotionButton } from "@/components/ui/motion";
-
-import { Meter } from "@/components/charts/Meter";
-
-import { Input, Form, Textarea } from "@/components/ui/fields";
-import { Pressable } from "@/components/ui/button";
-import { useState } from "react";
-import { useMutation } from "@/lib/report-hooks";
-import { useReportDraft, clearDraft } from "./ReportDraft";
+import { Collapsible } from "@cloudflare/kumo/primitives/collapsible";
+import { useRef, useState, type ReactNode } from "react";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
+import { useMutation } from "@/lib/report-hooks";
+import { Button, Pressable } from "@/components/ui/button";
+import { Form, Input, Textarea } from "@/components/ui/fields";
 import { toast } from "@/components/ui/notifications";
-import { fadeUp } from "@/lib/motion";
+import { Meter } from "@/components/charts/Meter";
 import {
-  Plus,
-  Trash2,
-  CheckCircle,
-  XCircle,
-  CheckCircle2,
+  CalendarDays,
+  Check,
   ChevronDown,
-  ChevronUp,
-  Compass,
+  HeartPulse,
+  Message,
+  Plus,
+  Puzzle,
+  Target,
+  Task,
+  Trash2,
+  Sunrise,
+  type AppIcon,
 } from "@/components/icons";
-import { cn } from "@/lib/utils";
-import { motion, AnimatePresence } from "motion/react";
-
-// ── Types ──────────────────────────────────────────────────────────────────
+import { useReportDraft, clearDraft, SavedAnswers } from "./ReportDraft";
+import { ReportContext } from "./ReportContext";
 
 type PersonMet = {
   id: string;
@@ -53,7 +51,7 @@ export type WeeklyReportResponses = {
 };
 
 function makeId() {
-  return Math.random().toString(36).slice(2);
+  return crypto.randomUUID();
 }
 
 function defaultResponses(): WeeklyReportResponses {
@@ -84,591 +82,521 @@ function hydrateResponses(raw: Record<string, unknown>): WeeklyReportResponses {
   return d;
 }
 
-function wordCount(text: string): number {
-  return text.trim() === "" ? 0 : text.trim().split(/\s+/).length;
-}
-
-// ── Journal section header ─────────────────────────────────────────────────
-
-function JournalSection({
-  number,
-  title,
-  children,
-}: {
-  number: number;
-  title: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <motion.div
-      className="space-y-5 py-9 border-t border-border/30 first:border-t-0 first:pt-0"
-      initial={{ opacity: 0, y: 12 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1], delay: number * 0.055 }}
-    >
-      <div>
-        <span className="text-[10px] font-semibold tracking-[0.18em] text-muted-foreground/35 uppercase">
-          {String(number).padStart(2, "0")}
-        </span>
-        <p className="font-heading text-[1.15rem] font-medium leading-snug text-foreground mt-1.5">{title}</p>
-      </div>
-      {children}
-    </motion.div>
-  );
-}
-
-// ── Notebook textarea ──────────────────────────────────────────────────────
-
-function NoteTextarea({
-  value,
-  onChange,
-  placeholder,
-  minHeight = 120,
-}: {
-  value: string;
-  onChange: (v: string) => void;
-  placeholder: string;
-  minHeight?: number;
-}) {
-  return (
-    <Textarea
-      value={value}
-      onChange={(e) => onChange(e.target.value)}
-      placeholder={placeholder}
-      style={{ minHeight }}
-      className="w-full bg-transparent border-0 border-b border-border/35 focus:border-primary/50 focus:outline-none resize-none text-[15px] leading-[1.9] text-foreground placeholder:text-muted-foreground/30 pb-2 transition-colors duration-200"
-    />
-  );
-}
-
-// ── Main form ──────────────────────────────────────────────────────────────
-
-function WeekDraftCard({
-  bullets,
-  onUseBullet,
-  activity,
-}: {
-  bullets: string[];
-  onUseBullet: (bullet: string, index: number) => void;
-  activity: string;
-}) {
-  const [open, setOpen] = useState(true);
-
-  return (
-    <motion.div {...fadeUp(0.04)} className="mb-7">
-      <div className="bg-muted/40 rounded-xl border border-border/30 overflow-hidden">
-        <Pressable
-          type="button"
-          onClick={() => setOpen((v) => !v)}
-          className="w-full flex items-center justify-between px-4 py-3 gap-2 hover:bg-muted/60 transition-colors"
-        >
-          <span className="flex items-center gap-2">
-            <Compass className="w-3.5 h-3.5 text-neutral-200" />
-            <span className="text-[10px] font-semibold tracking-[0.18em] uppercase text-muted-foreground/60">
-              AI draft · tap a bullet to use
-            </span>
-          </span>
-          {open ? (
-            <ChevronUp className="w-3.5 h-3.5 text-muted-foreground/50" />
-          ) : (
-            <ChevronDown className="w-3.5 h-3.5 text-muted-foreground/50" />
-          )}
-        </Pressable>
-        <AnimatePresence initial={false}>
-          {open && (
-            <motion.div
-              key="draft-body"
-              initial={{ height: 0, opacity: 0 }}
-              animate={{ height: "auto", opacity: 1 }}
-              exit={{ height: 0, opacity: 0 }}
-              transition={{ duration: 0.2 }}
-              className="overflow-hidden"
-            >
-              <ul className="px-4 pb-4 space-y-2">
-                {bullets.map((bullet, i) => {
-                  const used = activity.split("\n").some((line) => line.trim() === "• " + bullet);
-                  return (
-                    <li key={i}>
-                      <Pressable
-                        type="button"
-                        onClick={() => !used && onUseBullet(bullet, i)}
-                        disabled={used}
-                        className={cn(
-                          "w-full text-left text-sm px-3 py-2 rounded-lg border transition-all",
-                          used
-                            ? "border-primary/30 bg-primary/5 text-muted-foreground/50 cursor-default"
-                            : "border-border/40 bg-background/60 hover:bg-background hover:border-primary/40 hover:text-foreground text-muted-foreground cursor-pointer",
-                        )}
-                      >
-                        <span className="flex items-start gap-2">
-                          {used ? (
-                            <CheckCircle2 className="w-3.5 h-3.5 mt-0.5 text-primary shrink-0" />
-                          ) : (
-                            <span className="w-3.5 h-3.5 mt-0.5 shrink-0 flex items-center justify-center text-[10px] text-muted-foreground/40">
-                              {i + 1}
-                            </span>
-                          )}
-                          {bullet}
-                        </span>
-                      </Pressable>
-                    </li>
-                  );
-                })}
-              </ul>
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </div>
-    </motion.div>
-  );
-}
-
-const DRAFT_KEY_PREFIX = "weeklyreport-draft-";
-
-export function WeeklyReportForm({
-  weekStart,
-  userId,
-  initialResponses,
-  draftBullets,
-}: {
+type Props = {
   weekStart: string;
   userId: Id<"users">;
+  submittedAt: number | null;
   initialResponses?: Record<string, unknown>;
   draftBullets?: string[];
+};
+
+function Optional({
+  label,
+  prompt,
+  icon: Icon,
+  answered,
+  children,
+}: {
+  label: string;
+  prompt: string;
+  icon: AppIcon;
+  answered: boolean;
+  children: ReactNode;
 }) {
-  const draftKey = `${DRAFT_KEY_PREFIX}${userId}-${weekStart}`;
+  const [open, setOpen] = useState(answered);
+  return (
+    <Collapsible.Root className="journal-disclosure" open={open} onOpenChange={setOpen}>
+      <Collapsible.Trigger type="button" aria-description={answered ? "Answered" : undefined}>
+        <Icon size={17} />
+        {label}
+        {answered && (
+          <span role="img" aria-label="Answered">
+            <Check size={15} />
+          </span>
+        )}
+        <ChevronDown size={15} />
+      </Collapsible.Trigger>
+      <Collapsible.Panel className="journal-extra">
+        <p>{prompt}</p>
+        {children}
+      </Collapsible.Panel>
+    </Collapsible.Root>
+  );
+}
+
+function Choice({
+  value,
+  choose,
+  label,
+}: {
+  value: boolean | null;
+  choose: (v: boolean | null) => void;
+  label: string;
+}) {
+  return (
+    <div role="group" aria-label={label} className="journal-choice">
+      {[true, false].map((choice) => (
+        <Pressable
+          key={String(choice)}
+          type="button"
+          aria-pressed={value === choice}
+          onClick={() => choose(value === choice ? null : choice)}
+        >
+          {choice ? "Yes" : "No"}
+        </Pressable>
+      ))}
+    </div>
+  );
+}
+
+function ShortList({
+  rows,
+  update,
+  name,
+  action,
+}: {
+  rows: string[];
+  update: (rows: string[]) => void;
+  name: string;
+  action: string;
+}) {
+  return (
+    <>
+      {rows.map((entry, i) => (
+        <div className="journal-inline" key={i}>
+          <Input
+            value={entry}
+            placeholder={name}
+            aria-label={name + " " + (i + 1)}
+            onChange={(e) => {
+              update(rows.map((v, index) => (index === i ? e.target.value : v)));
+            }}
+          />
+          <Pressable
+            type="button"
+            aria-label={"Remove " + name.toLowerCase() + " " + (i + 1)}
+            className="rq-icon"
+            onClick={() => update(rows.filter((_, index) => index !== i))}
+          >
+            <Trash2 />
+          </Pressable>
+        </div>
+      ))}
+      <Pressable type="button" className="rq-text-link" onClick={() => update([...rows, ""])}>
+        <Plus />
+        {action}
+      </Pressable>
+    </>
+  );
+}
+
+function Primary({
+  id,
+  icon: Icon,
+  title,
+  label,
+  placeholder,
+  value,
+  change,
+}: {
+  id: string;
+  icon: AppIcon;
+  title: string;
+  label: string;
+  placeholder: string;
+  value: string;
+  change: (v: string) => void;
+}) {
+  const words = value.trim() ? value.trim().split(/\s+/).length : 0;
+  return (
+    <section className="journal-prompt">
+      <div className="journal-prompt-heading">
+        <span>
+          <Icon size={16} />
+          {label}
+        </span>
+        {words ? (
+          <small>
+            {words} {words === 1 ? "word" : "words"}
+          </small>
+        ) : (
+          <small>Required</small>
+        )}
+      </div>
+      <h2>
+        <label htmlFor={id}>{title}</label>
+      </h2>
+      <div className="journal-text">
+        <Textarea
+          id={id}
+          value={value}
+          onChange={(e) => change(e.target.value)}
+          required
+          rows={5}
+          placeholder={placeholder}
+        />
+      </div>
+    </section>
+  );
+}
+
+export function WeeklyReportForm(props: Props) {
+  const [version, reset] = useState(0);
+  return <Editor {...props} key={version} reload={() => reset((n) => n + 1)} />;
+}
+
+function Editor({
+  weekStart,
+  userId,
+  submittedAt,
+  initialResponses,
+  draftBullets,
+  reload,
+}: Props & { reload: () => void }) {
+  const draftKey = "weeklyreport-draft-" + userId + "-" + weekStart;
+  const [saving, setSaving] = useState(false);
+  const [revision, setRevision] = useState(submittedAt);
+  const [status, mark] = useState<"idle" | "edited" | "failed" | "saved">("idle");
+  const writing = useRef(false);
+  const version = useRef(0);
   const {
     data: r,
     update: change,
     prompt,
     storageError,
-  } = useReportDraft(draftKey, initialResponses, hydrateResponses, defaultResponses);
-  const [saving, setSaving] = useState(false);
+  } = useReportDraft(draftKey, initialResponses, hydrateResponses, defaultResponses, () => {
+    version.current++;
+    mark("edited");
+  });
   const submitWeekly = useMutation(api.reports.submitWeekly);
   if (prompt) return prompt;
+  const conflict = !saving && submittedAt !== null && (revision === null || submittedAt > revision);
+  const saved = status === "saved" && !conflict;
 
   function set<K extends keyof WeeklyReportResponses>(key: K, value: WeeklyReportResponses[K]) {
     change({ ...r, [key]: value });
   }
 
-  async function handleSubmit(e: React.FormEvent) {
+  async function save(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (saving) return;
-    if (!r.weekActivity.trim()) {
-      toast.error("Describe how you spent your week.");
+    if (writing.current || conflict || saved) return;
+    if (!r.weekActivity.trim() || !r.nextWeekPlan.trim()) {
+      document.getElementById(!r.weekActivity.trim() ? "week-reflection" : "week-ahead")?.focus();
+      toast.error("Write about this week and add a plan for next week.");
       return;
     }
-    if (!r.nextWeekPlan.trim()) {
-      toast.error("Write your plan for next week.");
-      return;
-    }
+    const current = version.current;
+    writing.current = true;
     setSaving(true);
     try {
-      await submitWeekly({ userId, weekStartDate: weekStart, responses: { ...initialResponses, ...r } });
-      clearDraft(draftKey);
-      toast.success("Weekly review saved.");
+      const result = await submitWeekly({
+        userId,
+        weekStartDate: weekStart,
+        responses: { ...initialResponses, ...r },
+        expectedSubmittedAt: revision,
+      });
+      if (typeof result !== "string") setRevision(result.submittedAt);
+      if (current === version.current) {
+        clearDraft(draftKey);
+        mark("saved");
+        toast.success("Weekly review saved.");
+      }
     } catch {
-      toast.error("Failed to save. Please try again.");
+      mark("failed");
     } finally {
+      writing.current = false;
       setSaving(false);
     }
   }
 
-  // ── Q2 helpers ────────────────────────────────────────────────────────────
-
-  function addPerson() {
-    set("peopleMetThisWeek", [
-      ...r.peopleMetThisWeek,
-      { id: makeId(), name: "", goalRelated: null, notes: "" },
-    ]);
-  }
-
-  function updatePerson(id: string, patch: Partial<PersonMet>) {
+  const people = r.peopleMetThisWeek;
+  const problems = r.problemsToSolve;
+  function person(index: number, values: Partial<PersonMet>) {
     set(
       "peopleMetThisWeek",
-      r.peopleMetThisWeek.map((p) => (p.id === id ? { ...p, ...patch } : p)),
+      people.map((p, i) => (i === index ? { ...p, ...values } : p)),
     );
   }
-
-  function removePerson(id: string) {
-    set(
-      "peopleMetThisWeek",
-      r.peopleMetThisWeek.filter((p) => p.id !== id),
-    );
-  }
-
-  function addGoal() {
-    set("weeklyGoals", [...r.weeklyGoals, ""]);
-  }
-
-  function updateGoal(i: number, val: string) {
-    set(
-      "weeklyGoals",
-      r.weeklyGoals.map((g, idx) => (idx === i ? val : g)),
-    );
-  }
-
-  function removeGoal(i: number) {
-    set(
-      "weeklyGoals",
-      r.weeklyGoals.filter((_, idx) => idx !== i),
-    );
-  }
-
-  // ── Q5 helpers ────────────────────────────────────────────────────────────
-
-  function addProblem() {
-    set("problemsToSolve", [...r.problemsToSolve, { id: makeId(), title: "", solutions: "" }]);
-  }
-
-  function updateProblem(id: string, patch: Partial<Problem>) {
+  function problem(index: number, values: Partial<Problem>) {
     set(
       "problemsToSolve",
-      r.problemsToSolve.map((p) => (p.id === id ? { ...p, ...patch } : p)),
+      problems.map((p, i) => (i === index ? { ...p, ...values } : p)),
     );
   }
-
-  function removeProblem(id: string) {
-    set(
-      "problemsToSolve",
-      r.problemsToSolve.filter((p) => p.id !== id),
-    );
-  }
-
-  // ── Q6 helpers ────────────────────────────────────────────────────────────
-
-  function addSolvedProblem() {
-    set("problemsSolvedThisWeek", [...r.problemsSolvedThisWeek, ""]);
-  }
-
-  function updateSolvedProblem(i: number, val: string) {
-    set(
-      "problemsSolvedThisWeek",
-      r.problemsSolvedThisWeek.map((p, idx) => (idx === i ? val : p)),
-    );
-  }
-
-  function removeSolvedProblem(i: number) {
-    set(
-      "problemsSolvedThisWeek",
-      r.problemsSolvedThisWeek.filter((_, idx) => idx !== i),
-    );
-  }
-
-  // ── Progress ───────────────────────────────────────────────────────────────
-
-  const filledCount = [
-    r.weekActivity.trim().length > 0,
-    r.weeklyGoals.length > 0,
-    r.emotionalDrain.trim().length > 0,
-    r.didAffirmations !== null,
-    r.nextWeekPlan.trim().length > 0,
-  ].filter(Boolean).length;
-
-  const pct = (filledCount / 5) * 100;
-
-  // ── Render ────────────────────────────────────────────────────────────────
-
+  const count = Number(!!r.weekActivity.trim()) + Number(!!r.nextWeekPlan.trim());
   return (
-    <AnimatePresence>
-      <Form onSubmit={handleSubmit} className="space-y-0">
-        {draftBullets && draftBullets.length > 0 && (
-          <WeekDraftCard
-            bullets={draftBullets}
-            activity={r.weekActivity}
-            onUseBullet={(bullet) =>
-              set("weekActivity", [r.weekActivity, "• " + bullet].filter(Boolean).join("\n"))
-            }
-          />
-        )}
-
-        {storageError && <p role="status">Browser storage is off. Save before leaving this page.</p>}
-        {/* Progress bar */}
-        <div className="mb-8 space-y-2">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold tracking-[0.16em] uppercase text-muted-foreground/40">
-              {filledCount === 5 ? "Ready to save" : `${filledCount} of 5`}
-            </span>
-            {filledCount === 5 && (
-              <motion.span
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                className="text-[11px] font-medium text-primary"
+    <>
+      {conflict && (
+        <section className="saveReceipt" role="alert">
+          <p>This review changed in another session. Compare the versions. Saving your draft will replace the latest answers.</p>
+          <details>
+            <summary>Compare the latest review</summary>
+            <SavedAnswers answers={initialResponses} />
+          </details>
+          <div className="flex flex-wrap gap-3">
+            <Button variant="secondary" onClick={reload}>
+              Load latest review
+            </Button>
+            {["failed", "edited"].includes(status) && (
+              <Button
+                onClick={() => {
+                  setRevision(submittedAt);
+                  mark("edited");
+                }}
               >
-                Complete ✓
-              </motion.span>
+                Keep editing my version
+              </Button>
             )}
           </div>
-          <Meter value={pct} label="Weekly review" height={3} />
+        </section>
+      )}
+      <Form onSubmit={save} className="reflection-editor journal-week">
+        <div className="journal-settings">
+          <span>{count === 2 ? "Both questions answered" : count + " of 2 required questions"}</span>
+          <Meter value={count * 50} label="Weekly review" height={4} />
         </div>
-
-        {/* Q1 - This week in brief */}
-        <JournalSection number={1} title="This week in brief">
-          <div>
-            <NoteTextarea
+        <ReportContext
+          {...{ userId, weekly: true, start: weekStart, text: r.weekActivity }}
+          disabled={saving}
+          onChange={(v) => set("weekActivity", v)}
+        />
+        {!!draftBullets?.length && !initialResponses && (
+          <Collapsible.Root className="journal-context">
+            <Collapsible.Trigger type="button" className="journal-context-toggle">
+              AI suggestions <ChevronDown size={16} />
+            </Collapsible.Trigger>
+            <Collapsible.Panel className="journal-sources">
+              {draftBullets.map((bullet, i) => (
+                <Pressable
+                  key={i}
+                  type="button"
+                  className="journal-source"
+                  disabled={r.weekActivity.includes(bullet)}
+                  onClick={() => set("weekActivity", [r.weekActivity, bullet].filter(Boolean).join("\n"))}
+                >
+                  {bullet}
+                  {r.weekActivity.includes(bullet) ? <Check /> : <Plus />}
+                </Pressable>
+              ))}
+            </Collapsible.Panel>
+          </Collapsible.Root>
+        )}
+        {storageError && <p role="alert">Draft recovery unavailable. Save before leaving this page.</p>}
+        <div className="journal-layout">
+          <div className="journal-main">
+            <Primary
+              id="week-reflection"
+              label="This week"
+              icon={CalendarDays}
+              title="What stands out from this week?"
               value={r.weekActivity}
-              onChange={(v) => set("weekActivity", v)}
-              placeholder="What defined this week? What did you actually spend your time on?"
+              change={(v) => set("weekActivity", v)}
+              placeholder="What defined this week? What changed as a result?"
             />
-            {wordCount(r.weekActivity) > 0 && (
-              <p className="text-[11px] text-muted-foreground/40 mt-1.5 text-right tabular-nums">
-                {wordCount(r.weekActivity)} words
-              </p>
-            )}
+            <Primary
+              id="week-ahead"
+              label="Next week"
+              icon={Sunrise}
+              title="What will you do next?"
+              value={r.nextWeekPlan}
+              change={(v) => set("nextWeekPlan", v)}
+              placeholder="What does next week need from you? Name one step."
+            />
           </div>
-        </JournalSection>
-
-        {/* Q2 - Who you connected with */}
-        <JournalSection number={2} title="Who you connected with">
-          <div className="space-y-6">
-            {/* People */}
-            <div className="space-y-3">
-              {r.peopleMetThisWeek.length > 0 && (
-                <p className="text-[11px] font-semibold uppercase tracking-widest text-muted-foreground/50">
-                  People
-                </p>
-              )}
-              {r.peopleMetThisWeek.map((person) => (
-                <div key={person.id} className="space-y-2 pb-3">
-                  <div className="flex items-center gap-2">
+          <section className="journal-more" aria-label="Optional questions">
+            <header>
+              <h2>More reflections</h2>
+              <small>Optional</small>
+            </header>
+            <Optional
+              label="People"
+              icon={Message}
+              answered={people.some((p) => !!p.name?.trim())}
+              prompt="Who did you meet?"
+            >
+              {people.map((p, i) => (
+                <div className="journal-person" key={p.id}>
+                  <div className="journal-inline">
                     <Input
-                      value={person.name}
-                      onChange={(e) => updatePerson(person.id, { name: e.target.value })}
+                      aria-label={"Person " + (i + 1)}
                       placeholder="Name"
-                      className="flex-1 text-sm bg-transparent border-0 border-b border-border/40 focus:border-foreground/50 focus:outline-none pb-1 transition-colors"
+                      value={p.name}
+                      onChange={(e) => person(i, { name: e.target.value })}
                     />
-                    <div className="flex items-center gap-1 shrink-0">
-                      <Pressable
-                        type="button"
-                        onClick={() => updatePerson(person.id, { goalRelated: true })}
-                        className={cn(
-                          "text-[11px] px-2 py-0.5 rounded-full border transition-colors",
-                          person.goalRelated === true
-                            ? "bg-primary/15 border-primary/30 text-primary dark:text-primary"
-                            : "border-border/50 text-muted-foreground/50 hover:border-primary/50",
-                        )}
-                      >
-                        goal
-                      </Pressable>
-                      <Pressable
-                        type="button"
-                        onClick={() => removePerson(person.id)}
-                        className="text-muted-foreground/30 hover:text-muted-foreground transition-colors p-0.5"
-                      >
-                        <Trash2 className="w-3 h-3" />
-                      </Pressable>
-                    </div>
+                    <Pressable
+                      type="button"
+                      className="rq-icon"
+                      aria-label={"Remove person " + (i + 1)}
+                      onClick={() =>
+                        set(
+                          "peopleMetThisWeek",
+                          people.filter((_, index) => index !== i),
+                        )
+                      }
+                    >
+                      <Trash2 />
+                    </Pressable>
                   </div>
+                  <span>Connected to a goal?</span>
+                  <Choice
+                    label="Connected to a goal?"
+                    value={p.goalRelated}
+                    choose={(value) => person(i, { goalRelated: value })}
+                  />
                   <Input
-                    value={person.notes}
-                    onChange={(e) => updatePerson(person.id, { notes: e.target.value })}
-                    placeholder="Notes (optional)"
-                    className="w-full text-xs bg-transparent border-0 border-b border-border/30 focus:border-foreground/40 focus:outline-none pb-1 text-muted-foreground placeholder:text-muted-foreground/30 transition-colors"
+                    aria-label={"Notes about person " + (i + 1)}
+                    placeholder="Notes"
+                    value={p.notes}
+                    onChange={(e) => person(i, { notes: e.target.value })}
                   />
                 </div>
               ))}
               <Pressable
                 type="button"
-                onClick={addPerson}
-                className="flex items-center gap-1.5 text-xs text-muted-foreground/50 hover:text-muted-foreground transition-colors"
+                className="rq-text-link"
+                onClick={() =>
+                  set("peopleMetThisWeek", [
+                    ...people,
+                    { id: makeId(), name: "", goalRelated: null, notes: "" },
+                  ])
+                }
               >
-                <Plus className="w-3.5 h-3.5" />
+                <Plus />
                 Add person
               </Pressable>
-            </div>
-
-            {/* Alignment summary */}
-            {r.peopleMetThisWeek.length > 0 && (
-              <div className="pt-1">
-                <p className="text-[11px] text-muted-foreground/40 tabular-nums">
-                  {r.peopleMetThisWeek.filter((p) => p.goalRelated).length} of {r.peopleMetThisWeek.length}{" "}
-                  goal-aligned
-                </p>
-              </div>
-            )}
-          </div>
-        </JournalSection>
-
-        {/* Q3 - What you set out to accomplish */}
-        <JournalSection number={3} title="What you set out to accomplish">
-          <div className="space-y-2">
-            {r.weeklyGoals.map((goal, i) => (
-              <div key={i} className="flex items-center gap-2">
-                <span className="text-muted-foreground/30 text-xs tabular-nums shrink-0">{i + 1}.</span>
-                <Input
-                  value={goal}
-                  onChange={(e) => updateGoal(i, e.target.value)}
-                  placeholder={`Goal ${i + 1}`}
-                  className="flex-1 text-sm bg-transparent border-0 border-b border-border/40 focus:border-foreground/50 focus:outline-none pb-1 transition-colors"
-                />
-                <Pressable
-                  type="button"
-                  onClick={() => removeGoal(i)}
-                  className="text-muted-foreground/30 hover:text-muted-foreground transition-colors p-0.5 shrink-0"
-                >
-                  <Trash2 className="w-3 h-3" />
-                </Pressable>
-              </div>
-            ))}
-            <Pressable
-              type="button"
-              onClick={addGoal}
-              className="flex items-center gap-1.5 text-xs text-muted-foreground/50 hover:text-muted-foreground transition-colors"
+            </Optional>
+            <Optional
+              label="Goals"
+              icon={Target}
+              answered={r.weeklyGoals.some((g) => !!g?.trim?.())}
+              prompt="What did you set out to accomplish?"
             >
-              <Plus className="w-3.5 h-3.5" />
-              Add goal
-            </Pressable>
-          </div>
-        </JournalSection>
-
-        {/* Q4 - What drained you */}
-        <JournalSection number={4} title="What drained you">
-          <NoteTextarea
-            value={r.emotionalDrain}
-            onChange={(v) => set("emotionalDrain", v)}
-            placeholder="What cost you more energy than it gave back this week?"
-            minHeight={100}
-          />
-        </JournalSection>
-
-        {/* Q5 - Problems you're still carrying */}
-        <JournalSection number={5} title="Problems you're still carrying">
-          <div className="space-y-4">
-            {r.problemsToSolve.map((problem, i) => (
-              <div key={problem.id} className="space-y-2 pb-4">
-                <div className="flex items-center gap-2">
-                  <span className="text-muted-foreground/30 text-xs tabular-nums shrink-0">{i + 1}.</span>
-                  <Input
-                    value={problem.title}
-                    onChange={(e) => updateProblem(problem.id, { title: e.target.value })}
-                    placeholder="Problem"
-                    className="flex-1 text-sm font-medium bg-transparent border-0 border-b border-border/40 focus:border-foreground/50 focus:outline-none pb-1 transition-colors"
+              <ShortList
+                rows={r.weeklyGoals}
+                update={(v) => set("weeklyGoals", v)}
+                name="Goal"
+                action="Add goal"
+              />
+            </Optional>
+            <Optional
+              label="Energy"
+              icon={HeartPulse}
+              answered={!!r.emotionalDrain.trim()}
+              prompt="What took the most energy?"
+            >
+              <Textarea
+                aria-label="What took the most energy?"
+                rows={3}
+                value={r.emotionalDrain}
+                onChange={(e) => set("emotionalDrain", e.target.value)}
+              />
+            </Optional>
+            <Optional
+              label="Open problems"
+              icon={Puzzle}
+              answered={problems.some((p) => !!p.title?.trim())}
+              prompt="What still needs a solution?"
+            >
+              {problems.map((p, i) => (
+                <div className="journal-person" key={p.id}>
+                  <div className="journal-inline">
+                    <Input
+                      aria-label={"Problem " + (i + 1)}
+                      placeholder="Problem"
+                      value={p.title}
+                      onChange={(e) => problem(i, { title: e.target.value })}
+                    />
+                    <Pressable
+                      type="button"
+                      className="rq-icon"
+                      aria-label={"Remove problem " + (i + 1)}
+                      onClick={() =>
+                        set(
+                          "problemsToSolve",
+                          problems.filter((_, index) => index !== i),
+                        )
+                      }
+                    >
+                      <Trash2 />
+                    </Pressable>
+                  </div>
+                  <Textarea
+                    rows={2}
+                    aria-label={"Ideas for problem " + (i + 1)}
+                    placeholder="What could you try?"
+                    value={p.solutions}
+                    onChange={(e) => problem(i, { solutions: e.target.value })}
                   />
-                  <Pressable
-                    type="button"
-                    onClick={() => removeProblem(problem.id)}
-                    className="text-muted-foreground/30 hover:text-muted-foreground transition-colors p-0.5 shrink-0"
-                  >
-                    <Trash2 className="w-3 h-3" />
-                  </Pressable>
                 </div>
-                <NoteTextarea
-                  value={problem.solutions}
-                  onChange={(v) => updateProblem(problem.id, { solutions: v })}
-                  placeholder="How might you solve this…"
-                  minHeight={72}
-                />
-              </div>
-            ))}
-            <Pressable
-              type="button"
-              onClick={addProblem}
-              className="flex items-center gap-1.5 text-xs text-muted-foreground/50 hover:text-muted-foreground transition-colors"
+              ))}
+              <Pressable
+                type="button"
+                className="rq-text-link"
+                onClick={() =>
+                  set("problemsToSolve", [...problems, { id: makeId(), title: "", solutions: "" }])
+                }
+              >
+                <Plus />
+                Add problem
+              </Pressable>
+            </Optional>
+            <Optional
+              label="Resolved"
+              icon={Check}
+              answered={r.problemsSolvedThisWeek.some((p) => !!p?.trim?.())}
+              prompt="What did you resolve?"
             >
-              <Plus className="w-3.5 h-3.5" />
-              Add problem
-            </Pressable>
-          </div>
-        </JournalSection>
-
-        {/* Q6 - What you resolved */}
-        <JournalSection number={6} title="What you resolved">
-          <div className="space-y-2">
-            {r.problemsSolvedThisWeek.map((item, i) => (
-              <div key={i} className="flex items-center gap-2">
-                <CheckCircle className="w-3.5 h-3.5 text-primary/60 shrink-0" />
-                <Input
-                  value={item}
-                  onChange={(e) => updateSolvedProblem(i, e.target.value)}
-                  placeholder="Problem solved"
-                  className="flex-1 text-sm bg-transparent border-0 border-b border-border/40 focus:border-foreground/50 focus:outline-none pb-1 transition-colors"
-                />
-                <Pressable
-                  type="button"
-                  onClick={() => removeSolvedProblem(i)}
-                  className="text-muted-foreground/30 hover:text-muted-foreground transition-colors p-0.5 shrink-0"
-                >
-                  <Trash2 className="w-3 h-3" />
-                </Pressable>
-              </div>
-            ))}
-            <Pressable
-              type="button"
-              onClick={addSolvedProblem}
-              className="flex items-center gap-1.5 text-xs text-muted-foreground/50 hover:text-muted-foreground transition-colors mt-1"
+              <ShortList
+                rows={r.problemsSolvedThisWeek}
+                update={(v) => set("problemsSolvedThisWeek", v)}
+                name="Solved problem"
+                action="Add solved problem"
+              />
+            </Optional>
+            <Optional
+              label="Practice"
+              icon={Task}
+              answered={r.didAffirmations !== null}
+              prompt="Did you practice affirmations?"
             >
-              <Plus className="w-3.5 h-3.5" />
-              Add solved problem
-            </Pressable>
-          </div>
-        </JournalSection>
-
-        {/* Q7 - Your practice this week */}
-        <JournalSection number={7} title="Your practice this week">
-          <div className="flex gap-3">
-            <Pressable
-              type="button"
-              onClick={() => set("didAffirmations", true)}
-              className={cn(
-                "flex-1 flex items-center justify-center gap-2 py-3.5 rounded-2xl border text-sm font-medium transition-all",
-                r.didAffirmations === true
-                  ? "border-primary/50 bg-primary/8 text-primary dark:text-primary"
-                  : "border-border/50 text-muted-foreground/60 hover:border-primary/40 hover:text-primary",
+              <Choice
+                label="Weekly affirmations"
+                value={r.didAffirmations}
+                choose={(v) => set("didAffirmations", v)}
+              />
+            </Optional>
+          </section>
+          <div className="journal-actions">
+            <div className="journal-state" role="status">
+              {saved
+                ? "Review saved"
+                : status === "failed"
+                  ? "Couldn’t save. Your draft is here."
+                  : conflict
+                    ? "Review changes above"
+                    : revision && status === "idle"
+                      ? "Saved"
+                      : status === "edited"
+                        ? "Unsaved changes"
+                        : ""}
+            </div>
+            <Button type="submit" disabled={saving || conflict || saved} data-saved={saved}>
+              {saving ? (
+                "Saving…"
+              ) : saved ? (
+                <>
+                  <Check />
+                  Saved
+                </>
+              ) : revision ? (
+                "Update review"
+              ) : (
+                "Save review"
               )}
-            >
-              <CheckCircle className="w-4 h-4" />
-              Yes
-            </Pressable>
-            <Pressable
-              type="button"
-              onClick={() => set("didAffirmations", false)}
-              className={cn(
-                "flex-1 flex items-center justify-center gap-2 py-3.5 rounded-2xl border text-sm font-medium transition-all",
-                r.didAffirmations === false
-                  ? "border-primary/50 bg-neutral-300/8 text-neutral-300 dark:text-neutral-300"
-                  : "border-border/50 text-muted-foreground/60 hover:border-primary/40 hover:text-neutral-300",
-              )}
-            >
-              <XCircle className="w-4 h-4" />
-              No
-            </Pressable>
+            </Button>
           </div>
-        </JournalSection>
-
-        {/* Q8 - Into next week */}
-        <JournalSection number={8} title="Into next week">
-          <div>
-            <NoteTextarea
-              value={r.nextWeekPlan}
-              onChange={(v) => set("nextWeekPlan", v)}
-              placeholder="What does next week need to look like? What's the one thing that matters most?"
-            />
-            {wordCount(r.nextWeekPlan) > 0 && (
-              <p className="text-[11px] text-muted-foreground/40 mt-1.5 text-right tabular-nums">
-                {wordCount(r.nextWeekPlan)} words
-              </p>
-            )}
-          </div>
-        </JournalSection>
-
-        {/* Submit */}
-        <motion.div
-          className="pt-10 pb-4"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ delay: 0.6, duration: 0.5 }}
-        >
-          <MotionButton
-            type="submit"
-            disabled={saving}
-            whileHover={{ scale: 1.01 }}
-            whileTap={{ scale: 0.98 }}
-            className="w-full py-4 rounded-2xl bg-foreground text-background font-heading text-[15px] font-medium hover:bg-foreground/90 transition-colors disabled:opacity-40"
-          >
-            {saving ? "Saving…" : initialResponses ? "Update review" : "Save review"}
-          </MotionButton>
-        </motion.div>
+        </div>
       </Form>
-    </AnimatePresence>
+    </>
   );
 }

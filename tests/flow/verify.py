@@ -157,7 +157,7 @@ with sync_playwright() as p:
     current.fill("Investigated nonlinear feedback")
     future.fill("Test another model")
     click("Save review")
-    expect(page.get_by_role("button",name="Update review")).to_be_visible()
+    expect(page.locator(".journal-actions [data-saved=true]")).to_be_disabled()
     page.reload()
     expect(current).to_have_value("Investigated nonlinear feedback")
     future.fill("Gather a second data set")

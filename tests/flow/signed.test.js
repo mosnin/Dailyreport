@@ -18,6 +18,7 @@ const queries = [
   "visualizations:getForDate",
   "reports:getDailyReport",
   "reports:getWeeklyReport",
+  "reports:reviewContext",
   "reports:getCalendarData",
   "trackers:getOverview",
   "trackers:getSeries",

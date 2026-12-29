@@ -140,6 +140,7 @@ export const allowed = new Set([
   "reports:getDailyReport",
   "reports:getPeopleInsights",
   "reports:getWeeklyReport",
+  "reports:reviewContext",
   "reports:getYearSubmissions",
   "reports:submitDaily",
   "reports:submitWeekly",

@@ -216,3 +216,19 @@ test("MCP and the journal read one version and revocation takes effect immediate
   await connection(primary, "revoke", { id });
   assert.equal((await agentRequest(token)).status, 401);
 });
+
+test("only the owner can retrieve report context and update a weekly revision", async () => {
+  const context = {name:"reports:reviewContext",args:{userId:"originalA",start:"2024-12-30",weekly:true}};
+  const result = await queries(primary,[context]) as { daily: {date:string}[] }[];
+  assert(result[0].daily.some(d=>d.date==="2025-01-02"));
+  await assert.rejects(queries(secondary,[context]));
+  const args = {userId:"originalA",weekStartDate:context.args.start,expectedSubmittedAt:null,
+    responses:{weekActivity:"Interval",nextWeekPlan:"Compare approaches."}};
+  const action = {name:"reports:submitWeekly",args};
+  await assert.rejects(write(secondary,action,"mutation"));
+  const version = await write(primary,action,"mutation") as {submittedAt:number};
+  assert(version.submittedAt>0);
+  await assert.rejects(write(primary,action,"mutation"));
+  const [next] = await queries(primary,[{...context,args:{...context.args,start:"2025-01-06"}}]) as { plan:string }[];
+  assert.equal(next.plan,args.responses.nextWeekPlan);
+});
