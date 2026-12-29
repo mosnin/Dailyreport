@@ -1,4 +1,5 @@
 'use client'
+import { hasOpenModal } from "@/hooks/useWorkspaceDialog";
 import { Pressable } from "@/components/ui/button";
 import NodeAvatar from './NodeAvatar'
 import { aggregate, bend, identity, location3, wave, flight } from '../lib/lab/spatial'
@@ -921,7 +922,7 @@ function mount(el, net, opt, pick, zoom, tip, panMode, previous, onSlice, initia
   })
   on(window, 'keydown', (e) => {
     if (
-      document.querySelector('dialog[open], [role=dialog]') ||
+      hasOpenModal() ||
       e.target.closest('input,select,textarea,[contenteditable]') ||
       e.ctrlKey ||
       e.metaKey

@@ -1,4 +1,5 @@
 "use client";
+import { hasOpenModal } from "@/hooks/useWorkspaceDialog";
 
 import { useEffect } from "react";
 import { usePathname, useRouter } from "next/navigation";
@@ -39,7 +40,7 @@ export function useKeyboardNav() {
 
     function onKey(e: KeyboardEvent) {
       if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
-      if (document.querySelector('[role="dialog"], [role="alertdialog"]')) return;
+      if (hasOpenModal()) return;
       if (isTypingTarget(e.target)) return;
 
       const key = e.key.toLowerCase();

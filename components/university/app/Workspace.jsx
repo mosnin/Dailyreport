@@ -1,4 +1,5 @@
 'use client'
+import { hasOpenModal } from "@/hooks/useWorkspaceDialog";
 import { Input } from "@/components/ui/fields";
 import { Pressable } from "@/components/ui/button";
 import { toast } from '@/components/ui/notifications'
@@ -250,11 +251,11 @@ export default function Workspace({ preview = false, learningOrigin = '' }) {
       })
     const key = (e) => {
       if (publicView && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
-        if (document.querySelector('dialog[open], [role=dialog]')) return
+        if (hasOpenModal()) return
         e.preventDefault()
         show('search')
       }
-      if (e.key === 'Escape' && !document.querySelector('dialog[open], [role=dialog]')) {
+      if (e.key === 'Escape' && !hasOpenModal()) {
         if (menuRef.current) {
           popup('')
           return

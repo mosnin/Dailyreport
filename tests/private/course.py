@@ -40,6 +40,8 @@ with sync_playwright() as driver:
     # Kumo uses non-modal dialogs for toasts, including "Assessment recorded".
     dialog = page.get_by_role("dialog").and_(page.locator(".iq-panel"))
 
+    search = page.get_by_placeholder("Search your workspace")
+
     def save(label):
         with page.expect_response(lambda r: r.url.endswith("/api/learning/workspace")
                                   and r.request.method == "POST") as pending:
@@ -73,6 +75,8 @@ with sync_playwright() as driver:
         tap("Score this answer")
         form = page.locator(".iq-assess")
         expect(form.locator("[name=task]")).to_have_value(prompt.locator("p").first.inner_text())
+        page.keyboard.press("Control+k")
+        expect(search).to_have_count(0)
         support = form.locator("[name=support]")
         if guided:
             expect(support).to_have_value("Guided")
@@ -97,6 +101,10 @@ with sync_playwright() as driver:
     answer.fill(original + " Revised.")
     expect(page.locator(".iq-ready")).to_contain_text("guided practice")
     score(True, "no")
+    page.keyboard.press("Control+k")
+    expect(search).to_be_visible()
+    page.keyboard.press("Escape")
+    expect(search).to_have_count(0)
     expect(page.locator(".iq-attempt")).to_contain_text("Not passed")
     tap("Try it")
     answer.fill("I count 60 + (8 − 5) × 4 = 72 liters, assuming both rates stay fixed.")

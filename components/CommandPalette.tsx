@@ -1,4 +1,5 @@
 "use client";
+import { hasOpenModal } from "@/hooks/useWorkspaceDialog";
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -64,7 +65,7 @@ export function CommandPalette() {
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
-        if (!open && document.querySelector('dialog[open], [role=dialog]')) return;
+        if (!open && hasOpenModal()) return;
         e.preventDefault();
         setOpen(v => !v);
       }
