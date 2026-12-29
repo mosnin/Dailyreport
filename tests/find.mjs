@@ -82,3 +82,11 @@ test("a malformed AI chart does not erase the accompanying answer", () => {
   });
   assert.throws(() => readAnswer('{"message": {}}'));
 });
+
+import {problemSuggestions} from "../lib/insight-answer.ts";
+test("AI suggestions belong to existing problems and never set a manual decision",()=>{
+  const row={problemTitle:"Storage",aiResolved:true,aiEvidence:"Gauge verified."};
+  const raw=JSON.stringify({results:[{...row,solvedManually:true},row,{...row,problemTitle:"Invented"}]});
+  assert.deepEqual(problemSuggestions(raw,["storage"]),[row]);
+  assert.throws(()=>problemSuggestions(JSON.stringify({results:[{...row,aiResolved:"yes"}]}),["Storage"]));
+});

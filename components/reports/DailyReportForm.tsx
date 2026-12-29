@@ -20,6 +20,7 @@ import {
 } from "@/components/icons";
 import { cn } from "@/lib/utils";
 import { useWorkspaceDialog } from "@/hooks/useWorkspaceDialog";
+import { Choice } from "./Choice";
 import { ReportContext } from "./ReportContext";
 import { ReportSettings } from "./ReportSettings";
 import {
@@ -528,19 +529,6 @@ export function ReportEditor({
                     <div className="flex items-center gap-1 shrink-0">
                       <Pressable
                         type="button"
-                        aria-pressed={person.goalRelated === true}
-                        onClick={() => updatePerson(person.id, { goalRelated: !person.goalRelated })}
-                        className={cn(
-                          "text-[11px] px-2 py-0.5 rounded-full border transition-colors",
-                          person.goalRelated === true
-                            ? "bg-primary/15 border-primary/30 text-primary dark:text-primary"
-                            : "border-border/50 text-muted-foreground/50 hover:border-primary/50",
-                        )}
-                      >
-                        Goal related
-                      </Pressable>
-                      <Pressable
-                        type="button"
                         aria-label="Remove person" onClick={() => removePerson(person.id)}
                         className="text-muted-foreground/30 hover:text-muted-foreground transition-colors p-0.5"
                       >
@@ -548,6 +536,9 @@ export function ReportEditor({
                       </Pressable>
                     </div>
                   </div>
+                  <p>Connected to a goal?</p>
+                  <Choice label="Connected to a goal?" value={person.goalRelated}
+                    choose={value=>updatePerson(person.id,{goalRelated:value})}/>
                   {person.notes !== undefined && (
                     <Input
                       value={person.notes}

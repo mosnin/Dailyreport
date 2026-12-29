@@ -102,8 +102,9 @@ export function LineTrend({ data, xKey = "label", series, height = 240, domain, 
     if (chronological) base.sort((a, b) => a.date!.getTime() - b.date!.getTime());
     const distinct = chronological && new Set(base.map(r => r.date!.getTime())).size === base.length;
     return {
-      rows: base.map(({ entry, date }, i) => ({
+      rows: base.map(({ entry, date, title }, i) => ({
         ...entry,
+        __displayLabel: title,
         __time: distinct ? date! : new Date(2000, 0, i + 1, 12),
       })),
       labels: base.map(r => r.title),
@@ -133,7 +134,7 @@ export function LineTrend({ data, xKey = "label", series, height = 240, domain, 
           style={{ height, touchAction: "pan-y" }} aspectRatio=""
           accessibility={{
             label: name, names: Object.fromEntries(active.map(s => [s.key, s.name])),
-            rowKey: xKey, rowLabel: "Period", formatValue: v => label(v, suffix),
+            rowKey: "__displayLabel", rowLabel: "Period", formatValue: v => label(v, suffix),
           }}>
           <Grid horizontal vertical={false} numTicksRows={compact ? 2 : 4}
             highlightRowValues={scale && scale[0] < 0 ? [0] : []}

@@ -1,3 +1,4 @@
+import { isDay } from "../lib/progress";
 import { requireOwner } from "./ownership";
 import { mutation, query } from "./_generated/server";
 import { v } from "convex/values";
@@ -36,6 +37,7 @@ export const add = mutation({
   args: { userId: v.id("users"), date: v.string(), text: v.string() },
   handler: async (ctx, args) => {
     await requireOwner(ctx, args.userId);
+    if (!isDay(args.date) || !args.text.trim()) throw Error("Add a date and some text.");
     return ctx.db.insert("givingEntries", {
       userId: args.userId,
       date: args.date,
@@ -46,21 +48,26 @@ export const add = mutation({
 });
 
 export const remove = mutation({
-  args: { id: v.id("givingEntries") },
+  args: { id: v.id("givingEntries"), expectedText: v.optional(v.string()) },
   handler: async (ctx, args) => {
     const item = await ctx.db.get(args.id);
-    if (!item) return;
+    if (!item) throw Error("Entry unavailable.");
     await requireOwner(ctx, item.userId);
+    if (args.expectedText !== undefined && item.text !== args.expectedText)
+      throw Error("The entry changed in another tab.");
     await ctx.db.delete(args.id);
   },
 });
 
 export const updateText = mutation({
-  args: { id: v.id("givingEntries"), text: v.string() },
+  args: { id: v.id("givingEntries"), expectedText: v.optional(v.string()), text: v.string() },
   handler: async (ctx, args) => {
     const item = await ctx.db.get(args.id);
-    if (!item) return;
+    if (!item) throw Error("Entry unavailable.");
     await requireOwner(ctx, item.userId);
-    await ctx.db.patch(args.id, { text: args.text });
+    if (args.expectedText !== undefined && item.text !== args.expectedText)
+      throw Error("The entry changed in another tab.");
+    if (!args.text.trim()) throw Error("Add some text.");
+    await ctx.db.patch(args.id, { text: args.text.trim() });
   },
 });

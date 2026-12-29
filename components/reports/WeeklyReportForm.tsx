@@ -24,6 +24,7 @@ import {
   type AppIcon,
 } from "@/components/icons";
 import { useReportDraft, clearDraft, SavedAnswers } from "./ReportDraft";
+import { Choice } from "./Choice";
 import { ReportContext } from "./ReportContext";
 
 type PersonMet = {
@@ -121,31 +122,6 @@ function Optional({
         {children}
       </Collapsible.Panel>
     </Collapsible.Root>
-  );
-}
-
-function Choice({
-  value,
-  choose,
-  label,
-}: {
-  value: boolean | null;
-  choose: (v: boolean | null) => void;
-  label: string;
-}) {
-  return (
-    <div role="group" aria-label={label} className="journal-choice">
-      {[true, false].map((choice) => (
-        <Pressable
-          key={String(choice)}
-          type="button"
-          aria-pressed={value === choice}
-          onClick={() => choose(value === choice ? null : choice)}
-        >
-          {choice ? "Yes" : "No"}
-        </Pressable>
-      ))}
-    </div>
   );
 }
 

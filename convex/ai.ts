@@ -5,7 +5,7 @@ import { action, internalAction } from "./_generated/server";
 import { internal } from "./_generated/api";
 import { v } from "convex/values";
 import OpenAI from "openai";
-import { readAnswer, type Answer } from "../lib/insight-answer";
+import { problemSuggestions, readAnswer, type Answer } from "../lib/insight-answer";
 
 function getOpenAI() {
   return new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
@@ -576,7 +576,6 @@ If there is not enough data to answer meaningfully, say so in the message and se
 
 export const analyzeProblemResolution = action({
   args: { userId: v.id("users") },
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   handler: async (ctx, args): Promise<{ analyzed: number }> => {
     await requireActionOwner(ctx, args.userId);
     const reports = await ctx.runQuery(internal.problems.getReportsForAnalysis, {
@@ -597,7 +596,7 @@ export const analyzeProblemResolution = action({
       const responses = report.responses as Record<string, unknown>;
       if (!Array.isArray(responses?.problemsToSolve)) continue;
       for (const p of responses.problemsToSolve as Array<{ title: string; solutions: string }>) {
-        if (!p.title?.trim()) continue;
+        if (typeof p?.title!=="string" || !p.title.trim()) continue;
         const key = p.title.trim().toLowerCase();
         if (!problemMap.has(key)) {
           problemMap.set(key, {
@@ -668,13 +667,11 @@ Respond with this exact JSON:
         response_format: { type: "json_object" },
       });
 
-      const raw =
-        completion.choices[0].message.content ?? '{"results":[]}';
-      const parsed = JSON.parse(raw);
-      results = parsed.results ?? [];
-    } catch (err) {
-      console.error("analyzeProblemResolution failed:", err);
-      return { analyzed: 0 };
+      const raw = completion.choices[0]?.message?.content;
+      if (!raw) throw Error("Empty review");
+      results = problemSuggestions(raw, problems.map(p=>p.title));
+    } catch {
+      throw Error("Could not review these reports.");
     }
 
     if (results.length > 0) {

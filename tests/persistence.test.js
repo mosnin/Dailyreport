@@ -419,3 +419,46 @@ describe("Report review context", () => {
     expect((await owner.query(api.reports.getWeeklyReport,week)).responses).toEqual(update.responses);
   });
 });
+
+describe("Reflection and study across dates",()=>{
+  it("separates missing answers and distinct days and enforces both edges of the comparison",async()=>{
+    const {owner,userId,peerId,other}=await fixture();
+    const person={name:"Taylor",notes:"A method"};
+    const current={userId,today:date,days:7};
+    for (const [d,related] of [["2026-09-01",null],["2026-09-02",null],["2026-09-08",null],
+      ["2026-09-09",true],["2026-09-15",false],["2026-09-16",true]]) {
+      await owner.mutation(api.reports.submitDaily,{userId,date:d,responses:{
+        ...entry,peopleMetToday:[{...person,goalRelated:related}],
+        emotionalDrain:d===date?"Study":"",problemsSolvedToday:d===date?["Read the gauge."]:[],
+      }});
+    }
+    for(const [d,minutes] of [["2026-09-09",12],["2026-09-09",19],["2026-09-10",10],["2026-09-08",12]]) {
+      await owner.mutation(api.education.log,{userId,date:d,minutes,skill:"Model",whatLearned:"Testing"});
+    }
+    await other.mutation(api.education.log,{userId:peerId,date,minutes:14,skill:"Peer"});
+    const testGift = {userId,date,text:"Shared a book."};
+    const gift=await owner.mutation(api.giving.add,testGift);
+    await owner.mutation(api.giving.add,{...testGift,text:"Shared feedback."});
+    const p=await owner.query(api.reports.patterns,current);
+    expect(p.current).toEqual({reports:2,people:2,energy:1,giving:1,problems:1,both:1,study:2});
+    expect(p.prior).toMatchObject({reports:2,people:2,study:1,both:1,energy:0,giving:0});
+    expect(p.trend).toHaveLength(7);
+    expect(p.trend.at(-1)).toEqual({date,reported:2,studied:2});
+    expect(p.pairs).toMatchObject([{date:"2026-09-09",title:"Model",minutes:31}]);
+    const people=await owner.query(api.reports.getPeopleInsights,{userId,today:date});
+    expect(people.recentPeople.map(x=>x.date)).toEqual([date,"2026-09-09"]);
+    expect(people.allPeople[0]).toMatchObject({count:5,answered:2,goalRelatedCount:1,goalAlignmentPct:50});
+    const incomplete=await owner.query(api.reports.getPeopleInsights,{userId,today:"2026-09-08"});
+    expect(incomplete.allPeople[0].goalAlignmentPct).toBeNull();
+    expect(await owner.query(api.problems.solvedNotes,{userId})).toEqual([{date,notes:["Read the gauge."]}]);
+    await expect(other.query(api.problems.solvedNotes,{userId})).rejects.toThrow();
+    await expect(other.query(api.reports.patterns,current)).rejects.toThrow();
+    await expect(other.query(api.reports.getPeopleInsights,{userId,today:date})).rejects.toThrow();
+    await expect(other.mutation(api.giving.remove,{id:gift})).rejects.toThrow();
+    await owner.mutation(api.giving.updateText,{id:gift,text:"Shared two.",expectedText:testGift.text});
+    await expect(owner.mutation(api.giving.remove,{id:gift,expectedText:testGift.text})).rejects.toThrow();
+    expect((await owner.query(api.giving.listByDate,{userId,date}))[0].text).toBe("Shared two.");
+    await owner.mutation(api.giving.remove,{id:gift,expectedText:"Shared two."});
+    expect(await owner.query(api.giving.listByDate,{userId,date})).toHaveLength(1);
+  });
+});

@@ -52,3 +52,15 @@ export function readAnswer(raw: string): Answer {
   const plot = spec.safeParse(answer.data.chart);
   return { message: answer.data.message, chart: plot.success ? plot.data : null };
 }
+
+const suggestion = z.object({
+  problemTitle: z.string().trim().min(1).max(2000),
+  aiResolved: z.boolean(),
+  aiEvidence: z.string().trim().min(1).max(2000),
+});
+
+export function problemSuggestions(raw: string, titles: readonly string[]) {
+  const allowed = new Set(titles.map((t) => t.trim().toLowerCase()));
+  const { results } = z.object({ results: z.array(suggestion).max(250) }).parse(JSON.parse(raw));
+  return results.filter((row) => allowed.delete(row.problemTitle.toLowerCase()));
+}
