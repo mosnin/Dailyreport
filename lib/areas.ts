@@ -27,7 +27,7 @@ export const AREAS: Record<AreaKey, AreaMeta> = {
     label: "Execution",
     color: "var(--execution)",
     icon: Sunrise,
-    blurb: "Showing up - reports, rituals, problems solved.",
+    blurb: "Reports, rituals and problems solved.",
     href: "/reports/daily",
   },
   health: {
@@ -43,7 +43,7 @@ export const AREAS: Record<AreaKey, AreaMeta> = {
     label: "Goals",
     color: "var(--goals)",
     icon: Crosshair,
-    blurb: "Progress across short, mid and long horizons.",
+    blurb: "Weekly, quarterly and yearly goals.",
     href: "/goals",
   },
   finance: {
@@ -51,7 +51,7 @@ export const AREAS: Record<AreaKey, AreaMeta> = {
     label: "Finance",
     color: "var(--finance)",
     icon: Wallet,
-    blurb: "Savings rate, spending discipline, money stress.",
+    blurb: "Savings, spending and financial stress.",
     href: "/finances",
   },
   emotional: {
@@ -59,7 +59,7 @@ export const AREAS: Record<AreaKey, AreaMeta> = {
     label: "Emotional",
     color: "var(--emotional)",
     icon: Brain,
-    blurb: "Your emotional bank account - mood, stress, recovery.",
+    blurb: "Mood, stress and recovery.",
     href: "/affirmations",
   },
   progress: {
@@ -67,26 +67,9 @@ export const AREAS: Record<AreaKey, AreaMeta> = {
     label: "Progress",
     color: "var(--progress)",
     icon: TrendingUp,
-    blurb: "Forward motion - projects, learning, overcoming fears.",
+    blurb: "Projects, study and challenges.",
     href: "/projects",
   },
 };
 
 export const AREA_ORDER: AreaKey[] = ["execution", "health", "goals", "finance", "emotional", "progress"];
-
-export function scoreLabel(score: number): string {
-  if (score >= 85) return "Excellent";
-  if (score >= 70) return "Strong";
-  if (score >= 55) return "Steady";
-  if (score >= 40) return "Building";
-  if (score >= 20) return "Needs work";
-  return "Critical";
-}
-
-export function creditLabel(credit: number): string {
-  if (credit >= 800) return "Exceptional";
-  if (credit >= 740) return "Very good";
-  if (credit >= 670) return "Good";
-  if (credit >= 580) return "Fair";
-  return "Building";
-}

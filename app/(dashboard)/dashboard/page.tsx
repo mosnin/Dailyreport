@@ -14,16 +14,8 @@ import { LineTrend, AreaTrend, RadarScores } from "@/components/charts/Charts";
 
 import { TrackerCreator } from "@/components/trackers/TrackerCreator";
 import { TrackerMark } from "@/components/trackers/TrackerMark";
-import { trackerColor, scoreLabel } from "@/lib/trackers";
+import { trackerColor, scoreWindow, lifeScore } from "@/lib/trackers";
 import Link from "next/link";
-
-function creditLabel(credit: number): string {
-  if (credit >= 800) return "Exceptional";
-  if (credit >= 740) return "Very good";
-  if (credit >= 670) return "Good";
-  if (credit >= 580) return "Fair";
-  return "Building";
-}
 
 export default function DashboardPage() {
   const { convexUserId } = useConvexUser();
@@ -51,9 +43,9 @@ export default function DashboardPage() {
       <div className="space-y-4 pb-6">
         <PageHeader eyebrow="Analysis" title="Life score" />
         <BentoCard delay={0.04}>
-          <h2 className="font-semibold mb-1">Set a target to see your score</h2>
+          <h2 className="font-semibold mb-1">Choose what to measure</h2>
           <p className="text-sm text-muted-foreground mb-3">
-            Your score reflects the targets you set and the values you log.
+            Set a target and log your first value to see your score.
           </p>
           {convexUserId && <TrackerCreator userId={convexUserId} />}
         </BentoCard>
@@ -100,7 +92,7 @@ export default function DashboardPage() {
             >
               <div className="text-center">
                 <div className="text-3xl font-bold numeral leading-none">
-                  {hasScored ? overview?.credit : "-"}
+                  <span className="sr-only">Life score </span>{overview?.credit}
                 </div>
                 <div className="text-[10px] uppercase tracking-wide mt-1 text-muted-foreground">/ 850</div>
               </div>
@@ -108,15 +100,15 @@ export default function DashboardPage() {
           )}
           <div>
             <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-              Composite
+              Tracker average
             </p>
             <p className="text-2xl font-bold mt-0.5 leading-tight">
-              {hasScored ? creditLabel(overview?.credit ?? 0) : "No data yet"}
+              {hasScored ? composite + " / 100" : "No score yet"}
             </p>
             <p className="text-sm mt-1 text-muted-foreground">
               {hasScored
-                ? `${composite}/100 across ${radarData.length} tracker${radarData.length === 1 ? "" : "s"}`
-                : `${trackers.length} tracker${trackers.length === 1 ? "" : "s"} set up`}
+                ? `Based on ${radarData.length} of ${trackers.length} ${trackers.length === 1 ? "tracker" : "trackers"}`
+                : "Log a value for a scored field."}
             </p>
           </div>
         </BentoCard>
@@ -125,20 +117,21 @@ export default function DashboardPage() {
           <div className="flex items-center justify-between mb-2">
             <h2 className="font-semibold">Last 30 days</h2>
             <Link href="/analytics" className="rq-text-link min-h-11">
-              Details
+              View trends
             </Link>
           </div>
-          {series?.series.some((d) => d.composite !== null) ? (
+          {!series ? <Skeleton className="h-36" /> : series.series.some((d) => typeof d.composite === "number") ? (
             <AreaTrend
-              data={series.series}
-              dataKey="composite"
-              name="Life Score"
+              data={series.series.map((row) => ({ ...row, credit: lifeScore(row.composite) }))}
+              dataKey="credit"
+              name="Life score"
+              domain={[300, 850]}
               color="var(--primary)"
               height={150}
             />
           ) : (
             <div className="flex-1 grid place-items-center text-sm text-muted-foreground min-h-[140px]">
-              Not enough history yet.
+              No scores in the past 30 days.
             </div>
           )}
         </BentoCard>
@@ -190,8 +183,8 @@ export default function DashboardPage() {
                   </div>
                   <div className="mt-1.5 flex items-center gap-2">
                     <Meter label={t.name} value={t.needsData ? null : t.score} className="flex-1" />
-                    <span className="text-[11px] text-muted-foreground w-20 shrink-0">
-                      {t.needsData ? "No data yet" : scoreLabel(t.score)}
+                    <span className="text-[11px] text-muted-foreground w-24 shrink-0">
+                      {t.needsData ? "No recent score" : scoreWindow(t.cadence)}
                     </span>
                   </div>
                 </div>

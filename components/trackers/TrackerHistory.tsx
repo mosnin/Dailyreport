@@ -59,7 +59,7 @@ export function TrackerHistory({
         </label>
       </header>
       <div role="status" className="sr-only">
-        {results ? results.rows.length + " entries through " + formatDateLabel(through) : "Loading history"}
+        {results ? results.rows.length + (results.rows.length === 1 ? " entry shown through " : " entries shown through ") + formatDateLabel(through) : "Loading history"}
       </div>
       {!results ? (
         <Skeleton className="h-14 w-full" />

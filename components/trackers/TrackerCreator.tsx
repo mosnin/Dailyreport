@@ -75,7 +75,7 @@ export function TrackerCreator({
       }
       setMessage("");
     } catch {
-      toast.error("Could not design that. Try again.");
+      toast.error("We couldn’t draft a tracker. Try again or edit the fields yourself.");
     } finally {
       setLoading(false);
     }
@@ -100,7 +100,7 @@ export function TrackerCreator({
           cadence: preview.cadence,
           fields: preview.fields,
         });
-        toast.success("Tracker updated");
+        toast.success("Tracker updated.");
         onSaved?.(trackerId);
       } else {
         const id = await create({
@@ -118,7 +118,7 @@ export function TrackerCreator({
         setReply(null);
       }
     } catch {
-      toast.error("Could not save tracker.");
+      toast.error("We couldn’t confirm the save. Check Trackers before trying again.");
     } finally {
       setSaving(false);
     }
@@ -157,7 +157,7 @@ export function TrackerCreator({
                 key={t.name}
                 onClick={() => {
                   setDraft(t);
-                  setReply(`Loaded ${t.name}. Review it or adjust the fields below.`);
+                  setReply(null);
                 }}
                 className="rounded-xl border border-border px-3.5 min-h-11 text-sm font-medium hover:bg-white/5"
               >
@@ -171,15 +171,16 @@ export function TrackerCreator({
       <details className="rq-tracker-assistant">
         <DisclosureTitle>Design with AI</DisclosureTitle>
         <p className="text-sm text-muted-foreground my-3">
-          Only your instructions and this tracker design go to OpenAI.
+          {draft ? "OpenAI receives your instructions and this design. Review the changes before saving." : "OpenAI uses your instructions to draft a tracker. You can edit it before saving."}
         </p>
         <div className="flex gap-2">
           <Input
             value={message}
+            disabled={loading || saving}
             aria-label={draft ? "Ask AI to revise this tracker" : "Describe a tracker for AI"}
             onChange={(e) => setMessage(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && send(message)}
-            placeholder={draft ? "Tell the AI what to change..." : "Describe what you want to track..."}
+            placeholder={draft ? "Add a weekly reading goal" : "Track reading time and recall"}
             className="min-w-0 flex-1 min-h-11 rounded-xl border border-border bg-background px-3 py-2 text-base focus:outline-none focus:ring-2 focus:ring-ring"
           />
           <Pressable
@@ -187,11 +188,11 @@ export function TrackerCreator({
             disabled={loading || saving || !message.trim()}
             className="rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50"
           >
-            {loading ? "Thinking..." : draft ? "Ask AI" : "Build with AI"}
+            {loading ? "Drafting…" : draft ? "Suggest changes" : "Draft with AI"}
           </Pressable>
         </div>
       </details>
-      {reply && <p className="mt-3 text-sm text-foreground/90">{reply}</p>}
+      {reply && <p role="status" className="mt-3 text-sm text-foreground/90">{reply}</p>}
 
       {stale && (
         <p role="alert" className="rq-conflict mt-3">
@@ -208,7 +209,7 @@ export function TrackerCreator({
             <div className="flex-1 min-w-0">
               <p className="truncate text-base font-semibold">{draft.name || "New tracker"}</p>
               <p className="text-xs text-muted-foreground capitalize">
-                {draft.cadence} · {draft.fields.length} things to log
+                {draft.cadence} · {draft.fields.length} {draft.fields.length === 1 ? "field" : "fields"}
               </p>
             </div>
             <Pressable type="button" className="q-link min-h-11" onClick={() => edit(!manual)}>
@@ -267,7 +268,7 @@ export function TrackerCreator({
               disabled={stale || saving || loading || !!issue}
               className="rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50"
             >
-              {saving ? "Saving..." : mode === "edit" ? "Save changes" : "Create tracker"}
+              {saving ? "Saving…" : mode === "edit" ? "Save changes" : "Create tracker"}
             </Pressable>
             <Pressable
               disabled={saving || loading}
@@ -282,7 +283,7 @@ export function TrackerCreator({
               }}
               className="rounded-full border border-border px-4 py-2 text-sm font-medium text-muted-foreground hover:text-foreground"
             >
-              {mode === "edit" ? "Cancel" : "Discard"}
+              {mode === "edit" ? "Cancel" : "Discard draft"}
             </Pressable>
           </div>
         </motion.div>

@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { blankTracker, newField, nextKey, normalizeDraft, validationIssue } from "../lib/trackerDesign.ts";
 import { TRACKER_TEMPLATES } from "../lib/trackerTemplates.ts";
-import { scoreField } from "../lib/trackers.ts";
+import { lifeScore, scoreWindow, weightLabel, scoreField } from "../lib/trackers.ts";
 import { readReportOptions, mergeQuestions, customResponses } from "../lib/reflection.ts";
 import { learningItems } from "../components/workspace/learning.ts";
 
@@ -107,4 +107,14 @@ test("graph and list selection leaves trackers and summary totals unchanged", ()
     boardItems(items, { ...custom, hidden: ["Tracker"] }).map((t) => t.id),
     ["report", "field-5"],
   );
+});
+
+test("life score labels and history match the headline without treating missing days as zero", () => {
+  assert.deepEqual([0, 1, 50, 100, null, undefined, NaN, "50"].map(lifeScore),
+    [300, 306, 575, 850, null, null, null, null]);
+  assert.equal(scoreWindow("weekly"), "8-week average");
+  assert.equal(scoreWindow("daily"), "14-day average");
+  assert.equal(weightLabel(0), "Note only");
+  assert.equal(weightLabel(0.002), "<1% weight");
+  assert.equal(weightLabel(0.5), "50% weight");
 });

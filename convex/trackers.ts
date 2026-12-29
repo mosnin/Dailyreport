@@ -4,7 +4,7 @@ import { revision } from "../lib/practice";
 import { FIELD } from "../lib/trackerFields";
 import { isDay } from "../lib/progress";
 import { goalPeriods } from "../lib/periods";
-import { scoreEntry, trackerIssue, hasTrackerData } from "../lib/trackers";
+import { lifeScore, scoreEntry, trackerIssue, hasTrackerData } from "../lib/trackers";
 import { requireOwner } from "./ownership";
 import type { QueryCtx, MutationCtx } from "./_generated/server";
 import type { Id, Doc } from "./_generated/dataModel";
@@ -379,7 +379,7 @@ export async function trackerOverview(ctx: QueryCtx, args: { userId: Id<"users">
     trackers: items,
     asOf: dayStr(now),
     composite,
-    credit: Math.round(300 + (composite / 100) * 550),
+    credit: lifeScore(composite),
     hasScored: present.length > 0,
   };
 }

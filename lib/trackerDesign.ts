@@ -31,9 +31,9 @@ export function validationIssue(draft: TrackerDraft, original?: TrackerDraft): s
     if (!label) return "Name field " + (i + 1) + ".";
     if (labels.has(label.toLowerCase())) return "Give each field a different label.";
     labels.add(label.toLowerCase());
-    if (!f.key || keys.has(f.key)) return "Field keys must be unique. Start again with a new field.";
+    if (!f.key || keys.has(f.key)) return "Two fields share an identifier. Remove the duplicate and add a new field.";
     keys.add(f.key);
-    if (!Number.isFinite(f.weight) || f.weight < 0) return "Use a nonnegative weight for " + label + ".";
+    if (!Number.isFinite(f.weight) || f.weight < 0) return "Set the weight for " + label + " to 0 or more.";
     if (f.type === "scale") {
       const min = f.min ?? 1,
         max = f.max ?? 10;
@@ -51,9 +51,9 @@ export function validationIssue(draft: TrackerDraft, original?: TrackerDraft): s
         target < 0 ||
         (target === 0 && (!f.direction || f.direction === "higher"))
       )
-        return "Set a valid target for " + label + ".";
+        return "Set the target for " + label + (!f.direction || f.direction === "higher" ? " above 0." : " to 0 or more.");
       if (f.direction === "lower" && f.max !== undefined && f.max <= target)
-        return "Set the upper limit above the target for " + label + ".";
+        return "Set the maximum above the target for " + label + ".";
       if (
         f.direction === "target" &&
         ((f.max !== undefined && f.max < target) ||

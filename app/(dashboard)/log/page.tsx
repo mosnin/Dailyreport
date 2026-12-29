@@ -37,7 +37,7 @@ export default function LogTodayPage() {
         <section className="rq-first-entry">
           <LayoutGrid size={24} />
           <h2>Choose something to track</h2>
-          <p>Start with a daily or weekly target. You can log its value here.</p>
+          <p>Create a daily or weekly tracker to record your first entry.</p>
           <Link className="rq-text-link mt-3" href="/trackers">
             Create a tracker
             <ArrowUpRight />
@@ -119,7 +119,7 @@ export default function LogTodayPage() {
               toast.success(current.name + " saved.");
               move(next?._id ?? current._id);
             } catch {
-              report("Couldn’t save. Your values are still here. Try again.");
+              report("We couldn’t confirm the save. Your entries are still here. Check the tracker history or try again.");
             } finally {
               wait(false);
             }
@@ -143,7 +143,7 @@ export default function LogTodayPage() {
           </header>
           {current.cadence === "weekly" && current.done && current.date !== today && (
             <p className="mb-4 text-sm text-muted-foreground">
-              Updating the entry from {formatDateLabel(current.date)}.
+              You’re editing the entry from {formatDateLabel(current.date)}.
             </p>
           )}
           <fieldset disabled={saving} className="min-w-0">
@@ -223,7 +223,7 @@ export default function LogTodayPage() {
         <div className="mt-6">
           <p className="flex items-center gap-2 text-sm" role="status">
             <Check size={17} />
-            All trackers saved for this period.
+            All trackers saved.
           </p>
         </div>
       )}

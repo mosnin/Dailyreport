@@ -45,9 +45,9 @@ export default function AnalyticsPage() {
     review(true);
     fail("");
     try {
-      if (!(await recommend({ userId, date: today }))) fail("No recommendations available. Try again later.");
+      if (!(await recommend({ userId, date: today }))) fail("No suggestions available. Try again later.");
     } catch {
-      fail("Couldn’t review these entries. Try again later.");
+      fail("We couldn’t review your entries. Try again later.");
     } finally {
       review(false);
     }
@@ -94,8 +94,8 @@ export default function AnalyticsPage() {
       ) : !trackers.length ? (
         <section className="rq-first-entry">
           <LineChart size={25} />
-          <h2>Start a trend</h2>
-          <p>Choose a target and log a value to see how your tracker changes over time.</p>
+          <h2>See how your habits change</h2>
+          <p>Set a target, then log a value. Each day’s score reflects your recent entries.</p>
           <Link className="rq-text-link mt-3" href="/trackers">
             Create a tracker
             <ArrowUpRight />
@@ -136,7 +136,7 @@ export default function AnalyticsPage() {
                   </strong>
                   {diff !== null && (
                     <span className="text-sm text-muted-foreground">
-                      {diff === 0 ? "Unchanged" : (diff > 0 ? "+" : "") + diff + " points"} since{" "}
+                      {diff === 0 ? "Unchanged" : (diff > 0 ? "+" : "") + diff + (Math.abs(diff) === 1 ? " point" : " points")} since{" "}
                       {format(parseISO(String(prior.at(-1)!.date)), "MMM d")}
                     </span>
                   )}
@@ -156,11 +156,11 @@ export default function AnalyticsPage() {
                 <div className="py-7">
                   <p className="text-muted-foreground text-sm">
                     {scored.length
-                      ? "No scores in this period."
-                      : "These trackers record notes without scores."}
+                      ? "No scores in the selected dates."
+                      : "Your trackers record notes. Add a scored field to see a trend."}
                   </p>
-                  <Link className="rq-text-link min-h-11" href="/log">
-                    Log a tracker
+                  <Link className="rq-text-link min-h-11" href={scored.length ? "/log" : "/trackers"}>
+                    {scored.length ? "Log a tracker" : "Manage trackers"}
                     <ArrowUpRight />
                   </Link>
                 </div>
@@ -168,11 +168,9 @@ export default function AnalyticsPage() {
               <details className="rq-how-score">
                 <DisclosureTitle>How scores work</DisclosureTitle>
                 <p>
-                  Each point averages the scores you logged over the preceding 14 days for daily trackers or
-                  56 days for weekly trackers, including that day. The overall score weights each tracker with
-                  data equally.
+                  Each point includes that day and the previous 13 days for a daily tracker, or 56 days in total for a weekly tracker. Each tracker with a score counts equally.
                 </p>
-                {compare && <p>The previous period lines up with the selected one, day for day.</p>}
+                {compare && <p>The comparison starts on the first day of the previous period.</p>}
               </details>
             </BentoCard>
           )}
@@ -217,14 +215,14 @@ export default function AnalyticsPage() {
           {current.length >= 3 && (
             <section className="mt-8">
               <BentoCard>
-                <h2>Current balance</h2>
+                <h2>Current scores</h2>
                 <RadarScores data={current.map((t) => ({ area: t.name, score: t.score }))} height={260} />
               </BentoCard>
             </section>
           )}
           {recommendations === null ? (
             <section className="rq-review-option">
-              <p>Share tracker scores and recent report excerpts with OpenAI to look for patterns.</p>
+              <p>OpenAI can look for patterns in your tracker names, scores, trends, streaks and up to seven recent report excerpts.</p>
               <Button disabled={reviewing} variant="secondary" onClick={ask}>
                 {reviewing ? "Reviewing…" : "Review with AI"}
               </Button>

@@ -33,7 +33,7 @@ export function CheckInReview({
             ? "The tracker settings changed."
             : "This entry changed elsewhere."}
       </p>
-      <p>Review the saved values below. Your edits are still in the form.</p>
+      <p>The saved values are below. Choose which to keep for these fields. Your other edits stay in the form.</p>
       <dl>
         {fields
           .filter((field) => changed.includes(field.key))

@@ -25,7 +25,7 @@ import { TrackerLogForm } from "@/components/trackers/TrackerLogForm";
 import { TrackerCreator } from "@/components/trackers/TrackerCreator";
 import {
   trackerColor,
-  scoreLabel,
+  scoreWindow,
   contributions,
   scoreEntry,
   hasTrackerData,
@@ -117,7 +117,8 @@ export default function TrackerDetailPage() {
   const since = (days: number) => new Date(nowMs - (days - 1) * 86400000).toISOString().slice(0, 10);
   const average = (entries: typeof rows) =>
     entries.length ? entries.reduce((sum, row) => sum + row.score, 0) / entries.length : null;
-  const mean = average(measured.filter((e) => e.date >= since(30)));
+  const month = measured.filter((e) => e.date >= since(30));
+  const mean = average(month);
   const avg30 = mean === null ? null : Math.round(mean);
   const logged30 = rows.filter((e) => e.date >= since(30)).length;
   const consistency = tracker.cadence === "weekly" ? null : Math.min(100, Math.round((logged30 / 30) * 100));
@@ -129,7 +130,7 @@ export default function TrackerDetailPage() {
   const avgPrev7 = average(measured.filter((e) => e.date >= since(14) && e.date < since(7)));
   const momentum = avg7 != null && avgPrev7 != null ? Math.round(avg7 - avgPrev7) : null;
   const scored = breakdown.length > 0;
-  const periodLabel = tracker.cadence === "weekly" ? "8-week average" : "14-day average";
+  const periodLabel = scoreWindow(tracker.cadence);
   const samples = summary?.samples;
   const history = (
     <TrackerHistory
@@ -222,7 +223,7 @@ export default function TrackerDetailPage() {
             </Button>
             <Confirm
               title={"Delete " + tracker.name + "?"}
-              detail="This permanently deletes the tracker and all its entries. You can leave it archived to keep the history."
+              detail="This permanently deletes the tracker and every entry. Keep it archived to preserve its history."
               action="Delete permanently"
               disabled={saving}
               className="rq-text-link min-h-11"
@@ -240,7 +241,7 @@ export default function TrackerDetailPage() {
         <BentoCard delay={0.02}>
           <h2 className="font-semibold mb-1">Edit tracker</h2>
           <p className="text-sm text-muted-foreground mb-3">
-            Adjust the fields, weights and targets yourself or ask AI for a revision.
+            Edit the fields, weights and targets, or ask AI to suggest changes.
           </p>
           <TrackerCreator
             userId={convexUserId}
@@ -253,7 +254,7 @@ export default function TrackerDetailPage() {
           />
           <Confirm
             title={"Archive " + tracker.name + "?"}
-            detail="Remove this tracker from daily check-ins and current scores. All saved entries stay available in Trackers."
+            detail="This removes the tracker from check-ins and current scores. You can still view its history or restore it in Trackers."
             action="Archive"
             className="rq-text-link min-h-11 mt-4"
             disabled={saving}
@@ -306,7 +307,7 @@ export default function TrackerDetailPage() {
               )}
             </div>
             {tracker.cadence === "weekly" && todayEntry && todayEntry.date !== todayString() && (
-              <p className="text-sm text-muted-foreground mb-4">Updating the entry from {todayEntry.date}.</p>
+              <p className="text-sm text-muted-foreground mb-4">You’re editing the entry from {todayEntry.date}.</p>
             )}
             <fieldset className="min-w-0" disabled={saving || tracker.archived}>
               <TrackerLogForm
@@ -383,7 +384,7 @@ export default function TrackerDetailPage() {
                   </div>
                 ))}
                 <p className="text-xs leading-relaxed text-muted-foreground">
-                  Weights apply to a full entry. Blank fields don’t affect your score.
+                  Weights show each field’s share of a full entry. Blank fields don’t count.
                 </p>
               </div>
             )}
@@ -407,7 +408,7 @@ export default function TrackerDetailPage() {
             ) : (
               <div className="grid min-h-20 place-items-center text-sm text-muted-foreground">
                 {chartData.length === 1
-                  ? "Add a second score to see the trend."
+                  ? "Log another scored entry on a different date to see a trend."
                   : "Save two scored entries to see the trend."}
               </div>
             )}
@@ -423,11 +424,11 @@ export default function TrackerDetailPage() {
                 <p className="text-[11px] uppercase tracking-wide text-muted-foreground">30-day average</p>
                 <p className="mt-1 text-2xl font-bold numeral">{avg30 ?? "-"}</p>
                 <p className="text-xs text-muted-foreground">
-                  {avg30 != null ? scoreLabel(avg30) : "No data yet"}
+                  {month.length ? month.length + (month.length === 1 ? " scored entry" : " scored entries") : "No recent scores"}
                 </p>
               </BentoCard>
               <BentoCard delay={0.04}>
-                <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Momentum</p>
+                <p className="text-[11px] uppercase tracking-wide text-muted-foreground">7-day change</p>
                 <p
                   className="mt-1 text-2xl font-bold numeral"
                   style={{
@@ -441,11 +442,11 @@ export default function TrackerDetailPage() {
                 >
                   {momentum == null ? "-" : `${momentum > 0 ? "+" : ""}${momentum}`}
                 </p>
-                <p className="text-xs text-muted-foreground">vs the prior week</p>
+                <p className="text-xs text-muted-foreground">{momentum === null ? "Needs scores in both weeks" : "Points vs. the previous 7 days"}</p>
               </BentoCard>
               <BentoCard delay={0.06}>
                 <p className="text-[11px] uppercase tracking-wide text-muted-foreground">
-                  {tracker.cadence === "weekly" ? "Logged (30d)" : "Consistency"}
+                  {tracker.cadence === "weekly" ? "Last 30 days" : "Consistency"}
                 </p>
                 <p className="mt-1 text-2xl font-bold numeral">
                   {consistency != null ? `${consistency}%` : logged30}

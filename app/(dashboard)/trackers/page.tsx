@@ -13,7 +13,7 @@ import { BentoCard } from "@/components/bento/BentoCard";
 import { PageHeader } from "@/components/bento/PageHeader";
 import { TrackerCreator } from "@/components/trackers/TrackerCreator";
 import { TrackerMark } from "@/components/trackers/TrackerMark";
-import { trackerColor, scoreLabel } from "@/lib/trackers";
+import { trackerColor, scoreWindow } from "@/lib/trackers";
 import { ArrowUpRight, Flame, Plus } from "@/components/icons";
 
 export default function TrackersPage() {
@@ -96,7 +96,7 @@ export default function TrackersPage() {
                       className={`text-xs font-medium ${t.trend > 0 ? "text-primary" : "text-neutral-300"}`}
                     >
                       {t.trend > 0 ? "+" : ""}
-                      {t.trend}
+                      {t.trend}<span className="sr-only"> {Math.abs(t.trend) === 1 ? "point" : "points"} compared with the previous period</span>
                     </span>
                   )}
                 </div>
@@ -108,12 +108,12 @@ export default function TrackersPage() {
                   <p className="text-sm font-medium mt-0.5 truncate">{t.name}</p>
                   <div className="flex items-center gap-2 mt-0.5">
                     <p className="text-xs text-muted-foreground">
-                      {t.needsData ? (t.lastEntry ? "View history" : "No entries") : scoreLabel(t.score)}
+                      {t.needsData ? (t.lastEntry ? "No recent score" : "No entries") : scoreWindow(t.cadence)}
                     </p>
                     {t.streak > 1 && (
                       <span className="flex items-center gap-0.5 text-xs text-muted-foreground numeral">
                         <Flame className="h-3 w-3" style={{ color }} />
-                        {t.streak}
+                        {t.streak}<span className="sr-only">-{t.cadence === "weekly" ? "week" : "day"} streak</span>
                       </span>
                     )}
                   </div>

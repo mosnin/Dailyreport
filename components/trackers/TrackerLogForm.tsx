@@ -82,7 +82,7 @@ export function TrackerLogForm({
               rows={2}
               value={String(values[f.key] ?? "")}
               onChange={(e) => onChange(f.key, e.target.value)}
-              placeholder="Add a note..."
+              placeholder="Add a note"
               className="w-full resize-none rounded-xl border border-border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
             />
           ) : (
@@ -94,7 +94,7 @@ export function TrackerLogForm({
               inputMode="decimal"
               value={String(values[f.key] ?? "")}
               onChange={(e) => onChange(f.key, e.target.value === "" ? "" : Number(e.target.value))}
-              placeholder={f.target != null ? `target ${f.target}` : "0"}
+              placeholder={f.target != null ? `Target ${f.target}` : "Enter a value"}
               className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring numeral"
             />
           )}

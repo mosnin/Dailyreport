@@ -72,7 +72,7 @@ export function TrackerEditor({ draft, original, change }: Props) {
         <label>
           Tracker name
           <Input
-            placeholder="e.g. Research"
+            placeholder="Reading"
             value={draft.name}
             onChange={(e) => patch({ name: e.target.value })}
           />
@@ -88,7 +88,7 @@ export function TrackerEditor({ draft, original, change }: Props) {
           </Picker>
         </label>
         <label>
-          Tone
+          Color
           <Picker
             className="capitalize"
             style={{ color: trackerColor(draft.color) }}
@@ -112,13 +112,11 @@ export function TrackerEditor({ draft, original, change }: Props) {
         />
       </label>
       <p className="mt-3 text-xs text-muted-foreground">
-        Weights are relative. A weight of 20 counts twice as much as 10. Set a weight to zero to keep the
-        entry without scoring it.
+        A field with weight 20 counts twice as much as one with weight 10. Set a weight to 0 to record a field without scoring it.
       </p>
       {original && (
         <p className="mt-2 text-xs text-muted-foreground">
-          Saved field types stay fixed so earlier entries remain readable. Scoring changes apply to future
-          entries.
+          Saved fields keep their original types. New weights and targets apply the next time you save an entry.
         </p>
       )}
       {draft.fields.map((f, i) => {
@@ -134,7 +132,7 @@ export function TrackerEditor({ draft, original, change }: Props) {
                 Label
                 <Input
                   value={f.label}
-                  placeholder="e.g. Pages reviewed"
+                  placeholder="Pages reviewed"
                   onChange={(e) => update({ label: e.target.value })}
                 />
               </label>
@@ -156,7 +154,7 @@ export function TrackerEditor({ draft, original, change }: Props) {
                 <label>
                   Unit
                   <Input
-                    placeholder="e.g. minutes"
+                    placeholder="minutes"
                     value={f.unit ?? ""}
                     onChange={(e) => update({ unit: e.target.value })}
                   />
@@ -189,8 +187,8 @@ export function TrackerEditor({ draft, original, change }: Props) {
                   >
                     {f.type === "boolean" ? (
                       <>
-                        <option value="boolean">Yes counts</option>
-                        <option value="lower">No counts</option>
+                        <option value="boolean">Yes earns full points</option>
+                        <option value="lower">No earns full points</option>
                       </>
                     ) : (
                       <>
