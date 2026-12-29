@@ -37,7 +37,7 @@ const copy = new Map([
   ["© 2026 Poggle. All rights reserved.", "© 2026 Reports."],
   [
     "Project history and verification for people who work with coding agents.",
-    "Daily reports, personal progress and learning in one place.",
+    "A daily record of your work, your goals and what you learn.",
   ],
   ["Documentation", "MCP guide"],
   ["Docs", "Connect MCP"],
@@ -58,14 +58,14 @@ const copy = new Map([
   ["View date evidence", "See the question"],
   ["Test passes", "I did it alone"],
   ["Test fails", "I needed help"],
-  ["Run the date test on revision 18.", "Try a route you haven’t practiced."],
+  ["Run the date test on revision 18.", "Give directions without a hint."],
   [
     "Fix the swapped day and month, then rerun the date test.",
-    "Review left and right, then try a new route.",
+    "Review left and right. Then try another route.",
   ],
   [
     "All three checks passed. Send revision 18 for release review.",
-    "Try giving the same directions again next week.",
+    "Try a different route next week.",
   ],
   [
     "The last passing date check belongs to that earlier build.",
@@ -87,19 +87,19 @@ const copy = new Map([
     "Revision 18 exported June 5 as 2026/05/06. The month and day are reversed.",
     "You needed a hint at the bridge. Practice the difference between gauche and droite.",
   ],
-  ["What carries over", "One day at a time."],
-  ["between agents", "One place to look back."],
-  ["Which changes", "Which entries"],
-  ["need a review?", "are worth a second look?"],
+  ["What carries over", "Start with today."],
+  ["between agents", "Look back on a week."],
+  ["Which changes", "Which days"],
+  ["need a review?", "do you want to revisit?"],
   ["Review changes over", "Review entries over"],
   [" lines", " words"],
   ["within policy", "other entries"],
   ["flagged for review", "to revisit"],
   ["Review any edit", "Review every entry"],
-  ["Change tools.", "Bring your assistant."],
-  ["Keep the context.", "Choose what it sees."],
+  ["Change tools.", "Connect an assistant."],
+  ["Keep the context.", "Choose what it can do."],
   ["Read the integration guide", "Connect with MCP"],
-  ["Reading a verification result", "What does a practice result tell you?"],
+  ["Reading a verification result", "What should you practice next?"],
   ["Example verdict", "Practice result"],
   ["Plans for your workspace", "Where do you want to start?"],
   ["Price comparison", "Choose a time frame"],
@@ -113,17 +113,17 @@ const copy = new Map([
     "For setup instructions, read the",
   ],
   ["documentation", "MCP guide"],
-  ["Give the next agent", "Make a note"],
-  ["a place to start.", "of today."],
+  ["Give the next agent", "What did you"],
+  ["a place to start.", "learn today?"],
   ["Read the docs", "Start a daily report"],
   ["Try the demo", "Open workspace"],
-  ["Adding this week's numbers", "Adding this week’s entries"],
+  ["Adding this week's numbers", "Collecting this week’s entries"],
   ["Sent to the team", "Ready to review"],
 ]);
 const starts = [
   [
     "Take over a sample review.",
-    "You hit your practice goal. Now try an unfamiliar route. Choose how it went to see what you could work on next.",
+    "You met your time goal. Give directions for an unfamiliar route, then choose how it went.",
   ],
   [
     "Sign in and column order",
@@ -131,23 +131,23 @@ const starts = [
   ],
   [
     "The next session starts with",
-    "See what you wrote, how much you practiced and which ideas you can use on your own.",
+    "Your report tells you where you got stuck. Your tracker shows how often you came back. Applied IQ gives you a problem to try next.",
   ],
   [
     "Try a sample policy",
-    "Try a weekly review with 2,400 fictional entries. Drag the line to select longer reports, or include entries with a breakthrough, a question or an obstacle.",
+    "Try sorting a set of fictional reports. Move the line to find longer entries, or pick a theme to include shorter ones.",
   ],
   [
     "Connect a coding agent",
-    "Use MCP to draft a report, compare two weeks or ask for a practice question. You decide which areas each connection can read or change.",
+    "Ask for a draft of today’s report, a comparison of two weeks or a question about a topic you studied. Set access for each assistant separately.",
   ],
   [
     "Compare the monthly price",
-    "Open today’s journal, follow a goal or look back on the week.",
+    "Pick a daily activity or switch to a weekly review.",
   ],
   [
     "See how to capture your first session",
-    "Write down what you worked on and give yourself a starting point for tomorrow.",
+    "Save one detail you want to remember and one thing to try tomorrow.",
   ],
 ];
 
@@ -356,6 +356,20 @@ export function adapt(source) {
       );
       return true;
     }
+    // Keep the theme's three-state interaction. The first two rows show a
+    // saved entry and a time goal. Only the third tests independent recall.
+    if (fn === "KD" && node.type === "Property" && node.key.name === "children" &&
+        node.value.type === "Identifier" && node.value.name === "c") {
+      replace(node.value, 'u===0?"Saved":u===1?"Met":c==="Pass"?"Alone":c==="Fail"?"Guided":"Up next"');
+      touched.add("practiceStatus");
+      return true;
+    }
+    if (fn === "KD" && node.type === "Property" && node.key.name === "children" &&
+        node.value.type === "Identifier" && node.value.name === "t") {
+      replace(node.value, 't==="Hold"?"Try it":t==="Pass"?"Independent":"With help"');
+      touched.add("practiceResult");
+      return true;
+    }
     if (node.type !== "Literal" || typeof node.value !== "string") return false;
     const value = node.value;
     let next =
@@ -381,6 +395,8 @@ export function adapt(source) {
     "cv",
     "_3",
     "closingField",
+    "practiceStatus",
+    "practiceResult",
     "NB",
     "UB",
     "heroMotion",

@@ -95,10 +95,16 @@ def check(engine, mobile, webgl):
             assert middle[0] != first[0]  # Motion follows the theme placement.
             assert middle[1] != first[1]  # A different 3D view of the journal.
     tab.locator("#product").scroll_into_view_if_needed()
+    example = tab.locator("#product")
+    for status in ("Saved", "Met", "Up next", "Try it"):
+        expect(example.get_by_text(status, exact=True).first).to_be_visible()
     button("I did it alone").click()
-    expect(tab.locator("#product")).to_contain_text("Try giving the same directions again next week.")
+    expect(example.get_by_text("Alone", exact=True).first).to_be_visible()
+    expect(tab.locator("#product")).to_contain_text("Try a different route next week.")
     button("Reset").click()
     button("I needed help").click()
+    expect(example.get_by_text("Guided", exact=True).first).to_be_visible()
+    expect(example.get_by_text("With help", exact=True).first).to_be_visible()
     expect(tab.locator("#product")).to_contain_text("Review left and right")
     button("Next steps").click()
     expect(tab.locator("#product")).to_contain_text("A new route to the station")
@@ -115,6 +121,8 @@ def check(engine, mobile, webgl):
     expect(tab.locator("#workspace a").last).to_have_attribute("href", "/reports/education")
     button("Daily").click()
     expect(tab.locator("#workspace a").first).to_have_attribute("href", "/reports/daily")
+    button("What keeps my streak going?").click()
+    expect(tab.locator("#faq")).to_contain_text("Each active day extends your streak.")
     button("Who can see my reports?").click()
     expect(tab.locator("#faq")).to_contain_text("The examples on this website are fictional.")
     assert_public()

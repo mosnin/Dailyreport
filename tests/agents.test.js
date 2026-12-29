@@ -153,6 +153,31 @@ describe("Agent connections", () => {
 });
 
 describe("MCP protocol", () => {
+  it("gives a connected assistant an approval step and separate instructions for each permitted activity", async () => {
+    vi.useRealTimers();
+    const invoke = vi.fn();
+    const client = new Client({ name: "reports-prompts", version: "1" });
+    const server = createReportsServer({ ...all, curriculum: "assess" }, invoke);
+    const [local, remote] = InMemoryTransport.createLinkedPair();
+    await server.connect(remote);
+    await client.connect(local);
+    try {
+      const read = async name => (await client.getPrompt({ name })).messages[0].content.text;
+      const checkIn = await read("daily_check_in");
+      expect(checkIn).toContain("approval before using save_daily_report");
+      expect(checkIn).toContain("expectedSubmittedAt");
+      expect(checkIn).toContain("get_tracker_entries");
+      expect(checkIn).toContain("get_study_log");
+      expect(await read("progress_review")).toContain("missing entries separately from zero values");
+      expect(await read("study_log_review")).toContain("cannot establish mastery");
+      expect(await read("study_review")).toContain("approval before using record_assessment");
+      expect(invoke).not.toHaveBeenCalled();
+    } finally {
+      await client.close();
+      await server.close();
+    }
+  });
+
   it("requires a bearer, checks the browser origin and never treats a cookie as an agent", async () => {
     const request = headers => new Request("https://www.reports.quest/mcp", { method: "POST", headers });
     const denied = await serveMcp(request({ Cookie: "session=abc" }));
@@ -189,6 +214,16 @@ describe("MCP protocol", () => {
         expect(invoke).toHaveBeenCalledTimes(1);
         const { prompts } = await client.listPrompts();
         expect(prompts.some(p => p.name === "study_review")).toBe(curriculum !== "off");
+        const daily = (await client.getPrompt({ name: "daily_check_in" })).messages[0].content.text;
+        expect(daily).toContain("read-only for reports");
+        expect(daily).not.toMatch(/save_daily_report|get_tracker_entries|get_study_log/);
+        if (curriculum !== "off") {
+          const review = (await client.getPrompt({ name: "study_review" })).messages[0].content.text;
+          expect(review).toContain("get_curriculum");
+          expect(review).toContain("wait for my answer");
+          expect(review.includes("record_assessment")).toBe(count >= 8);
+          expect(review.includes("read-only curriculum access")).toBe(count === 7);
+        }
       } finally {
         await client.close();
         await server.close();

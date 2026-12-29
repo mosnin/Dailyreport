@@ -73,7 +73,24 @@ export async function build() {
   const agents = siteOnly
     ? "Agent connections"
     : '<a href="/agents">Agent connections</a>';
-  const connect = `<h1>Connect an assistant to Reports</h1>${notice}<p>Use one connection for each assistant. You can give it access to your daily reports, progress trackers, study log or Applied IQ curriculum.</p><h2>Connect over MCP</h2><ol><li>Sign in and open ${agents}. Give the assistant a name and choose what it can read or change.</li><li>Choose <strong>Create token</strong>, then <strong>Test connection</strong>. Save the token in your client’s secret store. You’ll only see it once.</li><li>Choose Streamable HTTP and enter <code>https://www.reports.quest/mcp</code>. Choose bearer token authentication. If your client asks for a header, use <code>Authorization: Bearer YOUR_TOKEN</code>.</li></ol><h2>Try a daily check-in</h2><p>Ask your assistant to read today’s report, ask what’s missing and draft tomorrow’s plan. Review the changes before it saves.</p><h2>Review access</h2><p>Connections expire after 90 days. You can revoke access at any time in ${agents}.</p>`;
+  const connect = [
+    "<h1>Connect an assistant to Reports</h1>",
+    notice,
+    "<p>Give each assistant its own connection. You can share daily reports, progress trackers, study sessions and Applied IQ separately.</p>",
+    "<h2>Set up MCP</h2>",
+    "<ol>",
+    `<li>Sign in and open ${agents}. Name your assistant and choose what it can read or change.</li>`,
+    "<li>Choose <strong>Create token</strong>. Save the token in your client’s secret store before leaving the page. Choose <strong>Test connection</strong> to check its access.</li>",
+    "<li>In your MCP client, select <strong>Streamable HTTP</strong>. Enter <code>https://www.reports.quest/mcp</code> as the server URL and use bearer authentication. If your client asks for a header, enter <code>Authorization: Bearer YOUR_TOKEN</code> with your token in place of <code>YOUR_TOKEN</code>.</li>",
+    "</ol>",
+    "<h2>Try a first request</h2>",
+    "<p>Choose a request that matches the access you gave your assistant.</p>",
+    "<p><strong>Daily reports</strong><br>“Read today’s report. Ask what’s missing, one question at a time. Show me a draft before saving.”</p>",
+    "<p><strong>Progress trackers</strong><br>“Compare the last seven days with the week before. Which days have no entry? Give me one target for next week.”</p>",
+    "<p><strong>Applied IQ</strong><br>“Find a topic due for review. Give me a new problem and wait for my answer before showing the reasoning.”</p>",
+    "<h2>Review access</h2>",
+    `<p>Anyone with your token can use its permissions for 90 days. If a token is lost or shared, revoke it in ${agents} and create a new one.</p>`,
+  ].join("");
   const html = (article = "") => {
     const markup = renderToString(
       React.createElement(env.Site, { page: "", article }),
