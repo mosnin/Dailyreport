@@ -269,36 +269,49 @@ export const updateStyles = mutation({
 
 // ── Admin functions ────────────────────────────────────────────────────────
 
+const planType = v.union(v.literal("free"), v.literal("pro"), v.literal("unlimited"));
+const roleType = v.union(v.literal("user"), v.literal("admin"));
+
 export const listAll = query({
   args: {},
   handler: async (ctx) => {
     const caller = await currentProfile(ctx);
     if (!caller || caller.role !== "admin") return null;
-    return ctx.db.query("users").order("desc").collect();
+    const users = await ctx.db.query("users").order("desc").collect();
+    // Account management never needs another person's journal preferences,
+    // biography, payment identifiers, or authentication identifiers.
+    return users.map(({ _id, name, email, plan = "free", role = "user" }) =>
+      ({ _id, name, email, plan, role }));
   },
 });
 
 export const adminUpdatePlan = mutation({
   args: {
-    targetUserId: v.id("users"),
-    plan: v.union(v.literal("free"), v.literal("pro"), v.literal("unlimited")),
+    targetUserId: v.id("users"), plan: planType, expected: v.optional(planType),
   },
-  handler: async (ctx, args) => {
+  handler: async (ctx, { targetUserId, plan, expected }) => {
     const caller = await currentProfile(ctx);
     if (!caller || caller.role !== "admin") throw new Error("Unauthorized");
-    await ctx.db.patch(args.targetUserId, { plan: args.plan, planUpdatedAt: Date.now() });
+    const target = await ctx.db.get("users", targetUserId);
+    if (!target || (expected && (target.plan ?? "free") !== expected))
+      throw Error("The account plan changed.");
+    await ctx.db.patch("users", targetUserId, { plan, planUpdatedAt: Date.now() });
   },
 });
 
 export const adminUpdateRole = mutation({
   args: {
-    targetUserId: v.id("users"),
-    role: v.union(v.literal("user"), v.literal("admin")),
+    targetUserId: v.id("users"), role: roleType, expected: v.optional(roleType),
   },
-  handler: async (ctx, args) => {
+  handler: async (ctx, { targetUserId, role, expected }) => {
     const caller = await currentProfile(ctx);
-    if (!caller || caller.role !== "admin") throw new Error("Unauthorized");
-    await ctx.db.patch(args.targetUserId, { role: args.role });
+    if (!caller || caller.role !== "admin" || caller._id === targetUserId)
+      throw new Error("Unauthorized");
+    const target = await ctx.db.get("users", targetUserId);
+    if (!target || (expected && (target.role ?? "user") !== expected))
+      throw Error("The account role changed.");
+    if (role === "admin" && !target.authId) throw Error("Verified account required");
+    await ctx.db.patch("users", targetUserId, { role });
   },
 });
 

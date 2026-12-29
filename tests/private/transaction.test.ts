@@ -388,3 +388,44 @@ test("calendar imports display events in the chosen time zone and distinguish al
   const entries = await calendarEvents("test", "owner", "ca_today", "2026-03-08", "America/New_York");
   assert.deepEqual(entries, [{ title: "Spring", time: "All day" }, { title: "Seminar", time: "10:00 AM" }]);
 });
+
+test("only a verified Better Auth identity can receive administrative access", async () => {
+  const folder = await mkdtemp(join(tmpdir(), "reports-roles-"));
+  process.env.REPORTS_LOCAL_DATA = folder;
+  try {
+    const initial = structuredClone(fixture);
+    const first = initial.tables.users[0];
+    Object.assign(first, { role: "admin" });
+    initial.tables.users.push({
+      ...first, _id: "originalB", name: "Test B", email: "b@example.test", clerkId: "user_TestB", ...{ role: "user" },
+    });
+    initial.provider.push({
+      id: "user_TestB", primary_email_address_id: "second",
+      email_addresses: [{ id: "second", email_address: "b@example.test", verification: { status: "verified" } }],
+    });
+    await initialize(initial);
+    const accounts = await inspectAccounts((await required("identity")).bytes);
+    const admin = accounts.find(row => row.email === first.email)!.id;
+    const member = accounts.find(row => row.email === "b@example.test")!.id;
+    const unverified = await lookup({
+      id: randomBytes(16).toString("hex"),
+      email: "c@example.test", name: "Test C", emailVerified: false, hasPassword: true,
+    });
+    const directory = [{ name: "users:listAll", args: {} }];
+    assert.deepEqual(await queries(member, directory), [null]);
+    const grant = (targetUserId: string) => write(admin, {
+      name: "users:adminUpdateRole", args: { targetUserId, expected: "user", role: "admin" },
+    }, "mutation");
+    await assert.rejects(grant(unverified._id), /Verified account/);
+    await grant("originalB");
+    const [members] = await queries(member, directory) as Array<Array<Record<string, unknown>>>;
+    assert.equal(members.length, 3);
+    for (const row of members)
+      assert.deepEqual(Object.keys(row).sort(), ["_id", "email", "name", "plan", "role"]);
+    await assert.rejects(queries(member, [call("originalA")]));
+    await assert.rejects(grant("originalB"), /role changed/);
+  } finally {
+    process.env.REPORTS_LOCAL_DATA = dir;
+    await rm(folder, { recursive: true, force: true });
+  }
+});

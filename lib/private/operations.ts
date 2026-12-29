@@ -42,7 +42,7 @@ function resolve(name: string, kind: Kind, trusted = false) {
   return fn;
 }
 
-function invoke(
+async function invoke(
   records: Records,
   subject: string,
   call: Call,
@@ -64,6 +64,14 @@ function invoke(
   const args = JSON.parse(JSON.stringify(call.args));
   if (!valid(JSON.parse(fn.exportArgs()) as Rule, args, verify))
     throw Error("Invalid operation input");
+  if (call.name === "users:adminUpdateRole" && args.role === "admin") {
+    if (owner.role !== "admin") throw Error("Unauthorized");
+    const target = await db.get("users", args.targetUserId);
+    const { verifiedAccount } = await import("./identity");
+    if (typeof target?.authId !== "string" || typeof target.email !== "string" ||
+        !await verifiedAccount(target.authId, target.email))
+      throw Error("Verified account required");
+  }
   const auth = {
     getUserIdentity: async () => ({
       subject,

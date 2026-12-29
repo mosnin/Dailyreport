@@ -64,7 +64,7 @@ export function Confirm({
           if (!pending) setOpen(value);
         }}
       >
-        <DialogContent showCloseButton={false} className="max-w-sm">
+        <DialogContent showCloseButton={false}>
           <DialogTitle className="text-lg font-medium">{title}</DialogTitle>
           <DialogDescription className="text-sm text-muted-foreground">{detail}</DialogDescription>
           {failed && (

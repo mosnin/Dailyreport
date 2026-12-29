@@ -44,3 +44,17 @@ Each day can contribute up to 40 XP. A daily report, a study session with minute
 Assessment results still follow the Applied IQ rubric. Accepted transfer evidence requires two independent passes at least seven days apart, on different tasks with different evidence. Activity, self-ratings, notes, attendance and XP cannot grant mastery.
 
 Run `npm test` for DST, replay, inactivity, badge thresholds, period boundaries, transfer decisions, owner checks and history across sparse windows.
+
+## Motion and feedback
+
+The shared layout keeps the sidebar and both workspace links mounted. Motion animates selection between controls and fades in the committed page. Keep transforms off the scrolling container so sticky save bars, panels and graph coordinates remain stable. Use the durations in `lib/motion.ts` and `app/motion.css`. Press feedback takes 75 ms, a state change 140 ms, a selection 200 ms and a panel 240 ms. No action waits for an animation.
+
+The system reduced motion preference takes priority. Settings can also disable movement on this device. This covers transitions, the graph, particle charts, the homepage journal and the account shader. Browsers without a graphics adapter receive a still pixel field. The homepage uses precomputed journal angles on software graphics.
+
+Use a local status next to the action for long saves. Preserve the draft when confirmation is missing. Retrying a study entry must send its original save ID. A receipt should open the saved entry. Notifications accept a swipe or the Dismiss button. Press F6 to focus notifications, then Tab to reach a message and its controls.
+
+The records reader pauses polling during document navigation. It resumes on return and honors changes from other tabs. Read cancellation must never cancel an editor's pending write.
+
+## Account management
+
+Admins can search accounts at `/admin` and confirm one plan or role change at a time. Changing an access plan leaves the billing subscription untouched. The server checks the acting account, protects against self-demotion and checks the previous value before applying a confirmed change. Granting admin access requires a verified identity. The directory omits provider identifiers and personal settings. Journal access remains restricted to its owner.

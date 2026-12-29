@@ -889,3 +889,34 @@ describe("Writing preferences and readings", () => {
     expect(await read()).toEqual({ dates: [day], past: { date: day, text: entry.dayActivity } });
   });
 });
+
+describe("Account administration", () => {
+  it("limits profile details, bars self-demotion and rejects a stale confirmation", async () => {
+    const { store, owner, other, userId, peerId } = await fixture();
+    const plan = { targetUserId:peerId, plan:"pro", expected:"free" };
+    const role = { targetUserId:peerId, role:"admin", expected:"user" };
+    expect(await owner.query(api.users.listAll, {})).toBeNull();
+    await expect(owner.mutation(api.users.adminUpdatePlan, plan)).rejects.toThrow();
+    await expect(owner.mutation(api.users.adminUpdateRole, role)).rejects.toThrow();
+    await store.run(async ctx => {
+      await ctx.db.patch("users", userId, { role:"admin" });
+      await ctx.db.patch("users", peerId, { bio:"Only for the member" });
+    });
+    const directory = await owner.query(api.users.listAll, {});
+    expect(directory.find(entry => entry._id === peerId)).toEqual({
+      _id:peerId, name:"Peer", email:"peer@example.test", plan:"free", role:"user",
+    });
+    await expect(owner.mutation(api.users.adminUpdateRole, {
+      targetUserId:userId, role:"user", expected:"admin",
+    })).rejects.toThrow();
+    await owner.mutation(api.users.adminUpdatePlan, plan);
+    await owner.mutation(api.users.adminUpdateRole, role);
+    await expect(owner.mutation(api.users.adminUpdateRole, role)).rejects.toThrow();
+    await expect(owner.mutation(api.users.adminUpdatePlan, { ...plan, plan:"unlimited" })).rejects.toThrow();
+    await owner.mutation(api.users.adminUpdateRole, { targetUserId:peerId, role:"user", expected:"admin" });
+    expect(await other.query(api.users.listAll, {})).toBeNull();
+    expect(await other.query(api.users.current, {})).toMatchObject({
+      bio:"Only for the member", role:"user", plan:"pro",
+    });
+  });
+});
