@@ -618,3 +618,39 @@ describe("Practice, projects and learning stay connected",()=>{
    expect((await open()).updates).toHaveLength(2);
  });
 });
+
+describe("Daily practice",()=>{
+ it("keeps the intended checked state across retries and a snapshot of the recorded day",async()=>{
+  const {owner,userId,other}=await fixture();
+  const first=await owner.mutation(api.rituals.add,{userId,title:"Stretch"});
+  const second=await owner.mutation(api.rituals.add,{userId,title:"Read"});
+  const order={orderedIds:[second,first],expectedOrder:[first,second]};
+  await owner.mutation(api.rituals.reorder,order);
+  await expect(owner.mutation(api.rituals.reorder,order)).rejects.toThrow();
+  const query={userId,date};
+  const action={...query,ritualId:first,completed:true};
+  await owner.mutation(api.rituals.toggle,action);
+  await owner.mutation(api.rituals.toggle,action);
+  await expect(other.mutation(api.rituals.toggle,action)).rejects.toThrow();
+  await owner.mutation(api.rituals.update,{ritualId:first,title:"Walk",expectedTitle:"Stretch"});
+  await expect(owner.mutation(api.rituals.remove,{ritualId:first,expectedTitle:"Stretch"})).rejects.toThrow();
+  await owner.mutation(api.rituals.remove,{ritualId:first,expectedTitle:"Walk"});
+  const saved=await owner.query(api.rituals.getLog,query);
+  expect(saved.items.map(i=>i.title)).toEqual(["Read","Stretch"]);
+  expect(saved.completedIds).toEqual([first]);
+  expect((await owner.query(api.rituals.getCalendarData,{userId,year:2026,month:8}))[date]).toEqual({total:2,completed:1});
+ });
+ it("pins without changing provenance and records a finished round only once",async()=>{
+  const {owner,userId,other}=await fixture();
+  const text="I can revise my explanation.";
+  const id=await owner.mutation(api.affirmations.add,{userId,text,source:"ai"});
+  await owner.mutation(api.affirmations.pin,{id,pinned:true});
+  await expect(other.mutation(api.affirmations.pin,{id,pinned:false})).rejects.toThrow();
+  expect((await owner.query(api.affirmations.list,{userId}))[0]).toMatchObject({text,pinned:true,source:"ai"});
+  await owner.mutation(api.affirmations.updateText,{id,expectedText:text,text:"I ask a precise question."});
+  await expect(owner.mutation(api.affirmations.remove,{id,expectedText:text})).rejects.toThrow();
+  await owner.mutation(api.affirmations.recordRound,{userId,date,expectedRounds:0});
+  await owner.mutation(api.affirmations.recordRound,{userId,date,expectedRounds:0});
+  expect((await owner.query(api.affirmations.getTodaySession,{userId,date})).rounds).toBe(1);
+ });
+});

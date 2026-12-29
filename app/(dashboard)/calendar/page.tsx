@@ -360,6 +360,12 @@ function WeeklyReportView({ userId, weekStartDate }: { userId: Id<"users">; week
 function RitualLogView({ userId, date }: { userId: Id<"users">; date: string }) {
   const rituals = useQuery(api.rituals.list, { userId });
   const log = useQuery(api.rituals.getLog, { userId, date });
+  const session = useQuery(api.affirmations.getTodaySession, { userId, date });
+  const rounds = session?.rounds ?? 0;
+  const practice =
+    rounds > 0 ? (
+      <p className="text-sm">{rounds === 1 ? "1 affirmation round" : rounds + " affirmation rounds"}</p>
+    ) : null;
 
   if (rituals === undefined || log === undefined) {
     return (
@@ -371,9 +377,11 @@ function RitualLogView({ userId, date }: { userId: Id<"users">; date: string }) 
     );
   }
 
-  if (rituals.length === 0) {
+  const items = log?.items ?? rituals.map((r) => ({ id: r._id, title: r.title }));
+  if (items.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center py-16 text-center gap-3">
+        {practice}
         <p className="text-sm text-muted-foreground">No rituals set up yet.</p>
         <Link className="rq-text-link min-h-11" href="/rituals">
           Add a ritual
@@ -384,19 +392,20 @@ function RitualLogView({ userId, date }: { userId: Id<"users">; date: string }) 
   }
 
   const completedIds = new Set<string>(log?.completedIds ?? []);
-  const completed = rituals.filter((r) => completedIds.has(r._id)).length;
-  const total = rituals.length;
+  const completed = items.filter((r) => completedIds.has(r.id)).length;
+  const total = items.length;
 
   return (
     <div className="space-y-4">
       <p className="text-xs text-muted-foreground">
         {completed} of {total} completed
       </p>
+      {practice}
       <div className="space-y-2">
-        {rituals.map((ritual) => {
-          const done = completedIds.has(ritual._id);
+        {items.map((ritual) => {
+          const done = completedIds.has(ritual.id);
           return (
-            <div key={ritual._id} className="flex items-center gap-3">
+            <div key={ritual.id} className="flex items-center gap-3">
               {done ? (
                 <Check size={18} aria-label="Complete" />
               ) : (

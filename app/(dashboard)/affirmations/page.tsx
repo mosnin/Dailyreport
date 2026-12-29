@@ -1,766 +1,433 @@
 "use client";
-
-import { MotionButton } from "@/components/ui/motion";
-
-import { Input, Form, Textarea } from "@/components/ui/fields";
-import { Pressable } from "@/components/ui/button";
-import { ScoreRing } from "@/components/bento/ScoreRing";
-
-import { useState, useRef, useEffect } from "react";
+import { useRef, useEffect, useState } from "react";
+import { format, parseISO } from "date-fns";
 import { useQuery, useMutation, useAction } from "@/lib/report-hooks";
-import { api } from "@/convex/_generated/api";
-import { todayString } from "@/lib/utils";
-import type { Id } from "@/convex/_generated/dataModel";
 import { useConvexUser } from "@/hooks/useConvexUser";
+import { api } from "@/convex/_generated/api";
+import type { Doc, Id } from "@/convex/_generated/dataModel";
+import { todayString } from "@/lib/utils";
+import { Pressable, Button } from "@/components/ui/button";
+import { Form, Textarea } from "@/components/ui/fields";
+import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { Confirm } from "@/components/ui/confirm";
 import { Skeleton } from "@/components/ui/skeleton";
-import { cn } from "@/lib/utils";
 import { toast } from "@/components/ui/notifications";
-import { motion, AnimatePresence } from "motion/react";
-import { fadeUp } from "@/lib/motion";
+import { ArrowLeft, ArrowRight, Check, Pin, Pencil, Trash2 } from "@/components/icons";
 import { StagingArea } from "@/components/affirmations/StagingArea";
 import { PageHeader } from "@/components/bento/PageHeader";
+import { ScoreRing } from "@/components/bento/ScoreRing";
 import { BentoCard } from "@/components/bento/BentoCard";
+import { Meter } from "@/components/charts/Meter";
 
-const GOAL_ROUNDS = 5;
+const target = 5;
+type Item = Doc<"affirmations">;
+const pinned = (a: Item) => a.pinned ?? a.source === "saved";
+type Suggestion = { id: string; text: string; status: "pending" | "accepted" | "dismissed" };
 
-type AffirmationSource = "manual" | "ai" | "saved";
-
-type Affirmation = {
-  _id: Id<"affirmations">;
-  text: string;
-  source: AffirmationSource;
-};
-
-type StagingItem = {
-  id: string;
-  text: string;
-  status: "pending" | "accepted" | "dismissed";
-};
-
-// ── Progress ring ─────────────────────────────────────────────────────────
-
-function ProgressRing({ current, total }: { current: number; total: number }) {
-  return (
-    <ScoreRing size={56} stroke={5} value={100 * (current + 1) / Math.max(1, total)} label="Reading progress">
-      <span className="text-xs font-bold tabular-nums">{current + 1}/{total}</span>
-    </ScoreRing>
-  );
-}
-
-function RoundDots({ completed, goal = GOAL_ROUNDS }: { completed: number; goal?: number }) {
-  const display = Math.max(goal, completed);
-  return (
-    <div className="flex items-center gap-1.5 flex-wrap">
-      {Array.from({ length: display }).map((_, i) => (
-        <motion.div
-          key={i}
-          initial={i < completed ? { scale: 0 } : false}
-          animate={{ scale: 1 }}
-          transition={{ type: "spring", damping: 12, stiffness: 200, delay: i * 0.04 }}
-          className={cn(
-            "w-2.5 h-2.5 rounded-full transition-colors",
-            i < completed
-              ? i < goal ? "bg-neutral-200" : "bg-neutral-200"
-              : "bg-background/15"
-          )}
-        />
-      ))}
-    </div>
-  );
-}
-
-// ── Affirmation row ───────────────────────────────────────────────────────
-
-function AffirmationRow({
-  item,
-  onRemove,
-  onUpdateText,
-  onTogglePin,
-}: {
-  item: Affirmation;
-  onRemove: () => void;
-  onUpdateText: (t: string) => void;
-  onTogglePin: () => void;
-}) {
-  const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState(item.text);
-  const inputRef = useRef<HTMLInputElement>(null);
-
-  const isPinned = item.source === "saved";
-  const isAI = item.source === "ai";
-
-  useEffect(() => {
-    if (editing) inputRef.current?.focus();
-  }, [editing]);
-
-  function commit() {
-    const trimmed = draft.trim();
-    if (trimmed && trimmed !== item.text) onUpdateText(trimmed);
-    else setDraft(item.text);
-    setEditing(false);
-  }
-
-  return (
-    <div className="group flex items-center gap-2.5 rounded-xl px-2 py-2.5 hover:bg-muted/50 transition-colors">
-      <MotionButton
-        whileTap={{ scale: 0.75 }}
-        onClick={onTogglePin}
-        className={cn(
-          "shrink-0 text-xs font-medium transition-colors",
-          isPinned ? "text-neutral-200" : "text-muted-foreground/40 hover:text-muted-foreground/70"
-        )}
-        title={isPinned ? "Unpin" : "Pin to top"}
-      >
-        {isPinned ? "Pinned" : "Pin"}
-      </MotionButton>
-
-      {editing ? (
-        <Input
-          ref={inputRef}
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-          onBlur={commit}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") commit();
-            if (e.key === "Escape") { setDraft(item.text); setEditing(false); }
-          }}
-          className="flex-1 text-sm bg-transparent border-b border-primary focus:outline-none pb-0.5"
-        />
-      ) : (
-        <span
-          onClick={() => setEditing(true)}
-          className="flex-1 text-sm leading-snug cursor-text"
-        >
-          {item.text}
-        </span>
-      )}
-
-      {isAI && (
-        <span className="text-[10px] font-medium bg-primary/10 text-primary dark:text-primary rounded-full px-1.5 py-0.5 shrink-0 leading-none">
-          AI
-        </span>
-      )}
-
-      <div className="shrink-0 flex items-center gap-0.5">
-        {!editing && (
-          <MotionButton
-            whileTap={{ scale: 0.85 }}
-            onClick={() => setEditing(true)}
-            className="p-1 text-xs text-muted-foreground/40 hover:text-foreground transition-colors"
-            title="Edit"
-          >
-            Edit
-          </MotionButton>
-        )}
-        <MotionButton
-          whileTap={{ scale: 0.85 }}
-          onClick={onRemove}
-          className="p-1 text-xs text-muted-foreground/40 hover:text-destructive transition-colors"
-          title="Delete"
-        >
-          Delete
-        </MotionButton>
-      </div>
-    </div>
-  );
-}
-
-// ── Round flashcard mode ──────────────────────────────────────────────────
-
-const slideVariants = {
-  enter: (dir: number) => ({ x: dir * 48, opacity: 0 }),
-  center: { x: 0, opacity: 1 },
-  exit: (dir: number) => ({ x: dir * -48, opacity: 0 }),
-};
-
-function RoundSession({
-  affirmations,
-  roundNumber,
-  onComplete,
-  onCancel,
-}: {
-  affirmations: Affirmation[];
-  roundNumber: number;
-  onComplete: () => void;
-  onCancel: () => void;
-}) {
-  const [index, setIndex] = useState(0);
-  const [direction, setDirection] = useState(0);
-
-  function goNext() {
-    if (index < affirmations.length - 1) {
-      setDirection(1);
-      setIndex((i) => i + 1);
-    } else {
-      onComplete();
-    }
-  }
-
-  function goPrev() {
-    setDirection(-1);
-    setIndex((i) => Math.max(0, i - 1));
-  }
-
-  useEffect(() => {
-    function onKey(e: KeyboardEvent) {
-      if (e.key === "ArrowRight" || e.key === "ArrowDown" || e.key === "Enter") {
-        e.preventDefault();
-        goNext();
-      }
-      if (e.key === "ArrowLeft" || e.key === "ArrowUp") {
-        e.preventDefault();
-        goPrev();
-      }
-      if (e.key === "Escape") onCancel();
-    }
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [index, affirmations.length]);
-
-  const current = affirmations[index];
-  const isLast = index === affirmations.length - 1;
-
-  return (
-    <div className="flex flex-col flex-1">
-      <div className="flex items-center justify-between mb-6">
-        <MotionButton
-          whileTap={{ scale: 0.97 }}
-          onClick={onCancel}
-          className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors"
-        >
-          Cancel round
-        </MotionButton>
-        <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-          Round {roundNumber}
-        </span>
-        <ProgressRing current={index} total={affirmations.length} />
-      </div>
-
-      <div className="flex justify-center gap-1.5 mb-8">
-        {affirmations.map((_, i) => (
-          <MotionButton
-            key={i}
-            whileTap={{ scale: 0.85 }}
-            onClick={() => { setDirection(i > index ? 1 : -1); setIndex(i); }}
-            className={cn(
-              "h-1.5 rounded-full transition-all duration-200",
-              i === index ? "w-6 bg-neutral-200" : i < index ? "w-2 bg-neutral-200" : "w-2 bg-neutral-200 dark:bg-neutral-700"
-            )}
-          />
-        ))}
-      </div>
-
-      <div className="flex-1 flex items-center justify-center px-2 relative overflow-hidden">
-        <AnimatePresence mode="wait" custom={direction} initial={false}>
-          <motion.div
-            key={index}
-            custom={direction}
-            variants={slideVariants}
-            initial="enter"
-            animate="center"
-            exit="exit"
-            transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
-            className="w-full max-w-md rounded-2xl border border-border bg-card p-8 sm:p-12 text-center"
-          >
-            <p className="text-xl sm:text-2xl font-medium leading-relaxed text-foreground">
-              {current?.text}
-            </p>
-          </motion.div>
-        </AnimatePresence>
-      </div>
-
-      <div className="flex items-center justify-center gap-4 mt-8">
-        <MotionButton
-          whileTap={{ scale: 0.9 }}
-          onClick={goPrev}
-          disabled={index === 0}
-          className="px-5 py-2.5 rounded-full border border-border hover:bg-accent text-sm font-medium transition-colors disabled:opacity-30"
-        >
-          Prev
-        </MotionButton>
-
-        {isLast ? (
-          <MotionButton
-            whileTap={{ scale: 0.97 }}
-            onClick={onComplete}
-            className="flex items-center gap-2 px-6 py-2.5 rounded-full bg-neutral-200 hover:bg-neutral-200 text-neutral-900 font-medium text-sm transition-colors"
-          >
-            Complete round
-          </MotionButton>
-        ) : (
-          <MotionButton
-            whileTap={{ scale: 0.97 }}
-            onClick={goNext}
-            className="flex items-center gap-2 px-6 py-2.5 rounded-full border border-border hover:bg-accent text-sm font-medium transition-colors"
-          >
-            Next
-          </MotionButton>
-        )}
-      </div>
-
-      <p className="text-center text-xs text-muted-foreground mt-6">
-        Arrow keys to navigate - Enter to advance - Esc to cancel
-      </p>
-    </div>
-  );
-}
-
-// ── Recap screen ──────────────────────────────────────────────────────────
-
-function RecapScreen({ onContinue }: { onContinue: () => void }) {
-  return (
-    <div className="flex flex-col items-center justify-center text-center gap-6 max-w-sm mx-auto">
-      <motion.p {...fadeUp(0.18)} className="font-heading italic text-2xl leading-relaxed text-foreground">
-        Five rounds done.
-      </motion.p>
-      <motion.p {...fadeUp(0.28)} className="text-sm text-muted-foreground/70 max-w-xs">
-        The words are in you now. Let them work.
-      </motion.p>
-      <MotionButton
-        {...fadeUp(0.38)}
-        whileTap={{ scale: 0.97 }}
-        onClick={onContinue}
-        className="mt-4 text-xs text-muted-foreground/50 hover:text-muted-foreground transition-colors"
-      >
-        Continue →
-      </MotionButton>
-    </div>
-  );
-}
-
-// ── Inline add row ────────────────────────────────────────────────────────
-
-function AddRow({
-  onAdd,
-}: {
-  onAdd: (text: string) => void;
-}) {
-  const [adding, setAdding] = useState(false);
-  const [text, setText] = useState("");
-  const ref = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    if (adding) ref.current?.focus();
-  }, [adding]);
-
-  function handleSubmit(e: React.FormEvent) {
+function Row({ item }: { item: Item }) {
+  const [draft, edit] = useState<{ before: string; text: string } | null>(null);
+  const [busy, wait] = useState(false);
+  const [error, fail] = useState("");
+  const pin = useMutation(api.affirmations.pin);
+  const save = useMutation(api.affirmations.updateText);
+  const remove = useMutation(api.affirmations.remove);
+  const identity = { id: item._id, expectedText: item.text };
+  const title = item.text.slice(0, 60);
+  const isPinned = pinned(item);
+  const stale = draft && draft.before !== item.text;
+  async function submit(e: React.FormEvent) {
     e.preventDefault();
-    const t = text.trim();
-    if (!t) return;
-    onAdd(t);
-    setText("");
-    ref.current?.focus();
+    if (!draft || !draft.text.trim() || busy || stale) return;
+    wait(true);
+    fail("");
+    try {
+      await save({ ...identity, text: draft.text.trim() });
+      edit(null);
+      toast.success("Affirmation saved.");
+    } catch {
+      fail("Couldn’t save. Check your changes and try again.");
+    } finally {
+      wait(false);
+    }
   }
-
-  if (adding) {
+  if (draft)
     return (
-      <Form onSubmit={handleSubmit} className="flex items-center gap-2 px-2 py-2.5">
-        <Input
-          ref={ref}
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          onBlur={() => { if (!text.trim()) setAdding(false); }}
-          onKeyDown={(e) => { if (e.key === "Escape") { setAdding(false); setText(""); } }}
-          placeholder="I am... / I have... / I can..."
-          className="flex-1 text-sm bg-transparent border-b border-primary focus:outline-none pb-0.5"
-        />
-        <Pressable type="submit" disabled={!text.trim()} className="text-xs font-medium text-primary disabled:opacity-40">
-          Add
-        </Pressable>
-        <Pressable type="button" onClick={() => { setAdding(false); setText(""); }} className="text-xs text-muted-foreground hover:text-foreground">
-          Cancel
-        </Pressable>
+      <Form className="rq-entry grid gap-3 py-3" onSubmit={submit}>
+        <label>
+          Edit affirmation
+          <Textarea
+            autoFocus
+            rows={3}
+            required
+            value={draft.text}
+            onChange={(e) => edit({ ...draft, text: e.target.value })}
+            disabled={busy}
+          />
+        </label>
+        {stale ? (
+          <div className="rq-conflict" role="alert">
+            <p>Saved elsewhere · {item.text}</p>
+            <Pressable
+              type="button"
+              className="rq-text-link min-h-11"
+              onClick={() => edit({ ...draft, before: item.text })}
+            >
+              Keep my edit
+            </Pressable>
+          </div>
+        ) : error ? (
+          <p role="alert">{error}</p>
+        ) : null}
+        <div className="flex justify-end gap-3">
+          <Button type="button" variant="secondary" disabled={busy} onClick={() => edit(null)}>
+            Cancel
+          </Button>
+          <Button type="submit" disabled={busy || stale || !draft.text.trim()}>
+            {busy ? "Saving…" : "Save changes"}
+          </Button>
+        </div>
       </Form>
     );
-  }
-
   return (
-    <MotionButton
-      whileTap={{ scale: 0.97 }}
-      onClick={() => setAdding(true)}
-      className="flex items-center gap-2.5 text-sm text-muted-foreground hover:text-foreground transition-colors px-2 py-2.5 w-full"
-    >
-      Add affirmation
-    </MotionButton>
+    <div className="rq-belief">
+      <Pressable
+        aria-pressed={isPinned}
+        className="rq-icon"
+        aria-label={(isPinned ? "Unpin " : "Pin ") + title}
+        disabled={busy}
+        onClick={async () => {
+          if (busy) return;
+          wait(true);
+          try {
+            await pin({ id: item._id, pinned: !isPinned });
+          } catch {
+            toast.error("Couldn’t change the pin. Try again.");
+          } finally {
+            wait(false);
+          }
+        }}
+      >
+        <Pin />
+      </Pressable>
+      <p>{item.text}</p>
+      <div className="flex">
+        <Pressable
+          className="rq-icon"
+          aria-label={"Edit " + title}
+          onClick={() => edit({ before: item.text, text: item.text })}
+        >
+          <Pencil />
+        </Pressable>
+        <Confirm
+          action="Remove affirmation"
+          title="Remove this affirmation?"
+          label={"Remove " + title}
+          className="rq-icon"
+          detail="This removes it from future rounds. Your completed rounds will stay in History."
+          onConfirm={async () => {
+            await remove(identity);
+            toast.success("Affirmation removed.");
+          }}
+        >
+          <Trash2 />
+        </Confirm>
+      </div>
+    </div>
   );
 }
 
-// ── Main page ─────────────────────────────────────────────────────────────
-
-export default function AffirmationsPage() {
-  const { convexUserId, isLoading } = useConvexUser();
-  const todayStr = todayString();
-
-  const affirmations = useQuery(
-    api.affirmations.list,
-    convexUserId ? { userId: convexUserId } : "skip"
-  );
-  const session = useQuery(
-    api.affirmations.getTodaySession,
-    convexUserId ? { userId: convexUserId, date: todayStr } : "skip"
-  );
-  const addAffirmation = useMutation(api.affirmations.add).withOptimisticUpdate(
-    (localStore, args) => {
-      if (!convexUserId) return;
-      const current = localStore.getQuery(api.affirmations.list, { userId: convexUserId });
-      if (current === undefined) return;
-      const tempId = `optimistic-${Date.now()}` as Id<"affirmations">;
-      localStore.setQuery(api.affirmations.list, { userId: convexUserId }, [
-        ...current,
-        { _id: tempId, _creationTime: Date.now(), userId: convexUserId, text: args.text, source: args.source, createdAt: Date.now() },
-      ]);
-    }
-  );
-  const removeAffirmation = useMutation(api.affirmations.remove).withOptimisticUpdate(
-    (localStore, args) => {
-      if (!convexUserId) return;
-      const current = localStore.getQuery(api.affirmations.list, { userId: convexUserId });
-      if (current === undefined) return;
-      localStore.setQuery(api.affirmations.list, { userId: convexUserId }, current.filter((a) => a._id !== args.id));
-    }
-  );
-  const updateText = useMutation(api.affirmations.updateText).withOptimisticUpdate(
-    (localStore, args) => {
-      if (!convexUserId) return;
-      const current = localStore.getQuery(api.affirmations.list, { userId: convexUserId });
-      if (current === undefined) return;
-      localStore.setQuery(api.affirmations.list, { userId: convexUserId }, current.map((a) => a._id === args.id ? { ...a, text: args.text } : a));
-    }
-  );
-  const updateSource = useMutation(api.affirmations.updateSource).withOptimisticUpdate(
-    (localStore, args) => {
-      if (!convexUserId) return;
-      const current = localStore.getQuery(api.affirmations.list, { userId: convexUserId });
-      if (current === undefined) return;
-      localStore.setQuery(api.affirmations.list, { userId: convexUserId }, current.map((a) => a._id === args.id ? { ...a, source: args.source } : a));
-    }
-  );
-  const recordRound = useMutation(api.affirmations.recordRound).withOptimisticUpdate(
-    (localStore, args) => {
-      const current = localStore.getQuery(api.affirmations.getTodaySession, { userId: args.userId, date: args.date });
-      if (current === undefined) return;
-      if (current === null) {
-        localStore.setQuery(api.affirmations.getTodaySession, { userId: args.userId, date: args.date }, {
-          _id: `optimistic-${Date.now()}` as Id<"affirmationSessions">,
-          _creationTime: Date.now(),
-          userId: args.userId,
-          date: args.date,
-          rounds: 1,
-        });
-      } else {
-        localStore.setQuery(api.affirmations.getTodaySession, { userId: args.userId, date: args.date }, { ...current, rounds: current.rounds + 1 });
+type Reading = { items: Item[]; start: number; day: string };
+function Round({ reading, userId, close }: { reading: Reading; userId: Id<"users">; close: () => void }) {
+  const { items, start, day } = reading;
+  const [index, move] = useState(0);
+  const [busy, wait] = useState(false);
+  const [finished, complete] = useState(false);
+  const [failed, fail] = useState(false);
+  const record = useMutation(api.affirmations.recordRound);
+  const last = index === items.length - 1;
+  useEffect(() => {
+    if (finished || busy) return;
+    function navigate(e: KeyboardEvent) {
+      if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.defaultPrevented) return;
+      if (e.key === "ArrowRight" || e.key === "ArrowDown") {
+        e.preventDefault();
+        move((i) => Math.min(items.length - 1, i + 1));
+      } else if (e.key === "ArrowLeft" || e.key === "ArrowUp") {
+        e.preventDefault();
+        move((i) => Math.max(0, i - 1));
       }
     }
-  );
-  const generateAffirmations = useAction(api.ai.generateAffirmations);
-  const parseVision = useAction(api.ai.parseVisionToAffirmations);
-
-  const [inRound, setInRound] = useState(false);
-  const [showRecap, setShowRecap] = useState(false);
-  const [generating, setGenerating] = useState(false);
-  const [staging, setStaging] = useState<StagingItem[]>([]);
-  const [visionText, setVisionText] = useState("");
-  const [visionParsing, setVisionParsing] = useState(false);
-  const suggestions = useRef<HTMLDivElement>(null);
-  const hasSuggestions = staging.length > 0;
-  useEffect(() => {
-    if (hasSuggestions) suggestions.current?.focus();
-  }, [hasSuggestions]);
-
-  function stage(results: string[]) {
-    const items = results.slice(0,5).map((text, i) => ({
-      id:"proposal-" + i, text:text.trim(), status:"pending" as const,
-    })).filter(item => item.text);
-    if (!items.length) throw Error();
-    setStaging(items);
-  }
-  async function handleParseVision(e: React.FormEvent) {
-    e.preventDefault();
-    const text = visionText.trim();
-    if (!text || !convexUserId || generating || visionParsing || hasSuggestions) return;
-    setVisionParsing(true);
+    document.addEventListener("keydown", navigate, true);
+    return () => document.removeEventListener("keydown", navigate, true);
+  }, [busy, finished, items.length]);
+  async function finish() {
+    if (!last || busy || finished) return;
+    wait(true);
+    fail(false);
     try {
-      stage(await parseVision({ userId: convexUserId, text }));
-    } catch { toast.error("Couldn’t make suggestions. Your text is still here."); }
-    finally { setVisionParsing(false); }
-  }
-
-  const rounds = session?.rounds ?? 0;
-  const goalMet = rounds >= GOAL_ROUNDS;
-
-  const sorted = [...((affirmations ?? []) as Affirmation[])].sort((a, b) => {
-    const rank = (s: AffirmationSource) => s === "saved" ? 0 : s === "manual" ? 1 : 2;
-    return rank(a.source) - rank(b.source);
-  });
-
-  async function handleCompleteRound() {
-    if (!convexUserId) return;
-    await recordRound({ userId: convexUserId, date: todayStr });
-    setInRound(false);
-    const newRounds = rounds + 1;
-    if (newRounds >= GOAL_ROUNDS) {
-      setShowRecap(true);
-    } else {
-      toast.success(`Round ${newRounds} done.`);
-    }
-  }
-
-  async function handleGenerate() {
-    if (!convexUserId || generating || visionParsing || hasSuggestions) return;
-    setGenerating(true);
-    try {
-      stage(await generateAffirmations({ userId:convexUserId, count:5 }));
-    } catch { toast.error("Couldn’t make suggestions. Try later or write your own."); }
-    finally { setGenerating(false); }
-  }
-
-  async function handleAccept(id: string) {
-    if (!convexUserId) return;
-    const item = staging.find((s) => s.id === id);
-    if (!item) return;
-    try {
-      await addAffirmation({ userId: convexUserId, text: item.text, source: "ai" });
-      setStaging((prev) => prev.map((s) => s.id === id ? { ...s, status: "accepted" } : s));
+      await record({ userId, date: day, expectedRounds: start });
+      complete(true);
     } catch {
-      toast.error("Couldn't save. Try again.");
+      fail(true);
+    } finally {
+      wait(false);
     }
   }
-
-  function handleDismiss(id: string) {
-    setStaging((prev) => prev.map((s) => s.id === id ? { ...s, status: "dismissed" } : s));
-  }
-
-  if (isLoading || !convexUserId) {
-    return (
-      <div className="max-w-lg space-y-4">
-        <Skeleton className="h-8 w-40" />
-        <Skeleton className="h-48 w-full" />
-      </div>
-    );
-  }
-
+  const number = start + 1;
   return (
-    <>
-    <div className="max-w-lg space-y-6">
-      {/* Header */}
-      <PageHeader
-        eyebrow="Practice"
-        title="Affirmations"
-        subtitle={new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })}
-      />
-
-      {/* Practice hero */}
-      <motion.div
-        {...fadeUp(0.06)}
-        className={cn(
-          "rounded-2xl p-6 space-y-4",
-          goalMet
-            ? "bg-primary/10 border border-primary/20"
-            : "bg-foreground text-background"
-        )}
-      >
-        <div className="flex items-start justify-between gap-4">
-          <div className="min-w-0">
-            <p
-              className={cn(
-                "text-[11px] font-semibold tracking-[0.16em] uppercase",
-                goalMet ? "text-primary dark:text-primary" : "text-background/50"
-              )}
-            >
-              {goalMet ? "Daily goal complete" : "Today's practice"}
-            </p>
-            <div className="flex items-end gap-2 mt-2">
-              <span
-                className={cn(
-                  "text-4xl font-bold tabular-nums leading-none",
-                  goalMet ? "text-foreground" : "text-background"
-                )}
-              >
-                {rounds}
-              </span>
-              <span
-                className={cn(
-                  "text-sm mb-1",
-                  goalMet ? "text-muted-foreground" : "text-background/50"
-                )}
-              >
-                / {GOAL_ROUNDS} rounds
-              </span>
-            </div>
-            {sorted.length > 0 && (
-              <p
-                className={cn(
-                  "text-xs mt-1.5",
-                  goalMet ? "text-muted-foreground/70" : "text-background/40"
-                )}
-              >
-                {sorted.length} affirmation{sorted.length === 1 ? "" : "s"} in rotation
-              </p>
-            )}
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open && !busy) close();
+      }}
+    >
+      <DialogContent className="rq-round" showCloseButton={!busy}>
+        <DialogTitle className="text-base font-medium">
+          Round {number}
+          {finished ? " complete" : ""}
+        </DialogTitle>
+        {finished ? (
+          <div className="rq-round-end">
+            <ScoreRing value={(number / target) * 100} size={118} label="Completed rounds">
+              <strong>
+                {number} / {target}
+              </strong>
+            </ScoreRing>
+            <DialogDescription>
+              {number >= target
+                ? "You reached today’s practice goal."
+                : number === target - 1
+                  ? "One more round to reach today’s goal."
+                  : target - number + " rounds left today."}
+            </DialogDescription>
+            <Button onClick={close}>Done</Button>
           </div>
-          <RoundDots completed={rounds} goal={GOAL_ROUNDS} />
-        </div>
-
-        {goalMet ? (
-          <MotionButton
-            whileTap={{ scale: 0.98 }}
-            onClick={() => setShowRecap(true)}
-            className="w-full flex items-center justify-center gap-2 py-3 rounded-xl bg-primary hover:bg-white text-primary-foreground font-semibold text-sm transition-colors"
-          >
-            All done - view recap
-          </MotionButton>
-        ) : sorted.length > 0 ? (
-          <MotionButton
-            whileTap={{ scale: 0.98 }}
-            onClick={() => setInRound(true)}
-            className="w-full flex items-center justify-center gap-2 py-3 rounded-xl bg-background text-foreground hover:bg-background/90 font-semibold text-sm transition-colors"
-          >
-            {rounds === 0 ? "Begin practice" : `Start round ${rounds + 1}`}
-          </MotionButton>
         ) : (
-          <p className="text-sm text-background/40 text-center py-1">
-            Add affirmations below to begin
-          </p>
+          <>
+            <DialogDescription>
+              {index + 1} of {items.length}
+            </DialogDescription>
+            <Meter value={index + 1} max={items.length} label="Reading progress" height={5} />
+            <p className="rq-round-text" key={index} aria-live="polite">
+              {items[index].text}
+            </p>
+            {failed && <p role="alert">Couldn’t confirm this round. Check your connection and try again.</p>}
+            <div className="flex items-center gap-3 justify-between">
+              <Button variant="secondary" disabled={!index || busy} onClick={() => move(index - 1)}>
+                <ArrowLeft size={16} />
+                Back
+              </Button>
+              {last ? (
+                <Button disabled={busy} onClick={finish}>
+                  {busy ? "Saving…" : "Finish round"}
+                  <Check size={16} />
+                </Button>
+              ) : (
+                <Button onClick={() => move(index + 1)}>
+                  Next
+                  <ArrowRight size={16} />
+                </Button>
+              )}
+            </div>
+          </>
         )}
-      </motion.div>
+      </DialogContent>
+    </Dialog>
+  );
+}
 
-      <div ref={suggestions} tabIndex={-1} className="scroll-mt-16 outline-none">
-      <AnimatePresence>
-        {staging.length > 0 && (
+function Suggestions({ userId }: { userId: Id<"users"> }) {
+  const generate = useAction(api.ai.generateAffirmations);
+  const vision = useAction(api.ai.parseVisionToAffirmations);
+  const save = useMutation(api.affirmations.add);
+  const [text, type] = useState("");
+  const [pending, wait] = useState("");
+  const [staged, show] = useState<Suggestion[]>([]);
+  const panel = useRef<HTMLDivElement>(null);
+  const reviewing = !!staged.length;
+  useEffect(() => {
+    if (reviewing) panel.current?.focus();
+  }, [reviewing]);
+  function result(id: string, status: Suggestion["status"]) {
+    show((before) => before.map((s) => (s.id === id ? { ...s, status } : s)));
+  }
+  async function propose(from: "journal" | "vision") {
+    if (pending || reviewing || (from === "vision" && !text.trim())) return;
+    wait(from);
+    try {
+      const ideas =
+        from === "vision"
+          ? await vision({ userId, text: text.trim() })
+          : await generate({ userId, count: target });
+      const rows = ideas
+        .map((s) => s.trim())
+        .filter(Boolean)
+        .slice(0, 5);
+      if (!rows.length) throw Error();
+      show(rows.map((text, i) => ({ id: "idea-" + i, text, status: "pending" })));
+    } catch {
+      toast.error("Couldn’t draft suggestions. Your writing is still here.");
+    } finally {
+      wait("");
+    }
+  }
+  return (
+    <details className="rq-draft-choice">
+      <summary>Draft affirmations with AI</summary>
+      <div ref={panel} tabIndex={-1}>
+        {reviewing ? (
           <StagingArea
-            key="staging"
-            items={staging}
-            onAccept={handleAccept}
-            onDismiss={handleDismiss}
-            onDone={() => setStaging([])}
+            items={staged}
+            busy={!!pending}
+            onAccept={async (id) => {
+              const item = staged.find((s) => s.id === id);
+              if (!item || pending) return;
+              wait(id);
+              try {
+                await save({ userId, text: item.text, source: "ai" });
+                result(id, "accepted");
+              } catch {
+                toast.error("Couldn’t save. Try again.");
+              } finally {
+                wait("");
+              }
+            }}
+            onDismiss={(id) => result(id, "dismissed")}
+            onDone={() => show([])}
           />
-        )}
-      </AnimatePresence>
-      </div>
-
-      {/* Your affirmations */}
-      <motion.section {...fadeUp(0.12)}>
-        <p className="text-[10px] font-semibold tracking-[0.16em] uppercase text-muted-foreground/40 mb-3">
-          Your affirmations
-        </p>
-        <BentoCard className="space-y-1">
-          {affirmations === undefined ? (
-            <div className="space-y-2">
-              {[0, 1, 2].map((i) => <Skeleton key={i} className="h-8 w-full" />)}
-            </div>
-          ) : sorted.length === 0 ? (
-            <div className="py-6 text-center">
-              <p className="text-sm text-muted-foreground">No affirmations yet</p>
-              <p className="text-xs text-muted-foreground/60 mt-1">
-                Write one below to start a round.
+        ) : (
+          <>
+            <div className="rq-review-choice">
+              <p>
+                Use up to five recent reports, current goals, dreams and writing preferences to draft
+                suggestions with OpenAI.
               </p>
+              <Pressable
+                type="button"
+                onClick={() => propose("journal")}
+                disabled={!!pending}
+                className="rq-text-link min-h-11"
+              >
+                {pending === "journal" ? "Drafting…" : "Suggest from reports"}
+              </Pressable>
             </div>
-          ) : (
-            <AnimatePresence mode="popLayout">
-              {sorted.map((item) => (
-                <motion.div
-                  key={item._id}
-                  initial={{ opacity: 0, y: -6 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, x: -16, transition: { duration: 0.18 } }}
-                  layout
-                  transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
-                >
-                  <AffirmationRow
-                    item={item}
-                    onRemove={() => removeAffirmation({ id: item._id })}
-                    onUpdateText={(t) => updateText({ id: item._id, text: t })}
-                    onTogglePin={() => updateSource({
-                      id: item._id,
-                      source: item.source === "saved" ? "manual" : "saved",
-                    })}
-                  />
-                </motion.div>
-              ))}
-            </AnimatePresence>
+            <Form
+              onSubmit={(e) => {
+                e.preventDefault();
+                void propose("vision");
+              }}
+              className="rq-entry mt-4 space-y-3"
+            >
+              <label>
+                Write a vision
+                <Textarea
+                  rows={3}
+                  maxLength={4000}
+                  required
+                  disabled={!!pending}
+                  value={text}
+                  onChange={(e) => type(e.target.value)}
+                  placeholder="What would a good day look like?"
+                />
+              </label>
+              <p className="text-sm text-muted-foreground">
+                Send this text to OpenAI. Choose which suggestions to keep.
+              </p>
+              <Pressable type="submit" className="rq-text-link min-h-11" disabled={!text.trim() || !!pending}>
+                {pending === "vision" ? "Drafting…" : "Suggest from vision"}
+              </Pressable>
+            </Form>
+          </>
+        )}
+      </div>
+    </details>
+  );
+}
+
+export default function Affirmations() {
+  const { convexUserId: userId } = useConvexUser();
+  const date = todayString();
+  const items = useQuery(api.affirmations.list, userId ? { userId } : "skip");
+  const session = useQuery(api.affirmations.getTodaySession, userId ? { userId, date } : "skip");
+  const add = useMutation(api.affirmations.add);
+  const [text, type] = useState("");
+  const [saving, wait] = useState(false);
+  const [error, fail] = useState("");
+  const [round, read] = useState<Reading | null>(null);
+  const count = session?.rounds ?? 0;
+  const sorted = [...(items ?? [])].sort((a, b) => Number(pinned(b)) - Number(pinned(a)));
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!userId || !text.trim() || saving) return;
+    wait(true);
+    fail("");
+    try {
+      await add({ userId, text: text.trim(), source: "manual" });
+      type("");
+      toast.success("Affirmation added.");
+    } catch {
+      fail("Couldn’t save. Your affirmation is still here.");
+    } finally {
+      wait(false);
+    }
+  }
+  return (
+    <div className="rq-reflect max-w-2xl mx-auto space-y-5">
+      <PageHeader title="Affirmations" eyebrow={format(parseISO(date), "EEEE, MMMM d")} />
+      {!items || !userId || session === undefined ? (
+        <Skeleton className="h-52 w-full" />
+      ) : (
+        <>
+          {(!!items.length || count > 0) && (
+            <BentoCard className="rq-round-header">
+              <ScoreRing size={72} stroke={6} label="Rounds today" value={(count / target) * 100}>
+                <strong>
+                  {count} / {target}
+                </strong>
+              </ScoreRing>
+              <div>
+                <h2>{count >= target ? "Daily goal reached" : "Today’s practice"}</h2>
+                <p>{count === 1 ? "1 round complete" : count + " rounds complete"}</p>
+              </div>
+              {items.length > 0 && (
+                <Button onClick={() => read({ items: sorted, start: count, day: date })}>
+                  {count === 0 ? "Start round" : "Start another round"}
+                  <ArrowRight size={16} />
+                </Button>
+              )}
+            </BentoCard>
           )}
-
-          <AddRow
-            onAdd={(text) => addAffirmation({ userId: convexUserId, text, source: "manual" })}
-          />
-        </BentoCard>
-      </motion.section>
-
-      <motion.details {...fadeUp(0.18)} className="border-t border-border pt-3">
-        <summary className="cursor-pointer min-h-11 py-3 text-sm font-medium">Draft affirmations with AI</summary>
-        <div className="rq-review-choice mt-2">
-          <p>Share recent reports, goals and dreams with OpenAI to draft five suggestions.</p>
-          <Pressable type="button" onClick={handleGenerate} disabled={generating || visionParsing || hasSuggestions}
-            className="rq-text-link min-h-11 disabled:opacity-50">
-            {generating ? "Drafting…" : "Suggest from reports"}
-          </Pressable>
-        </div>
-        <Form onSubmit={handleParseVision} className="rq-entry mt-4 space-y-3">
-          <label>Write a vision
-            <Textarea value={visionText} onChange={e => setVisionText(e.target.value)} required maxLength={4000}
-              placeholder="What do you want a typical day to look like?" rows={3} disabled={visionParsing} />
-          </label>
-          <p className="text-sm text-muted-foreground">Share just this text with OpenAI. Choose which suggestions to keep.</p>
-          <Pressable type="submit" disabled={!visionText.trim() || generating || visionParsing || hasSuggestions}
-            className="rq-text-link min-h-11 disabled:opacity-50">
-            {visionParsing ? "Drafting…" : "Suggest from vision"}
-          </Pressable>
-        </Form>
-        {hasSuggestions && <p role="status" className="text-sm text-muted-foreground">Review the suggestions above before making more.</p>}
-      </motion.details>
+          <BentoCard className="rq-beliefs">
+            {items.length > 0 && (
+              <div className="divide-y divide-border">
+                {sorted.map((item) => (
+                  <Row key={item._id} item={item} />
+                ))}
+              </div>
+            )}
+            <Form className="rq-entry grid gap-3" onSubmit={submit}>
+              <label>
+                New affirmation
+                <Textarea
+                  value={text}
+                  maxLength={2000}
+                  disabled={saving}
+                  rows={3}
+                  onChange={(e) => type(e.target.value)}
+                  required
+                  placeholder="I ask for feedback while there’s still time to use it."
+                />
+              </label>
+              <Button className="justify-self-end" disabled={!text.trim() || saving} type="submit">
+                {saving ? "Saving…" : "Add affirmation"}
+              </Button>
+              {error && <p role="alert">{error}</p>}
+            </Form>
+          </BentoCard>
+          <Suggestions userId={userId} />
+          {round && <Round reading={round} userId={userId} close={() => read(null)} />}
+        </>
+      )}
     </div>
-
-    <AnimatePresence>
-      {inRound && sorted.length > 0 && (
-        <motion.div
-          key="round-overlay"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
-          className="fixed inset-0 z-[150] bg-background flex flex-col"
-          style={{
-            paddingTop: "env(safe-area-inset-top)",
-            paddingBottom: "env(safe-area-inset-bottom)",
-            paddingLeft: "env(safe-area-inset-left)",
-            paddingRight: "env(safe-area-inset-right)",
-          }}
-        >
-          <div className="flex-1 overflow-y-auto overscroll-contain px-4 py-6">
-            <div className="max-w-lg mx-auto">
-              <RoundSession
-                affirmations={sorted}
-                roundNumber={rounds + 1}
-                onComplete={handleCompleteRound}
-                onCancel={() => setInRound(false)}
-              />
-            </div>
-          </div>
-        </motion.div>
-      )}
-    </AnimatePresence>
-
-    <AnimatePresence>
-      {showRecap && (
-        <motion.div
-          key="recap-overlay"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
-          className="fixed inset-0 z-[150] bg-background flex items-center justify-center"
-          style={{
-            paddingTop: "env(safe-area-inset-top)",
-            paddingBottom: "env(safe-area-inset-bottom)",
-          }}
-        >
-          <div className="w-full max-w-lg px-4">
-            <RecapScreen onContinue={() => setShowRecap(false)} />
-          </div>
-        </motion.div>
-      )}
-    </AnimatePresence>
-    </>
   );
 }

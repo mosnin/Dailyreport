@@ -31,7 +31,7 @@ export default function TodayPage() {
   const recent = useQuery(api.trackers.getSeries, convexUserId ? { userId: convexUserId, days: 14 } : "skip");
   const { progress, retry } = useProgress(account?.id);
   const fallback = useLearningFields(progress === null ? account?.id : undefined);
-  const fields = progress ? progress.learning?.fields ?? null : fallback;
+  const fields = progress ? (progress.learning?.fields ?? null) : fallback;
   const checklist = useQuery(
     api.trackers.getTodayChecklist,
     convexUserId ? { userId: convexUserId, date: today } : "skip",
@@ -45,8 +45,10 @@ export default function TodayPage() {
     convexUserId ? { userId: convexUserId, date: today } : "skip",
   );
   const runCoach = useAction(api.trackerAI.coach);
-  const fallbackStats = useQuery(api.users.getStats,
-    convexUserId && progress === null ? {userId:convexUserId,clientDate:today} : "skip");
+  const fallbackStats = useQuery(
+    api.users.getStats,
+    convexUserId && progress === null ? { userId: convexUserId, clientDate: today } : "skip",
+  );
   const rituals = useQuery(api.rituals.list, convexUserId ? { userId: convexUserId } : "skip") ?? [];
   const ritualLog = useQuery(
     api.rituals.getLog,
@@ -63,7 +65,9 @@ export default function TodayPage() {
       if (!result) toast.info("AI review is unavailable. Your tracker history is in Trends.");
     } catch {
       toast.error("Couldn’t review scores. Try again later.");
-    } finally { review(false); }
+    } finally {
+      review(false);
+    }
   }
 
   if (!convexUserId || overview === undefined || checklist === undefined) {
@@ -82,9 +86,9 @@ export default function TodayPage() {
   const trackers = overview?.trackers ?? [];
   const completedIds: string[] = ritualLog?.completedIds ?? [];
   const streak = progress?.reports.current ?? fallbackStats?.streak ?? 0;
-  const entries:Record<string,boolean> = progress
-    ? Object.fromEntries(progress.days.map(d => [d.date, d.report]))
-    : week?.daily ?? {};
+  const entries: Record<string, boolean> = progress
+    ? Object.fromEntries(progress.days.map((d) => [d.date, d.report]))
+    : (week?.daily ?? {});
   const reportDone = !!entries[today];
   const items: Item[] = [
     {
@@ -92,11 +96,12 @@ export default function TodayPage() {
       label: "Daily report",
       group: "Report",
       score: null,
-      samples: progress || week
-        ? Array.from({ length: 7 }, (_, idx) =>
-            entries[format(subDays(day, 6 - idx), "yyyy-MM-dd")] ? 100 : null,
-          )
-        : [],
+      samples:
+        progress || week
+          ? Array.from({ length: 7 }, (_, idx) =>
+              entries[format(subDays(day, 6 - idx), "yyyy-MM-dd")] ? 100 : null,
+            )
+          : [],
       color: "#f9ffe5",
       status: reportDone ? "Submitted" : "Due",
       href: "/reports/daily",
@@ -118,14 +123,16 @@ export default function TodayPage() {
         color: trackerColor(t.color),
         href: "/trackers/" + t._id,
         action: status === "Due" ? "Log entry" : "Open tracker",
-        samples: recent?.series.slice(-7).map(row => {
-          const sample = row[t._id];
-          return typeof sample === "number" ? sample : null;
-        }) ?? [],
-        prior: recent?.series.slice(-14,-7).map(row => {
-          const sample = row[t._id];
-          return typeof sample === "number" ? sample : null;
-        }) ?? [],
+        samples:
+          recent?.series.slice(-7).map((row) => {
+            const sample = row[t._id];
+            return typeof sample === "number" ? sample : null;
+          }) ?? [],
+        prior:
+          recent?.series.slice(-14, -7).map((row) => {
+            const sample = row[t._id];
+            return typeof sample === "number" ? sample : null;
+          }) ?? [],
         description:
           (t.cadence === "weekly" ? "Weekly" : "Daily") +
           " tracker with " +
@@ -173,7 +180,12 @@ export default function TodayPage() {
             <details className="text-sm text-muted-foreground">
               <summary className="w-fit py-2">Review tracker scores with AI</summary>
               <p>Share tracker names, scores, trends and streaks with OpenAI for a suggestion.</p>
-              <Pressable type="button" className="rq-text-link py-3" disabled={reviewing} onClick={reviewScores}>
+              <Pressable
+                type="button"
+                className="rq-text-link py-3"
+                disabled={reviewing}
+                onClick={reviewScores}
+              >
                 {reviewing ? "Reviewing scores…" : "Review scores"}
               </Pressable>
             </details>
@@ -216,13 +228,14 @@ export default function TodayPage() {
                   <Pressable
                     key={r._id}
                     aria-pressed={done}
+                    disabled={ritualLog === undefined}
                     onClick={() =>
-                      toggleRitual({ userId: convexUserId, date: today, ritualId: r._id }).then(retry).catch(() =>
-                        toast.error("Could not update that ritual."),
-                      )
+                      toggleRitual({ userId: convexUserId, date: today, ritualId: r._id, completed: !done })
+                        .then(retry)
+                        .catch(() => toast.error("Could not update that ritual."))
                     }
                     className={cn(
-                      "flex items-center gap-2 rounded-full px-3.5 py-1.5 text-sm font-medium border transition-colors",
+                      "flex items-center gap-2 rounded-full px-3.5 min-h-11 text-sm font-medium border transition-colors",
                       done
                         ? "border-transparent bg-primary/20 text-foreground"
                         : "border-border text-muted-foreground hover:text-foreground",

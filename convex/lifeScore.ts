@@ -71,12 +71,12 @@ function computeArea(key: AreaKey, b: Bundle, endMs: number, windowDays: number)
     );
     const reportRate = (reportDates.size / windowDays) * 100;
     const rLogs = b.ritualLogs.filter((l) => inWindow(l.date, startStr, endStr));
-    let ritualRate: number | null = null;
-    if (b.ritualsCount > 0 && rLogs.length > 0) {
-      ritualRate =
-        (rLogs.reduce((a, l) => a + Math.min(l.completedIds.length / b.ritualsCount, 1), 0) / rLogs.length) *
-        100;
-    }
+    const ritualRate = avg(
+      rLogs.flatMap((log) => {
+        const total = log.items?.length ?? b.ritualsCount;
+        return total ? [Math.min(log.completedIds.length / total, 1) * 100] : [];
+      }),
+    );
     let solved = 0;
     for (const r of b.reports) {
       if (!inWindow(r.date, startStr, endStr)) continue;

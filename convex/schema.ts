@@ -123,6 +123,7 @@ export default defineSchema({
     userId: v.id("users"),
     text: v.string(),
     source: v.union(v.literal("manual"), v.literal("ai"), v.literal("saved")),
+    pinned:v.optional(v.boolean()),
     createdAt: v.number(),
   }).index("by_user", ["userId"]),
 
@@ -236,6 +237,9 @@ export default defineSchema({
     userId: v.id("users"),
     date: v.string(),
     completedIds: v.array(v.string()),
+    // Preserve the checklist as the user saw it on this date. Older records
+    // still have their original completion IDs and need no migration.
+    items:v.optional(v.array(v.object({id:v.string(),title:v.string()}))),
   }).index("by_user_date", ["userId", "date"]),
 
   integrations: defineTable({
