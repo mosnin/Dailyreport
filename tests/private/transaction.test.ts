@@ -385,6 +385,6 @@ test("calendar imports display events in the chosen time zone and distinguish al
       { summary: "Seminar", start: {dateTime: "2026-03-08T14:00:00Z"} }
     ] } });
   });
-  const entries = await calendarEvents("test", "owner", "ca_today", from, until, "America/New_York");
+  const entries = await calendarEvents("test", "owner", "ca_today", "2026-03-08", "America/New_York");
   assert.deepEqual(entries, [{ title: "Spring", time: "All day" }, { title: "Seminar", time: "10:00 AM" }]);
 });

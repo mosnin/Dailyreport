@@ -1,4 +1,5 @@
 "use client";
+import { useExpectedAccount } from "@/components/AccountBoundary";
 
 import Link from "next/link";
 import { PageHeader } from "@/components/bento/PageHeader";
@@ -29,37 +30,43 @@ import { fadeUp } from "@/lib/motion";
 // the user’s preference while the private journal is active.
 const deliveryPaused = process.env.NEXT_PUBLIC_REPORTS_BACKEND === "private";
 
-const toolkits = Object.keys(toolNames) as Toolkit[];
+const toolkits = Object.keys(toolNames) as (keyof typeof toolNames)[];
+function canConnect(platform: keyof typeof toolNames): platform is Toolkit {
+  return Object.hasOwn(purposes, platform);
+}
 const purposes: Record<Toolkit, string> = {
   trello: "Import open boards as projects",
   clickup: "Import spaces as projects",
-  googlecalendar: "Read upcoming calendar events",
-  gmail: "Authorize access for connected tasks",
+  googlecalendar: "View events for a day in Calendar",
 };
 
-const COMMON_TIMEZONES = [
-  "America/New_York",
-  "America/Chicago",
-  "America/Denver",
-  "America/Los_Angeles",
-  "America/Anchorage",
-  "Pacific/Honolulu",
-  "America/Toronto",
-  "America/Vancouver",
-  "America/Mexico_City",
-  "America/Sao_Paulo",
-  "Europe/London",
-  "Europe/Paris",
-  "Europe/Berlin",
-  "Europe/Moscow",
-  "Asia/Dubai",
-  "Asia/Kolkata",
-  "Asia/Singapore",
-  "Asia/Tokyo",
-  "Asia/Seoul",
-  "Australia/Sydney",
-  "Pacific/Auckland",
-];
+const COMMON_TIMEZONES =
+  typeof Intl.supportedValuesOf === "function"
+    ? ["UTC", ...Intl.supportedValuesOf("timeZone")]
+    : [
+        "UTC",
+        "America/New_York",
+        "America/Chicago",
+        "America/Denver",
+        "America/Los_Angeles",
+        "America/Anchorage",
+        "Pacific/Honolulu",
+        "America/Toronto",
+        "America/Vancouver",
+        "America/Mexico_City",
+        "America/Sao_Paulo",
+        "Europe/London",
+        "Europe/Paris",
+        "Europe/Berlin",
+        "Europe/Moscow",
+        "Asia/Dubai",
+        "Asia/Kolkata",
+        "Asia/Singapore",
+        "Asia/Tokyo",
+        "Asia/Seoul",
+        "Australia/Sydney",
+        "Pacific/Auckland",
+      ];
 
 // ── Section label ─────────────────────────────────────────────────────────
 
@@ -84,6 +91,7 @@ function Row({ label, sub, children }: { label: string; sub?: string; children: 
 // ── Page ──────────────────────────────────────────────────────────────────
 
 export default function SettingsPage() {
+  const accountId = useExpectedAccount();
   const { convexUserId, convexUser, account, isLoading } = useConvexUser();
   const { subscribe, subscribed } = usePushSubscription(convexUserId);
   const updateTimezone = useMutation(api.users.updateTimezone);
@@ -107,8 +115,7 @@ export default function SettingsPage() {
   const profileBio = editedBio ?? convexUser?.bio ?? "";
   const [savingProfile, setSavingProfile] = useState(false);
   const [original, remember] = useState<{ name: string; bio: string } | null>(null);
-  const stale =
-    !!original && (original.name !== convexUser?.name || original.bio !== (convexUser?.bio ?? ""));
+  const stale = !!original && (original.name !== convexUser?.name || original.bio !== (convexUser?.bio ?? ""));
   function startEdit() {
     if (!original) remember({ name: convexUser?.name ?? "", bio: convexUser?.bio ?? "" });
   }
@@ -147,7 +154,7 @@ export default function SettingsPage() {
     if (linking) return;
     link(tool);
     try {
-      await openLink(tool, "settings");
+      await openLink(tool, "settings", accountId);
     } catch {
       toast.error("Couldn’t open " + toolNames[tool] + ". Try again later.");
     } finally {
@@ -443,7 +450,7 @@ export default function SettingsPage() {
         <SectionLabel>Time zone</SectionLabel>
         <BentoCard className="!py-1">
           <Row label="Local time" sub={deliveryPaused ? undefined : "Reminders at 8 pm local time"}>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 max-w-full">
               <Picker
                 aria-label="Your time zone"
                 value={tz}
@@ -462,7 +469,7 @@ export default function SettingsPage() {
                 onClick={handleSaveTz}
                 aria-label="Save time zone"
                 disabled={savingTz || !tz || tz === convexUser?.timezone}
-                className="text-xs text-muted-foreground hover:text-foreground disabled:opacity-40 transition-colors"
+                className="rq-text-link min-h-11 min-w-11 disabled:opacity-50"
               >
                 {savingTz ? "…" : "Save"}
               </Pressable>
@@ -477,12 +484,10 @@ export default function SettingsPage() {
           {toolkits.map((platform) => {
             const name = toolNames[platform];
             const connected = integrations?.some((entry) => entry.platform === platform);
+            if (!connected && !canConnect(platform)) return null;
+            const purpose = canConnect(platform) ? purposes[platform] : "Linked previously";
             return (
-              <Row
-                key={platform}
-                label={name}
-                sub={connected ? "Connected · " + purposes[platform] : purposes[platform]}
-              >
+              <Row key={platform} label={name} sub={connected ? "Connected · " + purpose : purpose}>
                 {connected ? (
                   <Confirm
                     action="Disconnect"
@@ -501,7 +506,9 @@ export default function SettingsPage() {
                   <Pressable
                     className="rq-text-link"
                     disabled={!integrations || !!linking}
-                    onClick={() => connect(platform)}
+                    onClick={() => {
+                      if (canConnect(platform)) void connect(platform);
+                    }}
                     aria-label={"Connect " + name}
                   >
                     {linking === platform ? "Opening…" : "Connect"}

@@ -15,7 +15,7 @@ function reply(body: object, status = 200) {
 
 async function handle(request: Request) {
   const account = await currentAccount();
-  if (!account) return reply({ error: "Sign in to manage your connections." }, 401);
+  if (!account || request.headers.get("x-reports-account") !== account.authId) return reply({ error: "Sign in to manage your connections." }, 401);
   if (request.headers.get("origin") !== new URL(request.url).origin)
     return reply({ error: "Refresh Reports and try again." }, 403);
   if (request.headers.get("content-type")?.split(";")[0] !== "application/json")

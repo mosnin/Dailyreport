@@ -182,3 +182,39 @@ export const session = query({
     return record?.userId === userId ? record : null;
   },
 });
+
+// Attach notes to stable curriculum IDs after loading the signed learning record.
+// Only previews of the three most recently written or revised entries leave this query.
+export const notebook = query({
+  args: { userId: v.id("users") },
+  handler: async (ctx, { userId }) => {
+    await requireOwner(ctx, userId);
+    const notes = await ctx.db
+      .query("educationLogs")
+      .withIndex("by_user_topic", (q) => q.eq("userId", userId).gt("topicId", ""))
+      .collect();
+    const topics = new Map<string, { topicId: string; count: number; latest: number }>();
+    const time = (n: (typeof notes)[number]) => n.editedAt ?? n.createdAt;
+    const recent: typeof notes = [];
+    for (const note of notes) {
+      if (!note.topicId) continue;
+      const key = note.topicId;
+      const entry = topics.get(key) ?? { topicId: key, count: 0, latest: 0 };
+      entry.count++;
+      entry.latest = Math.max(entry.latest, time(note));
+      topics.set(key, entry);
+      recent.push(note);
+      recent.sort((a, b) => time(b) - time(a) || b._creationTime - a._creationTime);
+      if (recent.length > 3) recent.pop();
+    }
+    const items = recent.map(({ _id, date, skill, topicId, whatLearned, minutes }) => ({
+      id: _id,
+      date,
+      title: skill,
+      topicId,
+      minutes,
+      snippet: Array.from((whatLearned ?? "").trim()).slice(0, 220).join(""),
+    }));
+    return { items, topics: [...topics.values()] };
+  },
+});

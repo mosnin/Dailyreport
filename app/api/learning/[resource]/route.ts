@@ -6,7 +6,7 @@ export const maxDuration = 30;
 async function handle(req: NextRequest, context: { params: Promise<{ resource: string }> }) {
   const account = await currentAccount();
   const expected = req.headers.get("x-reports-account");
-  if (!account || (expected && account.authId !== expected)) return Response.json({ error: "Sign in to open your curriculum." }, { status: 401 });
+  if (!account || ((req.method === "POST" || expected) && account.authId !== expected)) return Response.json({ error: "Sign in to open your curriculum." }, { status: 401 });
   const { resource } = await context.params;
   const write = req.method === "POST";
   if (!(write ? ["workspace", "keys", "graph"] : ["workspace", "summary"]).includes(resource))

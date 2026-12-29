@@ -38,3 +38,50 @@
   .agentScope select { width: 100%; font-size: 16px; }
   .agentPage form > .q-action { width: 100%; justify-content: center; }
 }
+
+.agentPage { font-size: 14px; }
+.agentPage :is(#new, #setup, #connections, h2) { scroll-margin-top: 94px; }
+.agentPage nav { display: flex; flex-wrap: wrap; gap: 0 24px; font-size: 14px; }
+.agentPage nav a { display: inline-flex; align-items: center; min-height: 44px; color: #ccc; }
+.agentPage nav a:hover { color: var(--ivory); }
+.agentPage header { padding-bottom: 8px; }
+.agentPage :is(button, input, select, summary, .agentLearn) { min-height: 44px; }
+.agentPage :is(input, select) { border-radius: 9px; }
+.agentPage select { color-scheme: dark; }
+.agentPage input::placeholder { color: #aaa; }
+.agentPage small { color: #bbb; font-size: 13px; line-height: 1.45; }
+.agentPage .agentValue, .agentPage .agentSnippet { border-radius: 12px; }
+.agentValue { padding: 8px 16px; margin: 20px 0 6px; background: #0a0a0a; }
+.agentValue > svg { flex: none; color: var(--ivory); width: 20px; height: 20px; }
+.agentValue > span { color: #ccc; flex: none; }
+.agentPage .agentValue code { margin-right: auto; font-size: 14px; min-width: 0; }
+.agentPage code { user-select: all; }
+.agentPage .agentSetup details { padding: 4px 0; }
+.agentSetup details[open] { padding-bottom: 14px; }
+.agentPage :is(.agentPreview, .agentSecret) { padding: 13px 16px; border: 1px solid #292929; border-radius: 12px; background: #0b0b0b; color: #ddd; }
+.agentPreview strong { color: var(--ivory); font-weight: 560; }
+.agentSecret { margin: 22px 0; }
+.agentSecret .agentSnippet { padding: 0; border: 0; }
+.agentSecret button, .agentHidden { display: inline-flex; gap: 6px; align-items: center; }
+.agentHidden { color: #bbb; font-size: 14px; margin: 8px 0 15px; }
+.agentSecret .agentRow { column-gap: 14px; row-gap: 0; }
+.agentToken h2 { overflow-wrap: anywhere; }
+.agentToken > .agentRow { justify-content: flex-start; }
+.agentList > .agentRow > div:first-child { flex: 1 1 180px; min-width: 0; }
+.agentPage .agentLearn, .agentPage .copyButton { color: var(--ivory); font-size: 14px; }
+.agentPage .agentLearn { margin-top: 8px; }
+.agentPage .copyButton { padding: 0 4px; }
+@media (max-width: 840px) {
+ .agentPage .agentValue { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 6px; padding: 8px 10px; }
+ .agentValue > span { display: none; }
+ .agentPage .agentValue code { font-size: 13px; }
+ .agentPage .agentValue .copyButton { font-size: 13px; }
+ .agentPage nav { gap: 0 14px; justify-content: space-between; font-size: 13px; }
+ .agentPage input, .agentPage select { font-size: 16px; }
+}
+@media(max-width: 420px) {
+ .agentValue > svg { display: none; }
+ .agentPage .agentValue { grid-template-columns: 1fr auto; }
+ .agentPage nav a { font-size: 12px; }
+ .agentPage nav { column-gap: 8px; }
+}

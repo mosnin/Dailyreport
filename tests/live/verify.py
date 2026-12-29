@@ -101,6 +101,9 @@ try:
             click("Continue")
         def revoke():
             click("Revoke")
+            page.get_by_role("dialog").get_by_role("button", name="Cancel").click()
+            expect(page.get_by_role("dialog")).to_have_count(0)
+            click("Revoke")
             click("Confirm revoke")
             expect(page.locator(".agentList")).to_contain_text("haven’t connected", timeout=30000)
 
@@ -148,20 +151,31 @@ try:
         unlinked = context.request.post(base + "/api/integrations/sync",
             data={"platform": "trello", "connectionId": "unlinked-test"})
         assert unlinked.status == 403
+        # A previous tab may still have its original identity just after a switch.
+        stale = {"Origin": base, "X-Reports-Account": "previous-local-account"}
+        for path, code in [("agents", 401), ("learning/workspace", 401), ("integrations/connect", 403), ("integrations/sync", 403)]:
+            result = context.request.post(base + "/api/" + path, headers=stale, data={})
+            assert result.status == code, (path, result.status)
+        expect(page.locator(".agentValue code")).to_have_text(base + "/mcp")
+        expect(page.get_by_role("button", name="Create token", exact=True)).to_be_disabled()
         page.get_by_label("Agent name").fill("Reports QA")
         for title in ["Daily reports", "Progress trackers", "Study log"]:
-            page.get_by_label(title, exact=True).select_option("write")
+            page.get_by_role("combobox", name=title, exact=True).select_option("write")
         if learn:
-            page.get_by_label("Applied IQ", exact=True).select_option("manage")
+            page.get_by_role("combobox", name="Applied IQ", exact=True).select_option("manage")
         capture("connections")
         page.set_viewport_size({"width": 360, "height": 820})
         capture("connections-phone")
         page.set_viewport_size({"width": 1380, "height": 910})
         click("Create token")
-        page.locator(".agentToken code, .agentPage [role=alert]").first.wait_for()
+        page.locator(".agentToken h2, .agentPage [role=alert]").first.wait_for()
         if page.locator(".agentPage [role=alert]").count():
             raise AssertionError(page.locator(".agentPage [role=alert]").inner_text())
+        expect(page.locator(".agentToken code")).to_have_count(0)
+        click("Reveal token")
         token = page.locator(".agentToken code").inner_text()
+        click("Hide token")
+        expect(page.locator(".agentToken code")).to_have_count(0)
         assert re.fullmatch(r"rq_[\w-]{43}", token)
         click("Test connection")
         expect(page.locator(".agentToken [role=status]")).to_contain_text("Connected.", timeout=30000)
@@ -191,7 +205,7 @@ try:
             expect(page.locator(".university")).to_contain_text("Systems thinking", timeout=30000)
             capture("connected-curriculum")
             visit("/agents")
-            page.get_by_role("link", name="Manage curriculum-only keys in Learn").click()
+            page.get_by_role("link", name="Manage Applied IQ keys").click()
             page.wait_for_url(base + "/learn#agents")
             expect(page.get_by_role("link", name="Open agent connections")).to_have_attribute("href", "/agents", timeout=30000)
             expect(page.locator(".agents")).to_contain_text("Reports QA")
@@ -205,7 +219,7 @@ try:
         expect(page.locator(".reportsApp")).to_contain_text("Model practice", timeout=30000)
         if learn:
             expect(page.locator(".reportsApp")).to_contain_text("Systems thinking", timeout=30000)
-            expect(page.get_by_text("1 field", exact=True).first).to_be_visible()
+            expect(page.get_by_text(re.compile(r"^1 of 1 objectives? mastered[.]$")).first).to_be_visible()
         capture("connected-today")
         print("Agent updates visible in the browser", flush=True)
         visit("/agents")
@@ -218,15 +232,15 @@ try:
             assert not any(item["label"].startswith("Reports QA") for item in workspace.json()["keys"])
             print("Linked curriculum grant removed from Applied IQ", flush=True)
         page.get_by_label("Agent name").fill("Review only")
-        page.get_by_label("Daily reports", exact=True).select_option("read")
+        page.get_by_role("combobox", name="Daily reports", exact=True).select_option("read")
         click("Create token")
+        click("Reveal token")
         reader = page.locator(".agentToken code").inner_text()
         exercise(reader, "read")
         print("Read-only HTTP and stdio clients saw the same report", flush=True)
         click("Done")
         revoke()
         exercise(reader, "revoked")
-        click("Workspace menu")
         click("Sign out")
         page.wait_for_url(base + "/")
         expect(page.locator("#hero-title")).to_be_visible()

@@ -7,7 +7,7 @@ import { band, cameraFor } from '../lib/explore/navigation'
 import { cue } from '../lib/lab/cue'
 import { gpuRenderer } from '../lib/lab/gpu'
 import { Play, Square } from '@/components/icons'
-import { useRef, useEffect, useState } from 'react'
+import { useRef, useEffect, useEffectEvent, useImperativeHandle, useState } from 'react'
 import { forceSimulation, forceLink, forceCollide, forceX, forceY, forceZ } from 'd3-force-3d'
 import {
   pinchFactor,
@@ -1055,32 +1055,37 @@ export default function Graph({
   const el = useRef(),
     engine = useRef(),
     previous = useRef(new Map()),
-    pan = useRef(false),
-    cb = useRef()
-  cb.current = onPick
+    pan = useRef(false)
+  const pick = useEffectEvent((...args) => onPick(...args))
+  const slice = useEffectEvent((position) => onSlice?.(position))
+  useImperativeHandle(control, () => ({
+    act: (event) => engine.current?.act(event),
+    snapshot: () => engine.current?.snapshot(),
+    frame: () => engine.current?.frame(),
+  }), [])
   const lastFrame = useRef(frameId)
   const [zoom, setZoom] = useState(100),
     [tip, setTip] = useState(),
     [hand, setHand] = useState(false)
   useEffect(() => {
-    let m = (engine.current = mount(
+    const m = mount(
       el.current,
       net,
       opt,
-      (...args) => cb.current(...args),
+      (...args) => pick(...args),
       setZoom,
       setTip,
       pan,
       previous,
-      onSlice,
+      (position) => slice(position),
       initialCamera,
-    ))
-    if (control) control.current = m
+    )
+    engine.current = m
     return () => {
-      if (control) control.current = null
+      engine.current = undefined
       m.dispose()
     }
-  }, [net, opt])
+  }, [net, opt, initialCamera])
   useEffect(() => {
     const reframe = frameId !== lastFrame.current
     lastFrame.current = frameId

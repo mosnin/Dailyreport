@@ -4,9 +4,10 @@ import { useState } from 'react'
 import { readStudy, saveStudy, forgetStudy } from '@/lib/study-draft'
 import { practiceKey } from './Practice'
 import { parsePage } from '../lib/import.mjs'
-import { api } from './shared'
+import { useLearningRequest } from './shared'
 import { subjects, template } from '../lib/examples.mjs'
 export function Account({ signup, run, show, busy }) {
+  const api = useLearningRequest()
   return (
     <Form
       onSubmit={(e) => {

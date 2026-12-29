@@ -1,6 +1,10 @@
 'use client'
 
 import { useEffect, useMemo, useRef, useState } from 'react'
+import Link from 'next/link'
+import { useConvexUser } from '@/hooks/useConvexUser'
+import { useQuery } from '@/lib/report-hooks'
+import { api } from '@/convex/_generated/api'
 import { Surface } from '@cloudflare/kumo/components/surface'
 import { Pressable } from '@/components/ui/button'
 import { Input, Picker } from '@/components/ui/fields'
@@ -91,16 +95,67 @@ function ContinueReading({ graph, read, go }) {
   )
 }
 
-export function Curricula({ graph, state, read, go, historical, roots }) {
+function PersonalLibrary(props) {
+  const { convexUserId } = useConvexUser()
+  const notes = useQuery(api.education.notebook, convexUserId ? { userId: convexUserId } : 'skip')
+  return <Shelves {...props} notes={notes} />
+}
+
+export function Curricula(props) {
+  return props.user && !props.historical
+    ? <PersonalLibrary {...props} />
+    : <Shelves {...props} />
+}
+
+function RecentNotes({ items, graph, read }) {
+  if (!items?.length) return null
+  return <section className="iq-recent" aria-label="Recent notes">
+    <header>
+      <h2>Recent notes</h2>
+      <Link href="/reports/education" className="iq-link">Study log <ArrowUpRight /></Link>
+    </header>
+    <div>
+      {items.map(note => {
+        const node = graph.index.get(note.topicId)
+        const title = node?.title || note.title
+        const field = node && graph.index.get(node.path[0])
+        const snippet = note.snippet.replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+          .replace(/^#{1,6}\s+/gm, '').replace(/[*_`]/g, '').replace(/\s+/g, ' ')
+        return <article key={note.id}>
+          <Link className="iq-note-preview" href={'/reports/education?entry=' + encodeURIComponent(note.id)}>
+            <small>{note.date} · {note.minutes} min</small>
+            <h3>{title}</h3>
+            <p>{snippet}</p>
+          </Link>
+          {node && <Pressable className="iq-link" onClick={() => read(node)} aria-label={(field?.title || 'Open page') + ' · Open learning page for ' + title}>
+            <BookOpen /> <span>{field?.title || 'Open page'}</span><ArrowRight />
+          </Pressable>}
+        </article>
+      })}
+    </div>
+  </section>
+}
+
+function Shelves({ graph, state, read, go, historical, roots, notes }) {
   const [query, search] = useState('')
   const [sort, order] = useState('recent')
   const fields = roots || graph.fields
+  const notebooks = useMemo(() => {
+    const counts = new Map()
+    for (const note of notes?.topics || []) {
+      const field = graph.index.get(note.topicId)?.path[0]
+      if (!field) continue
+      const previous = counts.get(field)
+      counts.set(field, { count: (previous?.count || 0) + note.count, latest: Math.max(previous?.latest || 0, note.latest) })
+    }
+    return counts
+  }, [graph, notes])
   const visible = useMemo(() => {
     const active = fields.filter(f => fold(f.title + ' ' + f.context).includes(fold(query)))
-    const activity = f => f.attempts.at(-1)?.at ?? 0
+    const activity = f => Math.max(f.attempts.at(-1)?.at ?? 0, notebooks.get(f.id)?.latest ?? 0)
     return active.sort((a, b) => sort === 'name' ? a.title.localeCompare(b.title)
       : sort === 'progress' ? b.progress - a.progress : activity(b) - activity(a))
-  }, [fields, query, sort])
+  }, [fields, query, sort, notebooks])
   return (
     <section className="scroll iq-library" aria-label="Curriculum library">
       {!historical && !query && <ContinueReading {...{graph, read, go}} />}
@@ -133,7 +188,9 @@ export function Curricula({ graph, state, read, go, historical, roots }) {
             </Pressable>
             <div className="iq-volume-foot">
               <div>
-                <span>{f.complete} of {f.leaves.length} mastered</span>
+                <span>{f.complete} of {f.leaves.length} mastered{notebooks.has(f.id) && (
+                  <> · {notebooks.get(f.id).count} {notebooks.get(f.id).count === 1 ? 'note' : 'notes'}</>
+                )}</span>
                 <Bar n={f} />
               </div>
               <Pressable title="Open graph" aria-label={'Map ' + f.title} onClick={() => go(0, f.id)}><Network /></Pressable>
@@ -141,6 +198,7 @@ export function Curricula({ graph, state, read, go, historical, roots }) {
           </Surface>
         ))}
       </div>
+      {!query && <RecentNotes items={notes?.items} graph={graph} read={read} />}
       {!visible.length && <div className="iq-blank"><BookOpen /><h2>No matching curricula</h2>
         <Pressable className="outline" onClick={() => search('')}>Clear search</Pressable></div>}
     </section>

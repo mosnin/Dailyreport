@@ -21,30 +21,23 @@ import {
   ChevronDown,
   ChevronRight,
   Plus,
-  BookOpen,
   ChartNoAxesCombined,
   ShieldCheck,
   Plug,
   ArrowLeft,
-  Menu,
   X,
   RefreshCw,
   Download,
   History,
-  UserRound,
-  NotebookPen,
   SquareArrowOutUpRight,
   Settings2,
   Workflow,
-  CalendarDays,
-  CalendarRange,
   Library,
-  ClipboardList,
 } from '@/components/icons'
 import { sample } from '../lib/examples.mjs'
 import { analyze, replay, empty, states, colors, snapshot } from '../lib/model.mjs'
 import { atlas, defaults, layouts, descriptions } from '../lib/atlas.mjs'
-import { api, apiPath, Modal, date, download } from './shared'
+import { useLearningRequest, Modal, date, download } from './shared'
 import { StudyQueue } from './Queue'
 import { Curricula, Reader, PageIndex } from './Library'
 import { Inspector, Analytics, Ledger, Agents, Mermaid } from './Views'
@@ -112,6 +105,7 @@ function locationFor(reports, login, path) {
 }
 
 export default function Workspace({ reports = false, preview = false }) {
+  const api = useLearningRequest()
   const login = process.env.NEXT_PUBLIC_REPORTS_URL
   const publicView = preview || (!reports && !!login)
   const [offline, failed] = useState(''),
@@ -200,7 +194,7 @@ export default function Workspace({ reports = false, preview = false }) {
     setExercise(null)
     setError('')
   }
-  const show = (name, answer = null) => {
+  const show = useCallback((name, answer = null) => {
     setExercise(name === 'practice' ? answer : null)
     popup('')
     setError('')
@@ -215,29 +209,30 @@ export default function Workspace({ reports = false, preview = false }) {
     }
     if (name === 'search') type('')
     open(name)
-  }
-  const refresh = useCallback(async () => {
+  }, [reports, login])
+  const load = useCallback(async (signal) => {
     if (publicView) return
-    const res = await fetch(apiPath('/api/workspace'), { cache: 'no-store' })
+    const res = await api('/api/workspace', undefined, true, signal)
     if (reports && (res.status === 401 || res.redirected)) {
       location.replace(
         '/sign-in?redirect_url=' + encodeURIComponent('/learn' + location.search),
       )
       throw Error('Please sign in to open your record.')
     }
-    if (res.status === 401) {
-      setUser(null)
-      seek(null)
-      return
-    }
+    if (res.status === 401) return null
     if (!res.ok) throw Error((await res.json()).error || 'Please retry.')
     const data = await res.json()
     if (!data.record?.events) throw Error('Your record is unavailable. Please try again.')
+    return data
+  }, [reports, publicView, api])
+  const accept = useCallback((data) => {
+    if (data === undefined) return
+    if (data === null) seek(null)
     setUser(data)
     failed('')
-  }, [reports, publicView])
+  }, [])
+  const refresh = useCallback(async () => accept(await load()), [load, accept])
   useEffect(() => {
-    if (compact()) setPanel('')
     if (reports && location.hostname === 'applied-iq.vercel.app') {
       location.replace(
         'https://www.reports.quest' +
@@ -248,10 +243,22 @@ export default function Workspace({ reports = false, preview = false }) {
       return
     }
     const hash = location.hash.slice(1)
-    if (['signup', 'login'].includes(hash)) show(hash)
-    refresh()
-      .catch((e) => failed(e.message))
-      .finally(() => setReady(true))
+    const authRoute = ['signup', 'login'].includes(hash)
+    if (authRoute && (reports || login)) {
+      const path = hash === 'login' ? '/sign-in' : '/sign-up'
+      location.replace(locationFor(reports, login, path) + '?redirect_url=%2Flearn')
+      return
+    }
+    const controller = new AbortController()
+    const { signal } = controller
+    load(signal)
+      .then(data => { if (!signal.aborted) accept(data) })
+      .catch((e) => { if (!signal.aborted) failed(e.message) })
+      .finally(() => {
+        if (signal.aborted) return
+        setReady(true)
+        if (authRoute) show(hash)
+      })
     const key = (e) => {
       if (publicView && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         if (document.querySelector('dialog[open], [role=dialog]')) return
@@ -279,11 +286,12 @@ export default function Workspace({ reports = false, preview = false }) {
     window.addEventListener('keydown', key)
     window.addEventListener('pointerdown', outside)
     return () => {
+      controller.abort()
       window.removeEventListener('rq:find-topic', search)
       window.removeEventListener('keydown', key)
       window.removeEventListener('pointerdown', outside)
     }
-  }, [refresh, dismiss, publicView])
+  }, [load, accept, dismiss, publicView, preview, reports, show, login])
   useEffect(() => {
     if (!ready) return
     function route() {
@@ -868,7 +876,7 @@ export default function Workspace({ reports = false, preview = false }) {
                   {currentPanel === 'focus' ? (
                     <FocusPanel focus={focus} net={net} open={inspectNode} />
                   ) : (
-                    <StoredViews storage={storage} save={save} restore={restore} />
+                    <StoredViews key={storage} storage={storage} save={save} restore={restore} />
                   )}
                 </div>
               ) : (

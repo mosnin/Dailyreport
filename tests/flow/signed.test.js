@@ -21,6 +21,7 @@ const queries = [
   "reports:reviewContext",
   "reports:getCalendarData",
   "education:getForDate",
+  "integrations:getUserIntegrations",
   "trackers:getOverview",
   "trackers:getSeries",
   "trackers:getTodayChecklist",

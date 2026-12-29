@@ -212,6 +212,11 @@ describe("Applied IQ study notes", () => {
     const [saved] = await owner.query(api.education.getForDate, { userId, date });
     expect(saved).toMatchObject({ topicId, whatLearned: "Free recall", notes: "Experiment 2", minutes: 14 });
     expect(saved.mastery).toBeUndefined();
+    const shelf = await owner.query(api.education.notebook, { userId });
+    expect(shelf.items).toMatchObject([{id, topicId, snippet:"Free recall", minutes:14}]);
+    expect(shelf.topics).toMatchObject([{topicId, count:1, latest:saved.editedAt}]);
+    await expect(other.query(api.education.notebook, { userId })).rejects.toThrow();
+    expect(await other.query(api.education.notebook, {userId:peerId})).toEqual({items:[],topics:[]});
     await expect(owner.mutation(api.education.log, { ...reading, minutes: 0 })).rejects.toThrow();
     await expect(owner.mutation(api.education.log, { ...reading, whatLearned: "  " })).rejects.toThrow();
   });
@@ -231,6 +236,10 @@ describe("Applied IQ study notes", () => {
     expect(a.more).toBe(true);
     expect(b.more).toBe(false);
     expect(a.items.concat(b.items).map(t => t._id)).toEqual(ids);
+    await owner.mutation(api.education.log, {userId, date, skill:"Other", minutes:5});
+    const shelf = await owner.query(api.education.notebook, { userId });
+    expect(shelf.items.map(note => note.id)).toEqual(ids.slice(0,3));
+    expect(shelf.topics).toMatchObject([{topicId:"probability",count:22}]);
   });
 });
 

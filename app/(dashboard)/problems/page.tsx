@@ -75,7 +75,7 @@ export default function ProblemsPage() {
             Record the problem and a next step in your daily report. Use the same title to collect ideas
             across reports.
           </p>
-          <Link className="rq-text-link mt-3" href="/reports/daily?prompt=4">
+          <Link className="rq-text-link min-h-11 mt-3" href="/reports/daily?prompt=4">
             Open daily report
             <ArrowUpRight />
           </Link>
@@ -194,7 +194,7 @@ export default function ProblemsPage() {
           <ArrowUpRight />
         </Link>
       </section>
-      <Link className="rq-text-link mt-7" href="/patterns">
+      <Link className="rq-text-link min-h-11 mt-7" href="/patterns">
         View patterns
         <ArrowUpRight />
       </Link>

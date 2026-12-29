@@ -1,7 +1,7 @@
 'use client'
 import { Input, Form, Picker } from "@/components/ui/fields";
 import { Pressable } from "@/components/ui/button";
-import { useState, useEffect, useRef } from 'react'
+import { useState, useSyncExternalStore, useRef } from 'react'
 import {
   ChevronRight,
   EyeOff,
@@ -257,26 +257,47 @@ export function Filters({
     </>
   )
 }
+function observeViews(change) {
+  window.addEventListener('storage', change)
+  window.addEventListener('rq:views', change)
+  return () => {
+    window.removeEventListener('storage', change)
+    window.removeEventListener('rq:views', change)
+  }
+}
+function viewsFor(key) {
+  try {
+    return localStorage.getItem(key) ?? '[]'
+  } catch {
+    return null
+  }
+}
+function readViews(raw) {
+  try {
+    const list = JSON.parse(raw)
+    if (Array.isArray(list))
+      return list.filter((v) => typeof v?.name === 'string' && layouts.includes(v?.opt?.layout))
+  } catch {}
+  return null
+}
 export function StoredViews({ storage, save, restore }) {
-  const [items, set] = useState([]),
-    [name, type] = useState(''),
-    [message, say] = useState('')
-  useEffect(() => {
+  const [name, type] = useState(''), [message, say] = useState('')
+  const raw = useSyncExternalStore(observeViews, () => viewsFor(storage), () => '[]')
+  const saved = readViews(raw)
+  const items = saved ?? []
+  const update = (list, status) => {
     try {
-      const saved = JSON.parse(localStorage.getItem(storage) || '[]')
-      if (Array.isArray(saved))
-        set(saved.filter((v) => typeof v?.name === 'string' && layouts.includes(v?.opt?.layout)))
-    } catch {
-      say('Views could not be read in this browser.')
-    }
-  }, [storage])
-  const update = (list) => {
-    try {
+      if (!saved || viewsFor(storage) !== raw) {
+        say('The saved views changed. Check the list and try again.')
+        return false
+      }
       localStorage.setItem(storage, JSON.stringify(list))
-      set(list)
-      say('')
+      window.dispatchEvent(new Event('rq:views'))
+      say(status)
+      return true
     } catch {
       say('This browser could not store the view.')
+      return false
     }
   }
   return (
@@ -289,8 +310,7 @@ export function StoredViews({ storage, save, restore }) {
           if (!name.trim()) return
           if (items.some((item) => item.name === name.trim()))
             return say('Choose a different name for this view.')
-          update([{ name: name.trim(), ...save() }, ...items])
-          type('')
+          if (update([{ name: name.trim(), ...save() }, ...items], 'View saved.')) type('')
         }}
       >
         <label>
@@ -303,11 +323,11 @@ export function StoredViews({ storage, save, restore }) {
             placeholder="Exam review"
           />
         </label>
-        <Pressable type="submit" className="outline" disabled={!name.trim() || items.length >= 80}>
+        <Pressable type="submit" className="outline" disabled={!saved || !name.trim() || items.length >= 80}>
           Save current view
         </Pressable>
       </Form>
-      <p role="status">{message}</p>
+      <p role="status">{!saved ? 'Couldn’t read the saved views on this device.' : items.length >= 80 ? 'Remove a view to save another.' : message}</p>
       {items.map((item) => (
         <div className="row" key={item.name}>
           <Pressable className="line" onClick={() => restore(item)}>
@@ -316,7 +336,7 @@ export function StoredViews({ storage, save, restore }) {
           </Pressable>
           <Btn
             title={'Delete view ' + item.name}
-            onClick={() => update(items.filter((i) => i !== item))}
+            onClick={() => update(items.filter((i) => i !== item), 'View removed.')}
           >
             <X />
           </Btn>
@@ -442,7 +462,7 @@ export function Table({ net, graph, pick }) {
             </tr>
           </thead>
           <tbody>
-            {list.map((n, i) => (
+            {list.map((n) => (
               <tr
                 key={n.id}
                 onClick={() => pick(graph.index.get(n.id))}

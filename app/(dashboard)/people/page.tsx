@@ -44,7 +44,7 @@ export default function PeoplePage() {
           <Users size={24} />
           <h2>Who did you speak with today?</h2>
           <p>Save a name and a note in your daily report. You can find the conversation here later.</p>
-          <Link className="rq-text-link mt-3" href={report(today)}>
+          <Link className="rq-text-link min-h-11 mt-3" href={report(today)}>
             Open daily report
             <ArrowUpRight />
           </Link>
@@ -142,7 +142,7 @@ export default function PeoplePage() {
           )}
         </>
       )}
-      <Link className="rq-text-link mt-7" href="/patterns">
+      <Link className="rq-text-link min-h-11 mt-7" href="/patterns">
         View patterns
         <ArrowUpRight />
       </Link>

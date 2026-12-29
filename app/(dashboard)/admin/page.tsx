@@ -10,7 +10,7 @@ import { useConvexUser } from "@/hooks/useConvexUser";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { toast } from "@/components/ui/notifications";
-import { ShieldAlert, Search, Users, CreditCard, Crown, UserCheck } from "@/components/icons";
+import { ShieldAlert, Search, CreditCard, Crown, UserCheck } from "@/components/icons";
 
 // ── Types ─────────────────────────────────────────────────────────────────
 

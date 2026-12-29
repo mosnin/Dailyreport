@@ -28,7 +28,7 @@ export async function begin(req: Request) {
   const account = await currentAccount();
   if (!account) return result(null, 401);
   if (req.method !== "POST") return result(null, 405);
-  if (!isSameOrigin(req)) return result(null, 403);
+  if (req.headers.get("x-reports-account") !== account.authId || !isSameOrigin(req)) return result(null, 403);
   const parsed = request.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return result(null, 400);
   if (!process.env.COMPOSIO_API_KEY && hostedRecords) return result(null, 503);
@@ -69,7 +69,7 @@ export async function complete(req: Request) {
 export async function sync(req: Request) {
   const account = await currentAccount();
   if (!account) return result(null, 401);
-  if (!isSameOrigin(req)) return result(null, 403);
+  if (req.headers.get("x-reports-account") !== account.authId || !isSameOrigin(req)) return result(null, 403);
   const body = await req.json().catch(() => null);
   if (body && typeof body === "object" && Object.hasOwn(body, "connectionId")) return result(null, 403);
   const parsed = syncRequest.safeParse(body);

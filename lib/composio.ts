@@ -1,7 +1,9 @@
 import { z } from "zod";
+import { fromZonedTime } from "date-fns-tz";
+import { isDay, shiftDay } from "./progress";
 
 const root = "https://backend.composio.dev/api/v3.1";
-export const tools = ["trello", "clickup", "googlecalendar", "gmail"] as const;
+export const tools = ["trello", "clickup", "googlecalendar"] as const;
 export type Toolkit = (typeof tools)[number];
 
 export class Disconnected extends Error {}
@@ -208,14 +210,11 @@ const events = z.object({
     )
     .default([]),
 });
-export async function calendarEvents(
-  key: string,
-  owner: string,
-  id: string,
-  from: string,
-  until: string,
-  timeZone: string,
-) {
+export async function calendarEvents(key: string, owner: string, id: string, date: string, timeZone: string) {
+  if (!isDay(date)) throw Error("Choose a valid date.");
+  const midnight = (d: string) => fromZonedTime(d + "T00:00:00", timeZone).toISOString();
+  const from = midnight(date);
+  const until = midnight(shiftDay(date, 1));
   await verifyConnection(key, owner, "googlecalendar", id);
   const data = await proxy(key, owner, id, "https://www.googleapis.com/calendar/v3/calendars/primary/events", {
     timeMin: from,

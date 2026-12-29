@@ -3,17 +3,20 @@ import { useEffect } from "react";
 import { toast } from "@/components/ui/notifications";
 import type { Toolkit } from "./composio";
 
-export const toolNames: Record<Toolkit, string> = {
+export const toolNames: Record<Toolkit | "gmail" | "asana" | "slack" | "notion", string> = {
   googlecalendar: "Google Calendar",
   gmail: "Gmail",
+  slack: "Slack",
+  asana: "Asana",
+  notion: "Notion",
   trello: "Trello",
   clickup: "ClickUp",
 };
 
-export async function openLink(platform: Toolkit, from: "settings" | "projects") {
+export async function openLink(platform: Toolkit, from: "settings" | "projects", account: string) {
   const response = await fetch("/api/integrations/connect", {
     method: "POST",
-    headers: { "content-type": "application/json" },
+    headers: { "content-type": "application/json", "X-Reports-Account": account },
     body: JSON.stringify({ platform, from }),
   });
   const data = await response.json();

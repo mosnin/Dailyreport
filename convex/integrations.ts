@@ -1,16 +1,11 @@
-import { startLink, verifyConnection, projectList, Disconnected } from "../lib/composio";
+import { calendarEvents, startLink, verifyConnection, projectList, Disconnected } from "../lib/composio";
 import { api, internal } from "./_generated/api";
 import { requireOwner } from "./ownership";
 import { action, internalMutation, internalQuery, mutation, query } from "./_generated/server";
 import { v } from "convex/values";
 
-const TOOL = v.union(
-  v.literal("clickup"),
-  v.literal("trello"),
-  v.literal("googlecalendar"),
-  v.literal("gmail"),
-);
-const PLATFORM = v.union(TOOL, v.literal("slack"), v.literal("notion"), v.literal("asana"));
+const TOOL = v.union(v.literal("clickup"), v.literal("trello"), v.literal("googlecalendar"));
+const PLATFORM = v.union(TOOL, v.literal("gmail"), v.literal("slack"), v.literal("notion"), v.literal("asana"));
 const FROM = v.union(v.literal("settings"), v.literal("projects"));
 const scope = { userId: v.id("users"), platform: TOOL };
 
@@ -194,6 +189,40 @@ export const projects = action({
         projects: items,
       });
       return { status: "ok", ...counts };
+    } catch (e) {
+      return { status: e instanceof Disconnected ? "disconnected" : "unavailable" };
+    }
+  },
+});
+
+// A calendar request is a transient read. Event titles never enter a journal,
+// the search index, or an AI prompt when a user expands this section.
+export const events = action({
+  args: { userId: v.id("users"), date: v.string() },
+  handler: async (
+    ctx,
+    { userId, date },
+  ): Promise<
+    | { status: "disconnected" | "unavailable" }
+    | { status: "ok"; items: { title: string; time: string }[]; zone: string }
+  > => {
+    const actor = await ctx.runQuery(api.users.current, {});
+    if (!actor?.authId || actor._id !== userId) throw Error("Unauthorized");
+    const row = await ctx.runQuery(internal.integrations.getIntegrationByPlatform, {
+      userId,
+      platform: "googlecalendar",
+    });
+    if (!row) return { status: "disconnected" };
+    try {
+      const zone = actor.timezone ?? "UTC";
+      const items = await calendarEvents(
+        process.env.COMPOSIO_API_KEY ?? "",
+        actor.clerkId ?? actor.authId,
+        row.composioConnectionId,
+        date,
+        zone,
+      );
+      return { status: "ok", items, zone };
     } catch (e) {
       return { status: e instanceof Disconnected ? "disconnected" : "unavailable" };
     }

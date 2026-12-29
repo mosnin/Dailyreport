@@ -10,6 +10,7 @@ import { customResponses } from "@/lib/reflection";
 import { useQuery } from "@/lib/report-hooks";
 import { api } from "@/convex/_generated/api";
 import { useConvexUser } from "@/hooks/useConvexUser";
+import { DayEvents } from "@/components/dashboard/DayEvents";
 import { CalendarGrid } from "@/components/dashboard/CalendarGrid";
 import { DailyReportForm } from "@/components/reports/DailyReportForm";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -664,6 +665,7 @@ function CalendarContent() {
                 reportPanel.current?.scrollIntoView({ block: "start" });
             }}
           />
+          <DayEvents key={selectedDate} userId={convexUserId} date={selectedDate} />
         </motion.div>
 
         {/* Report viewer */}

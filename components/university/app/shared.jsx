@@ -1,12 +1,12 @@
 'use client'
-import { useState } from "react";
+import { useState, useCallback } from "react";
+import { useExpectedAccount } from "@/components/AccountBoundary";
 import { ModalPanel } from "@/components/ui/dialog";
 import { Pressable } from "@/components/ui/button";
 import { colors, states } from '../lib/model.mjs'
 import { BarChart } from '@/components/charts/bar-chart'
 import { Bar as Segment } from '@/components/charts/bar'
 import { X } from '@/components/icons'
-import { useEffect } from 'react'
 export const date = (at) =>
   new Date(at).toLocaleDateString('en-US', {
     month: 'short',
@@ -35,8 +35,7 @@ export function Bar({ n }) {
   )
 }
 export function Modal({ title, close, children }) {
-  const [host, setHost] = useState(null)
-  useEffect(() => { setHost(document.querySelector('.university')) }, [])
+  const [host] = useState(() => typeof document !== 'undefined' && document.querySelector('.university'))
   if (!host) return null
   return (
     <ModalPanel className="iq-panel" title={title} close={close} container={host}>
@@ -52,25 +51,23 @@ export function Modal({ title, close, children }) {
     </ModalPanel>
   )
 }
-export function apiPath(path) {
-  return document.querySelector('.university[data-account=reports]')
-    ? path.replace('/api/', '/api/learning/')
-    : path
-}
-export async function api(path, body) {
-  const res = await fetch(
-    apiPath(path),
-    body
-      ? {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(body),
-        }
-      : { cache: 'no-store' },
-  )
-  const data = await res.json()
-  if (!res.ok) throw Error(data.error || data.message || 'Request failed')
-  return data
+export function useLearningRequest() {
+  const account = useExpectedAccount()
+  return useCallback(async (path, body, raw = false, signal) => {
+    const headers = new Headers()
+    if (account) headers.set('X-Reports-Account', account)
+    if (body) headers.set('Content-Type', 'application/json')
+    const res = await fetch(account ? path.replace('/api/', '/api/learning/') : path, {
+      headers,
+      signal,
+      cache: 'no-store',
+      ...(body ? {method:'POST', body: JSON.stringify(body)} : {}),
+    })
+    if (raw) return res
+    const data = await res.json()
+    if (!res.ok) throw Error(data.error || data.message || 'Request failed')
+    return data
+  }, [account])
 }
 export function download(name, value) {
   const a = document.createElement('a')

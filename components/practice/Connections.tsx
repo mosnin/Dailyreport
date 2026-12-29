@@ -1,4 +1,5 @@
 "use client";
+import { useExpectedAccount } from "@/components/AccountBoundary";
 import { useState, Suspense } from "react";
 import { useQuery, useRefreshReports } from "@/lib/report-hooks";
 import { api } from "@/convex/_generated/api";
@@ -13,6 +14,7 @@ import { useSearchParams } from "next/navigation";
 const platforms = ["clickup", "trello"] as const;
 type Platform = (typeof platforms)[number];
 function ImportPanel({ userId }: { userId: Id<"users"> }) {
+  const account = useExpectedAccount();
   const search = useSearchParams();
   const [open, show] = useState(() => platforms.some((p) => p === search.get("connection")));
   const [busy, wait] = useState("");
@@ -26,12 +28,12 @@ function ImportPanel({ userId }: { userId: Id<"users"> }) {
     const name = toolNames[platform];
     try {
       if (!linked) {
-        await openLink(platform, "projects");
+        await openLink(platform, "projects", account);
         return;
       }
       const response = await fetch("/api/integrations/sync", {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: { "content-type": "application/json", "X-Reports-Account": account },
         body: JSON.stringify({ platform }),
       });
       if (response.status === 403) {

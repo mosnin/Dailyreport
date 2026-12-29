@@ -6,8 +6,6 @@ import { internal } from "./_generated/api";
 import { v } from "convex/values";
 import OpenAI from "openai";
 import { calendarEvents } from "../lib/composio";
-import { fromZonedTime } from "date-fns-tz";
-import { isDay, shiftDay } from "../lib/progress";
 import { problemSuggestions, readAnswer, type Answer } from "../lib/insight-answer";
 
 function getOpenAI() {
@@ -1219,26 +1217,14 @@ export const fetchCalendarEventsInternal = internalAction({
     if (!composioApiKey) return [];
 
     const profile = await ctx.runQuery(internal.users.getUserForScheduler, { userId });
-    if (!profile?.externalId || !isDay(date)) return [];
+    if (!profile?.externalId) return [];
     try {
-      const zone = profile.timezone;
-      const midnight = (d: string) => fromZonedTime(d + "T00:00:00", zone).toISOString();
       return await calendarEvents(
-        composioApiKey, profile.externalId, integration.composioConnectionId,
-        midnight(date), midnight(shiftDay(date, 1)), zone,
+        composioApiKey, profile.externalId, integration.composioConnectionId, date, profile.timezone,
       );
     } catch {
       return [];
     }
-  },
-});
-
-// Public action: client calls this to refresh and return today's calendar events.
-export const fetchCalendarEvents = action({
-  args: { userId: v.id("users"), date: v.string() },
-  handler: async (ctx, args): Promise<{ title: string; time: string }[]> => {
-    await requireActionOwner(ctx, args.userId);
-    return ctx.runAction(internal.ai.fetchCalendarEventsInternal, args);
   },
 });
 

@@ -123,7 +123,7 @@ export default function DashboardPage() {
         <BentoCard className="lg:col-span-2 flex flex-col" delay={0.04}>
           <div className="flex items-center justify-between mb-2">
             <h2 className="font-semibold">Last 30 days</h2>
-            <Link href="/analytics" className="text-xs text-muted-foreground hover:text-foreground">
+            <Link href="/analytics" className="rq-text-link min-h-11">
               Details
             </Link>
           </div>
@@ -157,7 +157,7 @@ export default function DashboardPage() {
       <BentoCard delay={0.06}>
         <div className="flex items-center justify-between mb-4">
           <h2 className="font-semibold">Trackers</h2>
-          <Link href="/trackers" className="text-xs text-muted-foreground hover:text-foreground">
+          <Link href="/trackers" className="rq-text-link min-h-11">
             Manage
           </Link>
         </div>

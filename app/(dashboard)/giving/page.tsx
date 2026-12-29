@@ -236,7 +236,7 @@ export default function GivingPage() {
           )}
         </section>
       )}
-      <Link className="rq-text-link mt-7" href="/patterns">
+      <Link className="rq-text-link min-h-11 mt-7" href="/patterns">
         View patterns
         <ArrowUpRight />
       </Link>

@@ -9,11 +9,10 @@ import {
   Check,
   Copy,
   ShieldCheck,
-  Plus,
   ArrowRight,
 } from '@/components/icons'
-import { Bar, Status, date, api, download } from './shared'
-import { states, colors, criteria, passed, score, telemetry, diagram } from '../lib/model.mjs'
+import { Bar, Status, date, useLearningRequest, download } from './shared'
+import { criteria, passed, score, telemetry, diagram } from '../lib/model.mjs'
 import { LineTrend, RadarComparison } from '@/components/charts/Charts'
 import { skills } from '../lib/skills.mjs'
 export function Attempt({ a, open = false }) {
@@ -139,6 +138,7 @@ export function Inspector({ graph, n, pick, user, show, go, read, historical, at
   )
 }
 export function Analytics({ state, root, roots, graph, pick, user, run, busy }) {
+  const api = useLearningRequest()
   const data = telemetry(root?.attempts || state.attempts),
     [sync, setSync] = useState(null)
   const within = (n) => !root || n.path.includes(root.id)
@@ -371,9 +371,9 @@ function CopyText({ text, label }) {
   )
 }
 export function Agents({ user, show, run, refresh, busy, reports }) {
+  const api = useLearningRequest()
   const [token, setToken] = useState('')
-  const [url, set] = useState('')
-  useEffect(() => set(reports ? 'https://applied-iq.vercel.app' : location.origin), [])
+  const url = reports ? 'https://applied-iq.vercel.app' : (typeof location === 'undefined' ? '' : location.origin)
   return (
     <div className="scroll agents">
       <article>
@@ -467,7 +467,7 @@ export function Agents({ user, show, run, refresh, busy, reports }) {
           secret manager.
         </p>
         <pre>
-          export EDUCATE_URL="{url}"{'\n'}node cli.mjs get_workspace{'\n'}node cli.mjs schema
+          export EDUCATE_URL=&quot;{url}&quot;{'\n'}node cli.mjs get_workspace{'\n'}node cli.mjs schema
           create_curriculum{'\n'}node cli.mjs create_curriculum field.json
         </pre>
       </article>
@@ -489,14 +489,13 @@ export function Mermaid({ roots, graph }) {
     [scale, zoom] = useState(1),
     [fitted, autoFit] = useState(true),
     [fit, setFit] = useState(1),
-    [err, error] = useState('')
+    [failedSource, fail] = useState(null)
   const options = roots.flatMap((n) => [n, ...n.children])
   const node = options.find((n) => n.id === id) || roots[0]
   const code = diagram(graph, node.id)
   const ref = useRef()
   useEffect(() => {
     let alive = true
-    error('')
     const host = ref.current
     const viewport = host.parentElement
     host.replaceChildren()
@@ -539,14 +538,12 @@ export function Mermaid({ roots, graph }) {
         })
         const { svg } = await m.render('tree' + crypto.randomUUID().replaceAll('-', ''), code)
         if (alive) {
+          fail(null)
           host.innerHTML = svg
           measure()
         }
       })
-      .catch(
-        () =>
-          alive && error('Diagram too large or unavailable. Export the Mermaid source below.'),
-      )
+      .catch(() => { if (alive) fail(code) })
     return () => {
       alive = false
       observer.disconnect()
@@ -576,7 +573,7 @@ export function Mermaid({ roots, graph }) {
           Mermaid
         </Pressable>
       </div>
-      {err && <p role="alert">{err}</p>}
+      {failedSource === code && <p role="alert">Couldn’t display the diagram. Download the Mermaid file to view it in another editor.</p>}
       <div className="zoomControls">
         <label>
           Scale · {Math.round(factor * 100)}%
