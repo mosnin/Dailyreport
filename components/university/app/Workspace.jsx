@@ -1,6 +1,7 @@
 'use client'
 import { Input } from "@/components/ui/fields";
 import { Pressable } from "@/components/ui/button";
+import { toast } from '@/components/ui/notifications'
 import { Selection } from '@/components/ui/motion'
 import { useId, useMemo, useState, useRef, useEffect, useCallback } from 'react'
 import {
@@ -170,8 +171,7 @@ export default function Workspace({ reports = false, preview = false }) {
   const [modal, open] = useState(''),
     [pop, popup] = useState(''),
     [query, type] = useState('')
-  const [notice, tell] = useState(''),
-    [error, setError] = useState(''),
+  const [error, setError] = useState(''),
     [busy, setBusy] = useState(false)
   const [camera, setCamera] = useState({ version: 0 })
   const menuRef = useRef(null),
@@ -333,11 +333,6 @@ export default function Workspace({ reports = false, preview = false }) {
     const headline = stageRef.current?.querySelector('.iq-page h1')
     headline?.focus({ preventScroll: true })
   }, [ready, topic, field, page, mode])
-  useEffect(() => {
-    if (!notice) return
-    const t = setTimeout(() => tell(''), 5200)
-    return () => clearTimeout(t)
-  }, [notice])
   async function run(fn) {
     if (busy) return
     setBusy(true)
@@ -459,16 +454,25 @@ export default function Workspace({ reports = false, preview = false }) {
         await refresh()
       } catch {
         close()
-        tell('Saved. Reload to see the latest changes.')
+        toast.warning('Changes saved. Reload this page to see them.')
         return
       }
     }
     close()
-    tell(
-      data.graph === 'pending'
-        ? 'Saved. Graph sync pending. Retry in Analytics.'
-        : 'Saved',
-    )
+    const receipt = {
+      connect_nodes: 'Connection saved',
+      create_curriculum: 'Curriculum created',
+      edit_context: 'Page updated',
+      extend_curriculum: 'Curriculum updated',
+      record_assessment: 'Assessment recorded',
+      review_evidence: 'Review saved',
+      set_profile: 'Profile updated',
+    }[name] || 'Changes saved'
+    if (data.graph === 'pending') {
+      toast.warning(receipt + '. Graph sync is still pending. Retry in Mastery.', { duration: 8500 })
+    } else {
+      toast.success(receipt)
+    }
     if (name === 'create_curriculum') go(0, data.entry.data.nodes[0].id, 1)
   }
   const common = {
@@ -486,7 +490,6 @@ export default function Workspace({ reports = false, preview = false }) {
     create,
     run,
     refresh,
-    tell,
     busy,
     write,
     close,
@@ -502,7 +505,7 @@ export default function Workspace({ reports = false, preview = false }) {
   function restore(v) {
     const f = graph.fields.find((n) => n.id === v.field)
     if (v.field && !f) {
-      tell('The saved field is unavailable at this revision.')
+      toast.warning('This field wasn’t available in that version.')
       return
     }
     options({
@@ -932,7 +935,7 @@ export default function Workspace({ reports = false, preview = false }) {
                   run(async () => {
                     await refresh()
                     close()
-                    tell('Record refreshed')
+                    toast.success('Learning history refreshed')
                   })
                 }
               >
@@ -1089,18 +1092,13 @@ export default function Workspace({ reports = false, preview = false }) {
           )}
         </Modal>
       )}
-      {(notice || (error && !modal)) && (
-        <Pressable
-          role="status"
-          className="notice"
-          onClick={() => {
-            tell('')
-            setError('')
-          }}
-        >
-          {error || notice}
-          <X />
-        </Pressable>
+      {error && !modal && (
+        <div className="notice" role="alert">
+          <span>{error}</span>
+          <Pressable type="button" aria-label="Dismiss error" onClick={() => setError('')}>
+            <X />
+          </Pressable>
+        </div>
       )}
     </div>
   )

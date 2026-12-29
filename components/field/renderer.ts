@@ -169,6 +169,7 @@ export function mountField(canvas: HTMLCanvasElement) {
   let drawing = false;
   let stillSize = "";
   let renderer: Renderer | undefined;
+  let deviceRequest: AbortController | undefined;
   const active = () => visible && !controller.signal.aborted && !document.hidden && canvas.clientWidth > 0 && canvas.clientHeight > 0;
   function fallback() {
     renderer?.dispose();
@@ -189,10 +190,20 @@ export function mountField(canvas: HTMLCanvasElement) {
       if (!navigator.gpu || stopped) useStill = true;
       else {
         pending = true;
-        gpu(canvas,controller.signal,fallback).then(created => {
-          if (controller.signal.aborted) created.dispose();
+        // Switching to Still can happen before the adapter responds.
+        // A late device must never replace a static frame or restart motion.
+        const request = new AbortController();
+        deviceRequest = request;
+        gpu(canvas, request.signal, fallback).then(created => {
+          if (request.signal.aborted) created.dispose();
           else renderer = created;
-        }).catch(() => { useStill = true; }).finally(() => { pending = false; refresh(); });
+        }).catch(() => {
+          if (!request.signal.aborted) useStill = true;
+        }).finally(() => {
+          if (deviceRequest !== request) return;
+          pending = false;
+          refresh();
+        });
         return;
       }
     }
@@ -241,6 +252,9 @@ export function mountField(canvas: HTMLCanvasElement) {
   function preference() {
     if (motionOff() === stopped) return;
     stopped = !stopped;
+    deviceRequest?.abort();
+    deviceRequest = undefined;
+    pending = false;
     renderer?.dispose();
     renderer = undefined;
     useStill = false;
@@ -258,6 +272,8 @@ export function mountField(canvas: HTMLCanvasElement) {
   document.addEventListener("visibilitychange",refresh);
   return () => {
     controller.abort();
+    deviceRequest?.abort();
+    deviceRequest = undefined;
     cancelAnimationFrame(frame);
     resize.disconnect();
     observer.disconnect();

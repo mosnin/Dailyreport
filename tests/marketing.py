@@ -84,10 +84,16 @@ def check(engine, mobile, webgl):
         expect(tab.locator("#menu-product a[href='/trackers']")).to_be_visible()
         tab.keyboard.press("Escape")
     if webgl:
+        projected = tab.locator("canvas.rq-journal-dots")
+        first = projected.evaluate("c=>[c.style.transform, c.toDataURL()]") if projected.count() else None
         tab.evaluate("window.scrollTo({top: innerHeight * 1.5, behavior:'instant'})")
         tab.wait_for_timeout(2000)
         shot("scroll")
         assert tab.evaluate("scrollY >= innerHeight")
+        if first:
+            middle = projected.evaluate("c=>[c.style.transform, c.toDataURL()]")
+            assert middle[0] != first[0]  # Motion follows the theme placement.
+            assert middle[1] != first[1]  # A different 3D view of the journal.
     tab.locator("#product").scroll_into_view_if_needed()
     button("I did it alone").click()
     expect(tab.locator("#product")).to_contain_text("Try giving the same directions again next week.")
@@ -121,6 +127,15 @@ def check(engine, mobile, webgl):
     response = tab.goto(urljoin(base, "/welcome"), wait_until="domcontentloaded")
     assert response.ok
     expect(tab.locator("#hero-title")).to_be_visible()
+    if webgl:
+        ready = tab.locator("[data-journal-ready]")
+        expect(ready).to_have_count(1)
+        tab.emulate_media(reduced_motion="reduce")
+        expect(tab.locator("html")).to_have_attribute("data-motion", "still")
+        expect(ready).to_have_count(0)
+        expect(tab.locator(".rq-journal-dots")).to_have_count(0)
+        tab.emulate_media(reduced_motion="no-preference")
+        expect(ready).to_have_count(1)
     assert_public()
     browser.close()
     print("Passed", engine.name, size, "animated" if webgl else "reduced motion", flush=True)

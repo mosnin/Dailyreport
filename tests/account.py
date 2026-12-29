@@ -77,5 +77,31 @@ with sync_playwright() as p:
     form(True, "/learn?layout=Radial#agents", "learning-return")
     page.goto(origin + "/signup", wait_until="domcontentloaded")
     form(True, None, "phone-registration")
+    if engine == "chromium":
+        # Hold the graphics adapter until after the preference changes. The
+        # form and static frame must be ready even if WebGPU never responds.
+        page.set_viewport_size({"width": 1300, "height": 850})
+        page.add_init_script("""{
+            window.devices = 0;
+            Object.defineProperty(navigator, "gpu", {configurable: true, value: {
+              requestAdapter: () => new Promise(resolve => {
+                window.releaseAdapter = () => resolve({
+                  requestDevice() { window.devices++; throw Error("Stale request"); },
+                });
+              }),
+            }});
+        }""")
+        page.emulate_media(reduced_motion="no-preference")
+        page.goto(origin + "/sign-in", wait_until="domcontentloaded")
+        page.wait_for_function("!!window.releaseAdapter")
+        expect(page.locator("input[type=email]").first).to_be_editable()
+        page.emulate_media(reduced_motion="reduce")
+        expect(page.locator(".rq-field").first).to_have_attribute("data-field", "still", timeout=15000)
+        assert page.evaluate("""async () => {
+            window.releaseAdapter();
+            await new Promise(requestAnimationFrame);
+            return window.devices;
+        }""") == 0
+        print("Reduced motion takes priority over a late adapter", flush=True)
     assert not errors, errors
     browser.close()

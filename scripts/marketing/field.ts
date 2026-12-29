@@ -1,6 +1,7 @@
 import { motionOff, observeMotion } from "../../lib/motion-preference";
 import { mountField } from "../../components/field/renderer";
 
+export { createJournal } from "./journal-renderer";
 export { motionOff, observeMotion };
 
 export function start() {

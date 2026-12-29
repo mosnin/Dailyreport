@@ -16,6 +16,16 @@ html,
 body {
   background: #000;
 }
+.rq-journal-dots {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 608px;
+  height: 506px;
+  max-width: none;
+  pointer-events: none;
+  transform-origin: center;
+}
 [data-journal-slot] {
   background: url(./journal.svg) center / min(85vw, 55vh) auto no-repeat;
 }

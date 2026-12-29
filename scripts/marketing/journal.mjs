@@ -108,16 +108,15 @@ export function journal() {
 
 // The WebGL renderer can be unavailable in a web view. Rasterize the same mesh
 // onto the theme's dot grid so loading and reduced-capability displays agree.
-export function journalPrint() {
-  const { positions: p, colors: c, indices: faces } = journal();
-  const cols = 76,
-    rows = 46,
-    size = 8;
+const cols = 76, rows = 46;
+function rasterize(mesh, turn = 0) {
+  const { positions: p, colors: c, indices: faces } = mesh;
+  const ct = Math.cos(turn), st = Math.sin(turn);
   const cells = new Map();
   const v = (i) => {
-    const x = p[i * 3],
+    const x = p[i * 3] * ct + p[i * 3 + 2] * st,
       y = p[i * 3 + 1],
-      z = p[i * 3 + 2];
+      z = p[i * 3 + 2] * ct - p[i * 3] * st;
     return [
       cols / 2 + 30 * (x + z * 0.17 + y * 0.055),
       rows * 0.45 - 22 * (y + z * 0.19 - x * 0.055),
@@ -150,9 +149,33 @@ export function journalPrint() {
           cells.set(key, { x, y, z, tone: a[3] });
       }
   }
-  const dots = [...cells.values()].map(({ x, y, z, tone }) => {
+  const dots = new Uint8Array(cols * rows);
+  for (const { x, y, z, tone } of cells.values()) {
+    if (x < 0 || x >= cols || y < 0 || y >= rows) continue;
     const opacity = Math.max(0.09, Math.min(1, tone * (0.71 + z * 0.75)));
-    return `<rect x="${x * size}" y="${y * 11}" width="5.4" height="7.5" opacity="${opacity.toFixed(2)}"/>`;
+    dots[y * cols + x] = Math.round(opacity * 255);
+  }
+  return dots;
+}
+
+export function journalPrint() {
+  const dots = [];
+  rasterize(journal()).forEach((alpha, index) => {
+    if (!alpha) return;
+    const x = index % cols, y = Math.floor(index / cols);
+    dots.push(`<rect x="${x * 8}" y="${y * 11}" width="5.4" height="7.5" opacity="${(alpha / 255).toFixed(2)}"/>`);
   });
-  return `<svg xmlns="http://www.w3.org/2000/svg" fill="#fff" viewBox="0 0 ${cols * size} ${rows * 11}">${dots.join("")}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" fill="#fff" viewBox="0 0 ${cols * 8} ${rows * 11}">${dots.join("")}</svg>`;
+}
+
+// Project the very same pages at the angles used by the theme. Software
+// renderers can use this tiny depth-tested atlas instead of running a fluid
+// simulation or reprojecting the mesh on the main thread on each scroll.
+export function journalFrames() {
+  const mesh = journal();
+  const views = 17, turn = -0.42;
+  const frames = Array.from({ length: views }, (_, i) =>
+    Buffer.from(rasterize(mesh, turn * i / (views - 1))).toString("base64"),
+  );
+  return { cols, rows, turn, frames };
 }

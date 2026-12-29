@@ -7,7 +7,7 @@ import { createRequire } from "node:module";
 import vm from "node:vm";
 import { build as bundle } from "esbuild";
 import { adapt } from "./adapt.mjs";
-import { journalPrint } from "./journal.mjs";
+import { journalFrames, journalPrint } from "./journal.mjs";
 
 import { getFile } from "./release.mjs";
 
@@ -62,6 +62,7 @@ export async function build() {
   vm.runInContext(server, env, { timeout: 9000 });
   const field = await bundle({
     entryPoints:["scripts/marketing/field.ts"], write:false, bundle:true,
+    define: { JOURNAL_VIEWS: JSON.stringify(journalFrames()) },
     format:"iife", globalName:"reportsMotion", minify:true, target:"es2020", platform:"browser",
   });
   const client = "(()=>{\n" + field.outputFiles[0].text + "\n;" + code + "\n;reportsMotion.start();})();";

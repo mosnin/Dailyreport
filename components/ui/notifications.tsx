@@ -13,7 +13,8 @@ function notify(type: Kind) {
     manager.add({
       title,
       type,
-      timeout: duration ?? (type === "error" ? 8500 : type === "success" ? 2800 : 4800),
+      priority: type === "error" ? "high" : "low",
+      timeout: duration ?? (type === "error" ? 8500 : type === "success" ? 3200 : 5000),
       data: { icon },
     });
   };
@@ -33,7 +34,13 @@ function Notices() {
         {toasts.map((item) => {
           const Icon = icons[item.type as Kind] ?? InfoIcon;
           return (
-            <Toast.Root key={item.id} toast={item} data-kind={item.type} className="rq-notice">
+            <Toast.Root
+              key={item.id}
+              toast={item}
+              data-kind={item.type}
+              className="rq-notice"
+              swipeDirection={["left", "right"]}
+            >
               {/* Keep dynamic SVG outside the subtree measured by Kumo's mutation observer. */}
               <div>
                 {item.data?.icon ?? <Icon />}

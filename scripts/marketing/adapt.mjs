@@ -220,14 +220,32 @@ export function adapt(source) {
       touched.add("introMotion");
       return true;
     }
-    // Skip creating a high-power WebGL renderer when the initial state is
-    // Still. The same journal is rendered as dots in the static SVG slot.
+    // Mount the theme's renderer only when motion is enabled. Re-evaluate
+    // the effect as the app or system preference changes in either direction.
     if (
       fn === "wD" && node.type === "CallExpression" &&
-      node.callee.property?.name === "getContext" && node.arguments[0]?.value === "webgl2"
+      node.arguments[1]?.type === "ArrayExpression" && !node.arguments[1].elements.length &&
+      source.slice(node.start, node.end).includes('getContext("webgl2"')
     ) {
-      replace(node, "(!reportsMotion.motionOff() && " + source.slice(node.start, node.end) + ")");
+      replace(node.arguments[1], "[a]");
+      touched.add("motionRefresh");
+    }
+    if (
+      fn === "wD" && node.type === "ConditionalExpression" &&
+      node.consequent?.callee?.name === "xD" && node.test.right?.callee?.property?.name === "getContext"
+    ) {
+      const text = (part) => source.slice(part.start, part.end);
+      const [canvas, options] = node.consequent.arguments;
+      replace(node, text(node.test.left) + "?reportsMotion.createJournal(" + text(canvas) + "," +
+        text(options) + "," + text(node.test.right.arguments[1]) + ",xD):null");
       touched.add("heroMotion");
+      return true;
+    }
+    // The next section starts less than 160 px below the sticky scene.
+    // Stop its simulation when the last visible pixel has left the viewport.
+    if (fn === "xD" && node.type === "Property" && node.key.name === "rootMargin") {
+      replace(node.value, '"0px"');
+      touched.add("sceneBounds");
       return true;
     }
     // Replace the closing background painter in its existing theme slot.
@@ -366,6 +384,8 @@ export function adapt(source) {
     "NB",
     "UB",
     "heroMotion",
+    "motionRefresh",
+    "sceneBounds",
     "introMotion",
     "pageTone",
     "pageNormal",
