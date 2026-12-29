@@ -558,15 +558,14 @@ export function Line({
 
   const pathRef = useRef<SVGPathElement>(null);
   const hasDashTail = resolveDashTailBounds(dashFromIndex, data.length);
+  const measuredPath = useDataTransitionPath ? animatedPathD : null;
+  const geometry = useMemo(
+    () => [renderData, innerWidth, dashFromIndex, animate, measuredPath],
+    [renderData, innerWidth, dashFromIndex, animate, measuredPath]
+  );
   const { pathLength, pathD } = usePathStrokeMetrics(
     pathRef,
-    [
-      renderData,
-      innerWidth,
-      dashFromIndex,
-      animate,
-      useDataTransitionPath ? animatedPathD : null,
-    ],
+    geometry,
     // Only the dash tail and loading pulse read the metrics; outside the
     // resting "ready" phase keep measuring so a pulse starts on a fresh path.
     hasDashTail || showLoadingPulse || chartPhase !== "ready"

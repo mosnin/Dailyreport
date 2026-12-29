@@ -61,8 +61,8 @@ function useMotionValueApply(
   apply: (v: number) => void
 ) {
   const applyRef = useRef(apply);
-  applyRef.current = apply;
   useIsomorphicLayoutEffect(() => {
+    applyRef.current = apply;
     applyRef.current(value.get());
   });
   useMotionValueEvent(value, "change", (v) => applyRef.current(v));

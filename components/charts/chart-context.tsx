@@ -7,8 +7,8 @@ import {
   scaleLinear,
 } from "d3-scale";
 
-type ScaleLinear<Output, _Input = number> = D3ScaleLinear<Output, Output>;
-type ScaleTime<Output, _Input = Date | number> = D3ScaleTime<Output, Output>;
+type ScaleLinear<Output, Range = Output> = D3ScaleLinear<Range, Output>;
+type ScaleTime<Output, Range = Output> = D3ScaleTime<Range, Output>;
 type ScaleBand<Domain extends { toString(): string }> = D3ScaleBand<Domain>;
 
 import type { Transition } from "motion/react";
@@ -603,10 +603,8 @@ export function useChartStable(): ChartStableContextValue {
 /**
  * Resolves a chart container element to use as a `createPortal` target.
  *
- * The element is kept in state: it is seeded once from the ref (already
- * attached when the chart renders after its container measured), then
- * re-captured after mount. Returns `null` during SSR and when the ref is not
- * attached on the first render.
+ * Capture the element only after a React commit. This also keeps the initial
+ * render consistent with SSR.
  *
  * - Layout effect: when the container is a sibling or ancestor already
  *   attached, the synchronous re-render puts portalled axes and tooltips in
@@ -618,12 +616,7 @@ export function useChartStable(): ChartStableContextValue {
 export function useChartPortalContainer<T extends HTMLElement>(
   containerRef: RefObject<T | null> | undefined
 ): T | null {
-  // Seed from the ref when it is already attached (charts render after their
-  // container measured, so it usually is) — saves a mount re-render of every
-  // portalled axis / tooltip. The effects below stay as the fallback.
-  const [container, setContainer] = useState<T | null>(
-    () => containerRef?.current ?? null
-  );
+  const [container, setContainer] = useState<T | null>(null);
   useIsomorphicLayoutEffect(() => {
     setContainer(containerRef?.current ?? null);
   }, [containerRef]);

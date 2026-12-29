@@ -74,6 +74,7 @@ export function isPointInPolygon(
 }
 
 export interface RadarInteractionController {
+  setActiveListener: (listener: (index: number | null) => void) => void;
   syncActiveIndex: (index: number | null) => void;
   setSwitchDelayMs: (delayMs: number) => void;
   setLockOnPointClick: (enabled: boolean) => void;
@@ -99,6 +100,7 @@ export function createRadarInteractionController({
 }): RadarInteractionController {
   let switchDelayMsCurrent = Math.max(0, switchDelayMs);
   let lockOnPointClickCurrent = lockOnPointClick;
+  let listener = onActiveChange;
   let activeIndex: number | null = null;
   let lockedIndex: number | null = null;
   let pendingIndex: number | null = null;
@@ -128,7 +130,7 @@ export function createRadarInteractionController({
       return;
     }
     activeIndex = next;
-    onActiveChange(next);
+    listener(next);
   }
 
   function scheduleSwitch(index: number) {
@@ -214,6 +216,9 @@ export function createRadarInteractionController({
   }
 
   return {
+    setActiveListener(next) {
+      listener = next;
+    },
     syncActiveIndex(index: number | null) {
       activeIndex = index;
       if (index === null) {

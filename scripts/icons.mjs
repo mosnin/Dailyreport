@@ -4,7 +4,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { brotliDecompressSync } from "node:zlib";
 
-const revision = "0d8e3d284e24e5356d7a84ffde2fa20b337000717670d35bc6a65e98bf6c4e9a";
+const revision = "11b13bfa45eb02236a274a0b13339da6cb25350fbdabc150ef72be9e4f80dfa6";
 const encoded = process.env.REPORTS_ICON_FILE
   ? await readFile(process.env.REPORTS_ICON_FILE, "utf8")
   : process.env.REPORTS_ICON_DRAWINGS;

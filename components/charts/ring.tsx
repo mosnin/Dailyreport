@@ -180,7 +180,10 @@ function useRingParticles({
       };
     },
   });
-  return { frameRef, lead };
+  const bindFrame = useCallback((element: SVGGElement | null) => {
+    frameRef.current = element;
+  }, []);
+  return { bindFrame, lead };
 }
 
 export const Ring = memo(function Ring({
@@ -221,7 +224,7 @@ export const Ring = memo(function Ring({
   const progressFill = fillProp ?? ringData?.fill ?? color;
 
   const progressDelay = (0.6 + index * 0.1) * enterStaggerScale;
-  const particles = useRingParticles({
+  const { bindFrame, lead } = useRingParticles({
     animate,
     // A pattern or gradient has no single colour to give the particles.
     color: progressFill.startsWith("url(") ? color : progressFill,
@@ -232,7 +235,7 @@ export const Ring = memo(function Ring({
   });
   const progressMount = useMountProgress(
     enterTransition,
-    progressDelay + particles.lead,
+    progressDelay + lead,
     `${animationKey}-progress-${index}`
   );
   const progressComplete = useEnterComplete(progressMount);
@@ -348,7 +351,7 @@ export const Ring = memo(function Ring({
 
   if (enterDone) {
     return (
-      <g ref={particles.frameRef}>
+      <g ref={bindFrame}>
         {hitbox}
         <m.g
           animate={{ scale: hoverScale, opacity: layerOpacity }}
@@ -373,7 +376,7 @@ export const Ring = memo(function Ring({
 
   if (!expandComplete) {
     return (
-      <g ref={particles.frameRef}>
+      <g ref={bindFrame}>
         {hitbox}
         <m.g
           pointerEvents="none"
@@ -387,7 +390,7 @@ export const Ring = memo(function Ring({
         </m.g>
         {/* Particles land at the ring's final size and fade on schedule, so
             the solid arc can't wait for the track to finish growing. */}
-        {particles.lead > 0 ? (
+        {lead > 0 ? (
           <g opacity={layerOpacity} pointerEvents="none">
             <RingProgressPath
               animatedProgressPath={animatedProgressPath}
@@ -403,7 +406,7 @@ export const Ring = memo(function Ring({
   }
 
   return (
-    <g ref={particles.frameRef}>
+    <g ref={bindFrame}>
       {hitbox}
       <m.g
         animate={{ scale: hoverScale, opacity: layerOpacity }}
@@ -418,7 +421,7 @@ export const Ring = memo(function Ring({
         <path d={bgPath} fill={ringCssVars.ringBackground} />
         <RingProgressPath
           animatedProgressPath={animatedProgressPath}
-          clipped={particles.lead > 0}
+          clipped={lead > 0}
           color={progressFill}
           progressComplete={progressComplete}
           progressPath={progressPath}

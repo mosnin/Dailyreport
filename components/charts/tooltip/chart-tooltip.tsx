@@ -1,7 +1,7 @@
 "use client";
 
 import { m, useReducedMotion, useSpring } from "motion/react";
-import { type CSSProperties, memo, useEffect, useMemo } from "react";
+import { type CSSProperties, memo, useEffect, useLayoutEffect, useMemo } from "react";
 import { createPortal } from "react-dom";
 import {
   resolveTooltipBoxMotion,
@@ -459,7 +459,7 @@ const ChartTooltipInner = memo(function ChartTooltipInner({
       }
     }
     return rows;
-  }, [tooltipData, lines, tooltipBands, rowsRenderer, nearestPointHover]);
+  }, [tooltipData, lines, tooltipBands, rowsRenderer]);
 
   // One dot per band edge (deduped; edges shared with a `<Line>` use its dot).
   const bandDots = useMemo(() => {
@@ -771,14 +771,10 @@ function DatePillTrackerInner({
       : resolveDatePillVelocity(velocity)
   );
 
-  if (!discreteInteraction) {
-    animatedX.set(xWithMargin);
-  }
-
-  // biome-ignore lint/correctness/useExhaustiveDependencies: we need to jump the animatedX when the visible prop changes
-  useEffect(() => {
-    animatedX.set(xWithMargin);
-  }, [animatedX, visible]);
+  useLayoutEffect(() => {
+    if (!discreteInteraction && visible) animatedX.set(xWithMargin);
+    else animatedX.jump(xWithMargin);
+  }, [animatedX, discreteInteraction, visible, xWithMargin]);
 
   return (
     <m.div

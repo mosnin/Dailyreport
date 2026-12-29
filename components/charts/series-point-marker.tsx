@@ -181,13 +181,15 @@ export function SeriesPointMarker({
     enterEasing,
     enterOffsetY,
   });
-  timingRef.current = {
-    enterBlur,
-    revealDelay,
-    enterDuration,
-    enterEasing,
-    enterOffsetY,
-  };
+  useLayoutEffect(() => {
+    timingRef.current = {
+      enterBlur,
+      revealDelay,
+      enterDuration,
+      enterEasing,
+      enterOffsetY,
+    };
+  });
 
   // Replays per reveal epoch only; the timing is read when it starts.
   useLayoutEffect(() => {

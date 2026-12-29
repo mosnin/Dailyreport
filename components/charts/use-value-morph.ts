@@ -45,13 +45,18 @@ export function useValueMorph(
   const shownRef = useRef<readonly number[]>(targets);
   const prevKeyRef = useRef(key);
   const progress = useMotionValue(1);
-  const [morphing, setMorphing] = useState(false);
   // Read by the effect without restarting it: only new targets start a morph.
-  const optionsRef = useRef({ active: false, durationMs });
-  optionsRef.current = {
-    active: enabled && !reducedMotion && durationMs > 0,
-    durationMs,
-  };
+  const active = enabled && !reducedMotion && durationMs > 0;
+  // Set the binding for this transition before paint. Only completion changes
+  // it asynchronously, so an interrupted tween cannot hide the next one.
+  const [current, setCurrent] = useState({ key, active, morphing: false });
+  if (current.key !== key || current.active !== active) {
+    setCurrent({ key, active, morphing: active && current.key !== key });
+  }
+  const optionsRef = useRef({ targets, durationMs });
+  useLayoutEffect(() => {
+    optionsRef.current = { targets, durationMs };
+  }, [durationMs, targets]);
 
   const values = useTransform(progress, (p) => {
     const next = lerpValues(fromRef.current, toRef.current, p);
@@ -61,30 +66,29 @@ export function useValueMorph(
 
   // Layout effect: the first morph frame is committed before paint, so the
   // new target never flashes ahead of the tween.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: targets are read through `key`
   useLayoutEffect(() => {
-    if (prevKeyRef.current === key) {
+    if (prevKeyRef.current === key && active) {
       return;
     }
     prevKeyRef.current = key;
-    const { active, durationMs: duration } = optionsRef.current;
+    const { targets, durationMs: duration } = optionsRef.current;
     fromRef.current = active ? shownRef.current : targets;
     toRef.current = targets;
     if (!active) {
       shownRef.current = targets;
       progress.jump(1);
-      setMorphing(false);
       return;
     }
     progress.jump(0);
-    setMorphing(true);
     const control = animate(progress, 1, {
       duration: duration / 1000,
       ease: [...DATA_MORPH_EASE],
-      onComplete: () => setMorphing(false),
+      onComplete: () => setCurrent((state) =>
+        state.key === key ? { ...state, morphing: false } : state
+      ),
     });
     return () => control.stop();
-  }, [key, progress]);
+  }, [active, key, progress]);
 
-  return { values, morphing };
+  return { values, morphing: current.morphing };
 }

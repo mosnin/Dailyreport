@@ -32,7 +32,7 @@ interface PathStrokeMetrics {
 const EMPTY_METRICS: PathStrokeMetrics = { pathD: null, pathLength: 0 };
 
 /**
- * Caller passes the references that drive the rendered path (renderData,
+ * Caller memoizes the references that drive the rendered path (renderData,
  * innerWidth, etc.) as `deps`. A stringified summary like
  * `${renderData.length}:${innerWidth}` is *not* safe here — same-length
  * in-place mutations of `renderData` keep the summary identical, so the
@@ -64,7 +64,7 @@ export function usePathStrokeMetrics(
         ? prev
         : { pathD: d, pathLength: len }
     );
-  }, [enabled, ...deps]);
+  }, [enabled, pathRef, deps]);
 
   return metrics;
 }

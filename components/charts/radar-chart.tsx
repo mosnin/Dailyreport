@@ -7,7 +7,7 @@ import {
   type ReactNode,
   useCallback,
   useEffect,
-  useMemo,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
@@ -128,29 +128,28 @@ function RadarChartInner({
     [isControlled, onHoverChange]
   );
 
-  const setHoveredIndexRef = useRef(setHoveredIndex);
-  setHoveredIndexRef.current = setHoveredIndex;
-
   const activeIndexRef = useRef<number | null>(hoveredIndex);
-  activeIndexRef.current = hoveredIndex;
+  useLayoutEffect(() => {
+    activeIndexRef.current = hoveredIndex;
+  });
 
   const svgRef = useRef<SVGSVGElement | null>(null);
 
-  const initialHoverChangeDelayMsRef = useRef(hoverChangeDelayMs);
-  const initialLockOnPointClickRef = useRef(lockOnPointClick);
-
-  const controller = useMemo(
+  const [controller] = useState(
     () =>
       createRadarInteractionController({
-        onActiveChange: (index) => {
-          activeIndexRef.current = index;
-          setHoveredIndexRef.current(index);
-        },
-        switchDelayMs: initialHoverChangeDelayMsRef.current,
-        lockOnPointClick: initialLockOnPointClickRef.current,
-      }),
-    []
+        onActiveChange: setHoveredIndex,
+        switchDelayMs: hoverChangeDelayMs,
+        lockOnPointClick,
+      })
   );
+
+  useLayoutEffect(() => {
+    controller.setActiveListener((index) => {
+      activeIndexRef.current = index;
+      setHoveredIndex(index);
+    });
+  }, [controller, setHoveredIndex]);
 
   useEffect(() => {
     controller.setSwitchDelayMs(hoverChangeDelayMs);
@@ -279,7 +278,9 @@ function RadarChartInner({
     [controller, isPointerInsideActive]
   );
   const onPointClickPropRef = useRef(onPointClickProp);
-  onPointClickPropRef.current = onPointClickProp;
+  useLayoutEffect(() => {
+    onPointClickPropRef.current = onPointClickProp;
+  });
 
   const handlePointClick = useCallback(
     (index: number, metricKey: string) => {

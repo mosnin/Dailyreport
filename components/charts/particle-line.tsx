@@ -6,7 +6,6 @@ import {
   type MotionValue,
   m,
   useMotionValue,
-  useReducedMotion,
   useTransform,
 } from "motion/react";
 import {
@@ -19,6 +18,7 @@ import {
   useState,
 } from "react";
 import { createPortal } from "react-dom";
+import { useHydratedReducedMotion } from "./use-hydrated-reduced-motion";
 import {
   selectIsChartHovering,
   useChartHoverSelector,
@@ -2259,13 +2259,6 @@ function isDarkSurface(element: HTMLElement): boolean {
   return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255 > 0.5;
 }
 
-function prefersReducedMotion(): boolean {
-  return (
-    typeof window !== "undefined" &&
-    window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true
-  );
-}
-
 /* -------------------------------------------------------------------------- */
 /* SVG hand-off                                                               */
 /* -------------------------------------------------------------------------- */
@@ -2521,9 +2514,12 @@ export function ParticleLine({
   const [webglUnavailable, setWebglUnavailable] = useState(false);
   /** WebGL while revealing / transitioning; a plain SVG line at rest. */
   const [requestedPhase, setPhase] = useState<"webgl" | "svg">("webgl");
-  const phase = webglUnavailable ? "svg" : requestedPhase;
+  const particlesEnabled = !(useHydratedReducedMotion() || webglUnavailable);
+  const phase = particlesEnabled ? requestedPhase : "svg";
   const phaseRef = useRef(phase);
-  phaseRef.current = phase;
+  useLayoutEffect(() => {
+    phaseRef.current = phase;
+  });
   /**
    * The canvas (and its compiled shaders) outlives each animation by
    * GL_KEEP_ALIVE_MS, so back-to-back data changes start instantly instead of
@@ -2533,10 +2529,12 @@ export function ParticleLine({
   /** Canvas stays up while a segment is dragged or its particles are landing. */
   const [swarmLive, setSwarmLive] = useState(false);
   const canvasMounted =
-    !webglUnavailable && (phase === "webgl" || glWarm || swarmLive);
+    particlesEnabled && (phase === "webgl" || glWarm || swarmLive);
   const [play, setPlay] = useState<Play>({ kind: "reveal", id: 0 });
   const playRef = useRef(play);
-  playRef.current = play;
+  useLayoutEffect(() => {
+    playRef.current = play;
+  });
   const uniqueId = useId().replace(/:/g, "");
   const gradientId = `particle-line-${uniqueId}`;
   const glowFilterId = `${gradientId}-glow`;
@@ -2548,7 +2546,6 @@ export function ParticleLine({
 
   const preset = EFFECTS[effect];
   const morph = resolveTransition(transition);
-  const particlesEnabled = !(useReducedMotion() || webglUnavailable);
   const segmentSettings = particlesEnabled ? resolveSegment(segment) : null;
   const segmentOn = segmentSettings !== null;
   const duration = durationProp ?? animationDuration;
@@ -2576,7 +2573,9 @@ export function ParticleLine({
     ease,
   };
   const settingsRef = useRef(settings);
-  settingsRef.current = settings;
+  useLayoutEffect(() => {
+    settingsRef.current = settings;
+  });
   const isMorph = play.kind === "morph";
   const morphDuration = morph ? morph.duration : 0;
   const morphDensity = morph ? morph.density : 0;
@@ -2607,7 +2606,9 @@ export function ParticleLine({
     return () => controls.stop();
   }, [hoverActive, hoverAmount]);
   const hoverRef = useRef({ fadeLength, dimOpacity, marginLeft: margin.left });
-  hoverRef.current = { fadeLength, dimOpacity, marginLeft: margin.left };
+  useLayoutEffect(() => {
+    hoverRef.current = { fadeLength, dimOpacity, marginLeft: margin.left };
+  });
   const animatingRef = useRef(false);
 
   const getX = useCallback(
@@ -2647,7 +2648,9 @@ export function ParticleLine({
   /** Set when a transition is queued; cleared once its clock starts. */
   const morphPendingRef = useRef(false);
   const marginTopRef = useRef(margin.top);
-  marginTopRef.current = margin.top;
+  useLayoutEffect(() => {
+    marginTopRef.current = margin.top;
+  });
   // While the line is particles, the tooltip's hover dots ride the same eased
   // path as the swarm's centre (old line → new line, per x) instead of the new
   // value on the scale — so they never jump ahead of the line or lag the axis.
@@ -2689,11 +2692,14 @@ export function ParticleLine({
 
   // Plain morph: the hover dots read y off the path as drawn, so they stay on
   // the line while it holds for, then follows, the y-domain tween.
-  const plainPolyRef = useRef<number[] | null>(null);
-  plainPolyRef.current = useMemo(
+  const plainPolyline = useMemo(
     () => (morphOn ? null : flattenPath(plainPathD)),
     [morphOn, plainPathD]
   );
+  const plainPolyRef = useRef(plainPolyline);
+  useLayoutEffect(() => {
+    plainPolyRef.current = plainPolyline;
+  }, [plainPolyline]);
   const resolvePlainY = useCallback((_index: number, x: number) => {
     const poly = plainPolyRef.current;
     return poly ? yOnPolyline(poly, x) : undefined;
@@ -2779,10 +2785,12 @@ export function ParticleLine({
     seen: { start: 0, end: 0 },
   });
   const swarmTimingRef = useRef({ lift: 450, land: 800 });
-  swarmTimingRef.current = {
-    lift: segmentSettings?.liftDuration ?? 450,
-    land: segmentSettings?.landDuration ?? 800,
-  };
+  useLayoutEffect(() => {
+    swarmTimingRef.current = {
+      lift: segmentSettings?.liftDuration ?? 450,
+      land: segmentSettings?.landDuration ?? 800,
+    };
+  });
   const swarmGeometryRef = useRef<{
     renderer: Renderer | null;
     samples: LineSamples | null;
@@ -2790,7 +2798,9 @@ export function ParticleLine({
   }>({ renderer: null, samples: null, key: "" });
   const swarmDensity = segmentSettings?.density ?? 0;
   const plotFloorRef = useRef(margin.top + innerHeight);
-  plotFloorRef.current = margin.top + innerHeight;
+  useLayoutEffect(() => {
+    plotFloorRef.current = margin.top + innerHeight;
+  });
 
   useEffect(() => {
     if (!(hoverStore && segmentOn)) {
@@ -2964,16 +2974,15 @@ export function ParticleLine({
   }, [dataKey, morphOn, morphing, resolvePlainY, seriesY]);
   useEffect(() => () => seriesY?.set(dataKey, null), [dataKey, seriesY]);
 
-  const canvasActive = phase === "webgl" || swarmLive;
+  const canvasActive = particlesEnabled && (phase === "webgl" || swarmLive);
+  // On a replay, retain the context for the quiet interval after it ends.
+  if (canvasActive && !glWarm) setGlWarm(true);
   useEffect(() => {
-    if (canvasActive) {
-      setGlWarm(true);
-      return;
-    }
+    if (canvasActive || !particlesEnabled) return;
     rendererRef.current?.clear();
     const timer = window.setTimeout(() => setGlWarm(false), GL_KEEP_ALIVE_MS);
     return () => window.clearTimeout(timer);
-  }, [canvasActive]);
+  }, [canvasActive, particlesEnabled]);
 
   // Clock starts once per reveal / transition, before its first frame is drawn.
   const startedRef = useRef<Play | null>(null);
@@ -3107,6 +3116,7 @@ export function ParticleLine({
     drawAt,
     halfWidth,
     narrowHalfWidth,
+    plotBox,
     height,
     innerWidth,
     lineD,
@@ -3126,11 +3136,7 @@ export function ParticleLine({
     if (!canvasReady) {
       return;
     }
-    if (prefersReducedMotion()) {
-      startRef.current = Number.NEGATIVE_INFINITY;
-      setPhase("svg");
-      return;
-    }
+    if (!particlesEnabled) return;
     startPlay();
     animatingRef.current = true;
     let frame = 0;
@@ -3149,7 +3155,7 @@ export function ParticleLine({
       cancelAnimationFrame(frame);
       animatingRef.current = false;
     };
-  }, [canvasReady, currentTime, drawAt, effect, play, startPlay, stopAt]);
+  }, [canvasReady, currentTime, drawAt, effect, particlesEnabled, play, startPlay, stopAt]);
 
   // Replay: bring the canvas back for the reveal.
   const lastEpochRef = useRef(revealEpoch);
@@ -3229,7 +3235,7 @@ export function ParticleLine({
   // Hold the old SVG line until the transition canvas has its first frame.
   const holdOld = isMorph && phase === "webgl" && !canvasReady;
   // While the segment swarm owns a resting line, the canvas draws it.
-  const swarmShowing = swarmLive && canvasReady;
+  const swarmShowing = particlesEnabled && swarmLive && canvasReady;
   const showSvg = (phase === "svg" && !swarmShowing) || holdOld;
   let svgD = lineD;
   if (holdOld && play.kind === "morph") {
