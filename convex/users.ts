@@ -223,15 +223,15 @@ export const migrateLifelongGoals = mutation({
       )
       .collect();
 
-    const now = Date.now();
+    // Keep original identifiers, links, completion and dates available for
+    // exports. Legacy entries are excluded from active goals and analytics.
     for (const g of lifelong) {
       await ctx.db.insert("dreams", {
         userId: args.userId,
         category: "other",
         title: g.title,
-        createdAt: now,
+        createdAt: g.createdAt,
       });
-      await ctx.db.delete(g._id);
     }
 
     await ctx.db.patch(args.userId, { lifelongMigrated: true });
@@ -246,15 +246,24 @@ export const updateStyles = mutation({
     affirmationCustomInstructions: v.optional(v.string()),
     visualizationStyle: v.optional(v.string()),
     visualizationCustomInstructions: v.optional(v.string()),
+    expected: v.optional(v.object({
+      affirmationStyle:v.string(),
+      affirmationCustomInstructions:v.string(),
+      visualizationStyle:v.string(),
+      visualizationCustomInstructions:v.string(),
+    })),
   },
   handler: async (ctx, args) => {
-    await requireOwner(ctx, args.userId);
-    await ctx.db.patch(args.userId, {
-      affirmationStyle: args.affirmationStyle,
-      affirmationCustomInstructions: args.affirmationCustomInstructions,
-      visualizationStyle: args.visualizationStyle,
-      visualizationCustomInstructions: args.visualizationCustomInstructions,
-    });
+    const current=await requireOwner(ctx, args.userId);
+    const {userId,expected,...patch}=args;
+    if (expected && (
+      (current.affirmationStyle ?? "grateful") !== expected.affirmationStyle ||
+      (current.visualizationStyle ?? "cinematic") !== expected.visualizationStyle ||
+      (current.affirmationCustomInstructions ?? "") !== expected.affirmationCustomInstructions ||
+      (current.visualizationCustomInstructions ?? "") !== expected.visualizationCustomInstructions
+    )) throw Error("Style preferences changed elsewhere.");
+    // A preset can be tried without throwing away the custom prompt.
+    await ctx.db.patch(userId,patch);
   },
 });
 

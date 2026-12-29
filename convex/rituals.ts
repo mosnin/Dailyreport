@@ -147,13 +147,25 @@ export const getCalendarData = query({
       .withIndex("by_user_date", (q) => q.eq("userId", userId).gte("date", startDate).lt("date", nextMonth))
       .collect();
 
-    const result: Record<string, { total: number; completed: number }> = {};
+    const result: Record<string, { total: number; completed: number; practice?: boolean }> = {};
     for (const log of logs) {
       result[log.date] = {
         total: log.items?.length ?? Math.max(totalRituals, log.completedIds.length),
         completed: log.completedIds.length,
       };
     }
+    const [rounds, scenes] = await Promise.all([
+      ctx.db.query("affirmationSessions").withIndex("by_user_date", q =>
+        q.eq("userId", userId).gte("date", startDate).lt("date", nextMonth)).collect(),
+      ctx.db.query("visualizations").withIndex("by_user_date", q =>
+        q.eq("userId", userId).gte("date", startDate).lt("date", nextMonth)).collect(),
+    ]);
+    const mark = (day: string) => {
+      const recorded = result[day] ?? {total: 0, completed: 0};
+      result[day] = {...recorded, practice: true};
+    };
+    for (const r of rounds) if (r.rounds > 0) mark(r.date);
+    for (const r of scenes) if (r.completedIndexes.length || r.rehearsals?.length) mark(r.date);
     return result;
   },
 });

@@ -361,13 +361,33 @@ function RitualLogView({ userId, date }: { userId: Id<"users">; date: string }) 
   const rituals = useQuery(api.rituals.list, { userId });
   const log = useQuery(api.rituals.getLog, { userId, date });
   const session = useQuery(api.affirmations.getTodaySession, { userId, date });
+  const visuals = useQuery(api.visualizations.getForDate, { userId, date });
   const rounds = session?.rounds ?? 0;
-  const practice =
-    rounds > 0 ? (
-      <p className="text-sm">{rounds === 1 ? "1 affirmation round" : rounds + " affirmation rounds"}</p>
-    ) : null;
+  const count = (visuals?.rehearsals?.length ?? 0) + (visuals?.completedIndexes.length ?? 0);
+  const practice = (
+    <>
+      {rounds > 0 && (
+        <p className="text-sm">{rounds === 1 ? "1 affirmation round" : rounds + " affirmation rounds"}</p>
+      )}
+      {count > 0 && (
+        <details className="text-sm">
+          <summary className="cursor-pointer py-3">
+            {count === 1 ? "1 visualization" : count + " visualizations"}
+          </summary>
+          <ul className="grid gap-2 pb-3 text-muted-foreground">
+            {visuals?.rehearsals?.map((r) => (
+              <li key={r.dreamId}>{r.title}</li>
+            ))}
+            {visuals?.completedIndexes.map((i) => (
+              <li key={i}>{visuals.scenarios[i]?.title}</li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </>
+  );
 
-  if (rituals === undefined || log === undefined) {
+  if (rituals === undefined || log === undefined || session === undefined || visuals === undefined) {
     return (
       <div className="space-y-3">
         {[1, 2, 3].map((i) => (
@@ -382,7 +402,9 @@ function RitualLogView({ userId, date }: { userId: Id<"users">; date: string }) 
     return (
       <div className="flex flex-col items-center justify-center py-16 text-center gap-3">
         {practice}
-        <p className="text-sm text-muted-foreground">No rituals set up yet.</p>
+        {!count && !rounds && (
+          <p className="text-sm text-muted-foreground">No practice recorded for this day.</p>
+        )}
         <Link className="rq-text-link min-h-11" href="/rituals">
           Add a ritual
           <ArrowUpRight />
@@ -475,7 +497,7 @@ const tabs = [
   { value: "daily", label: "Daily" },
   { value: "weekly", label: "Weekly" },
   { value: "study", label: "Study" },
-  { value: "rituals", label: "Rituals" },
+  { value: "rituals", label: "Practice" },
 ] as const;
 type Tab = (typeof tabs)[number]["value"];
 function ReportPanel({

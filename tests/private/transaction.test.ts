@@ -268,3 +268,28 @@ test("links an owned practice item, study note and project without exposing them
   await assert.rejects(queries(secondary,refs.slice(0,1)));
   await assert.rejects(queries(secondary,refs.slice(2,3)));
 });
+
+test("keeps private practice snapshots, history markers and writing preferences under one account", async () => {
+  const userId = "originalA", date = "2025-01-08", title = "Play a recital";
+  const dreamId = await write(primary, {name:"dreams:add", args:{userId, title, category:"other"}}, "mutation");
+  const practice = {name:"visualizations:rehearse", args:{userId, date, dreamId, expectedTitle:title}};
+  await assert.rejects(write(secondary,practice,"mutation"));
+  await write(primary,practice,"mutation");
+  await write(primary,practice,"mutation");
+  await write(primary,{name:"users:updateStyles",args:{userId,visualizationStyle:"narrative"}},"mutation");
+  await write(primary,{name:"dreams:updateTitle",args:{dreamId,title:"Second recital",expectedTitle:title}},"mutation");
+  const refs = [
+    {name:"visualizations:getForDate",args:{userId,date}},
+    {name:"rituals:getCalendarData",args:{userId,year:2025,month:0}},
+    {name:"aiInternal:inspirationContext",args:{userId,today:date}},
+    {name:"users:current",args:{}},
+  ];
+  const [scene,calendar,reading,settings]=await queries(primary,refs) as [
+    {rehearsals:unknown[]},Record<string,{practice?:boolean}>,{dates:string[]},{visualizationStyle:string}
+  ];
+  assert.deepEqual(scene.rehearsals,[{dreamId,title}]);
+  assert(calendar[date].practice);
+  assert.deepEqual(reading.dates,[]);
+  assert.equal(settings.visualizationStyle,"narrative");
+  await assert.rejects(queries(secondary,[refs[2]]));
+});

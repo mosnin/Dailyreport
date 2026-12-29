@@ -98,8 +98,7 @@ export const getAnalytics = query({
         if (reportMap.has(dateStr)) reportCount++;
         if ((affirmMap.get(dateStr) ?? 0) >= 5) affirmCount++;
         const viz = vizMap.get(dateStr);
-        if (viz && viz.scenarios.length > 0 && viz.completedIndexes.length >= viz.scenarios.length)
-          vizCount++;
+        if (viz?.rehearsals?.length || viz?.completedIndexes.length) vizCount++;
       }
 
       weeklyData.push({
@@ -282,7 +281,7 @@ export const activity = query({
     }
     for (const r of rituals) if (r.completedIds.length) activity(r.date).practice = true;
     for (const r of affirmations) if (r.rounds > 0) activity(r.date).practice = true;
-    for (const r of visualizations) if (r.completedIndexes.length) activity(r.date).practice = true;
+    for (const r of visualizations) if (r.completedIndexes.length || r.rehearsals?.length) activity(r.date).practice = true;
     const previous = (await prior).filter(isDay).sort().at(-1) ?? null;
     return { days:[...days.values()].sort((a,b) => a.date.localeCompare(b.date)), previous };
   },

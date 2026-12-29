@@ -1,236 +1,168 @@
 "use client";
 
-import { Confirm } from "@/components/ui/confirm";
-import { Pressable } from "@/components/ui/button";
+import Link from "next/link";
 import { useState } from "react";
-import { useQuery, useAction } from "@/lib/report-hooks";
-import { api } from "@/convex/_generated/api";
+import { format, parseISO } from "date-fns";
+import { useAction, useQuery } from "@/lib/report-hooks";
 import { useConvexUser } from "@/hooks/useConvexUser";
+import { api } from "@/convex/_generated/api";
+import type { Doc, Id } from "@/convex/_generated/dataModel";
+import { Button } from "@/components/ui/button";
+import { Confirm } from "@/components/ui/confirm";
+import { Picker } from "@/components/ui/fields";
 import { Skeleton } from "@/components/ui/skeleton";
-import { cn, todayString } from "@/lib/utils";
 import { toast } from "@/components/ui/notifications";
-import { motion, AnimatePresence } from "motion/react";
-import { fadeUp, listVariants, itemVariants } from "@/lib/motion";
 import { PageHeader } from "@/components/bento/PageHeader";
+import { BentoCard } from "@/components/bento/BentoCard";
+import { ArrowUpRight, ChevronDown } from "@/components/icons";
+import { todayString } from "@/lib/utils";
 
-// ── Principle badge colors ────────────────────────────────────────────────
-
-const PRINCIPLE_COLORS: Record<string, string> = {
-  "Focus":       "bg-neutral-200/10 text-neutral-200 dark:text-neutral-200",
-  "Momentum":    "bg-primary/10 text-primary dark:text-primary",
-  "Resilience":  "bg-neutral-300/10 text-neutral-300 dark:text-neutral-300",
-  "Perspective": "bg-neutral-200/10 text-neutral-200 dark:text-neutral-200",
-  "Discipline":  "bg-neutral-300/10 text-neutral-300 dark:text-neutral-300",
-  "Relationships": "bg-primary/10 text-primary dark:text-primary",
-  "Energy":      "bg-neutral-200/10 text-neutral-200 dark:text-neutral-200",
-  "Clarity":     "bg-primary/10 text-primary dark:text-primary",
-  "Courage":     "bg-neutral-200/10 text-neutral-200 dark:text-neutral-200",
-  "Growth":      "bg-primary/10 text-primary dark:text-primary",
-};
-
-function PrincipleBadge({ principle, inverted }: { principle: string; inverted?: boolean }) {
-  const cls = inverted
-    ? "bg-background/15 text-background"
-    : (PRINCIPLE_COLORS[principle] ?? "bg-muted text-muted-foreground");
+const dateLabel = (v: string) => format(parseISO(v), "MMM d, yyyy");
+function Stories({ items }: { items: Doc<"inspirations">["stories"] }) {
   return (
-    <span className={cn("text-[11px] font-semibold px-2 py-0.5 rounded-full", cls)}>
-      {principle}
-    </span>
-  );
-}
-
-// ── Featured card (index === 0) ───────────────────────────────────────────
-
-function FeaturedCard({ story }: { story: { title: string; principle: string; story: string } }) {
-  return (
-    <motion.div
-      variants={itemVariants}
-      className="rounded-2xl bg-foreground text-background p-7 space-y-4"
-    >
-      <PrincipleBadge principle={story.principle} inverted />
-      <p className="font-heading text-[1.35rem] font-semibold leading-snug">{story.title}</p>
-      <p className="text-sm leading-[1.9] text-background/75 whitespace-pre-line">{story.story}</p>
-    </motion.div>
-  );
-}
-
-// ── Compact story card (index >= 1) ──────────────────────────────────────
-
-function StoryCard({
-  story,
-  index,
-}: {
-  story: { title: string; principle: string; story: string };
-  index: number;
-}) {
-  const [expanded, setExpanded] = useState(false);
-
-  return (
-    <motion.div variants={itemVariants} className="rounded-xl border border-border bg-card overflow-hidden">
-      <Pressable
-        onClick={() => setExpanded((v) => !v)}
-        className="w-full text-left px-4 py-3.5 hover:bg-muted/30 transition-colors"
-      >
-        <div className="flex items-center gap-3">
-          <div className="flex-1 min-w-0">
-            <div className="flex items-center gap-2 mb-1">
-              <PrincipleBadge principle={story.principle} />
-            </div>
-            <p className="font-medium text-sm leading-snug">{story.title}</p>
-          </div>
-          <span className="text-xs text-muted-foreground shrink-0">{expanded ? "Hide" : "Read"}</span>
-        </div>
-      </Pressable>
-
-      <AnimatePresence>
-        {expanded && (
-          <motion.div
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: "auto", opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
-            transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
-            className="overflow-hidden"
-          >
-            <div className="px-4 pb-4 pt-1 border-t border-border/50">
-              <p className="text-sm leading-[1.8] text-foreground/85 whitespace-pre-line">
-                {story.story}
-              </p>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </motion.div>
-  );
-}
-
-// ── Skeleton cards ────────────────────────────────────────────────────────
-
-function StorySkeleton({ index }: { index: number }) {
-  if (index === 0) {
-    return (
-      <div className="rounded-2xl bg-muted/60 min-h-[180px] p-7 space-y-4">
-        <Skeleton className="h-5 w-1/4 rounded-full" />
-        <Skeleton className="h-6 w-3/4" />
-        <div className="space-y-2 pt-1">
-          <Skeleton className="h-4 w-full" />
-          <Skeleton className="h-4 w-full" />
-          <Skeleton className="h-4 w-5/6" />
-          <Skeleton className="h-4 w-full" />
-          <Skeleton className="h-4 w-4/5" />
-        </div>
-      </div>
-    );
-  }
-  return (
-    <div className="rounded-xl border border-border bg-card px-4 py-3.5 space-y-2">
-      <Skeleton className="h-4 w-1/4 rounded-full" />
-      <Skeleton className="h-4 w-2/3" />
+    <div className="rq-stories grid gap-3">
+      {items.map(({ principle, title, story }, i) => (
+        <details key={i} open={i === 0}>
+          <summary>
+            <span>
+              <span className="rq-label">{principle}</span>
+              <span>{title}</span>
+            </span>
+            <ChevronDown size={18} />
+          </summary>
+          <p>{story}</p>
+        </details>
+      ))}
     </div>
   );
 }
 
-// ── Main page ─────────────────────────────────────────────────────────────
-
-export default function InspirationPage() {
-  const { convexUserId, isLoading } = useConvexUser();
-  const today = todayString();
-
-  const existing = useQuery(
-    api.aiInternal.getInspirationForDatePublic,
-    convexUserId ? { userId: convexUserId, date: today } : "skip"
-  );
-
-  const generateInspirations = useAction(api.ai.generateInspirations);
-
-  const [generating, setGenerating] = useState(false);
-  const [stories, setStories] = useState<{ title: string; principle: string; story: string }[] | null>(null);
-
-  async function handleRegenerate() {
-    if (!convexUserId || generating) return;
-    setGenerating(true);
+function Reading({ userId, today }: { userId: Id<"users">; today: string }) {
+  const [day, select] = useState(today);
+  const history = useQuery(api.aiInternal.inspirationContext, { userId, today });
+  const source = useQuery(api.aiInternal.getInspirationForDatePublic, { userId, date: day });
+  const create = useAction(api.ai.generateInspirations);
+  const [busy, wait] = useState(false);
+  const [error, fail] = useState("");
+  const current = day === today;
+  const posted = source?.stories ?? [];
+  const previous = history?.past;
+  async function request() {
+    if (busy || !current || source === undefined) return;
+    wait(true);
+    fail("");
     try {
-      const result = await generateInspirations({ userId: convexUserId, force: !!existing, date:today });
-      if (Array.isArray(result) && result.length > 0) {
-        setStories(result);
-        toast.success("Stories saved.");
-      } else { toast.error("Couldn’t create stories. Try again later."); }
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : "Generation failed.";
-      toast.error(msg.includes("Daily limit") ? msg : "Generation failed. Try again later.");
+      const result = await create({ userId, force: !!posted.length, date: today });
+      if (!Array.isArray(result) || !result.length) throw Error();
+      toast.success("Stories saved.");
+    } catch {
+      fail("Couldn’t create new stories. Try again later.");
     } finally {
-      setGenerating(false);
+      wait(false);
     }
   }
-
-  if (isLoading || !convexUserId || existing === undefined) {
-    return (
-      <div className="max-w-xl space-y-4">
-        <Skeleton className="h-8 w-52" />
-        <Skeleton className="h-4 w-64" />
-        {[0, 1, 2, 3, 4].map((i) => <StorySkeleton key={i} index={i} />)}
-      </div>
-    );
-  }
-
-  const displayStories = stories ?? (existing?.stories ?? null);
-  const showSkeletons = generating && !displayStories;
-
   return (
-    <div className="max-w-xl mx-auto space-y-6">
-      {/* Header */}
+    <div className="rq-reflect max-w-2xl mx-auto space-y-5">
       <PageHeader
-        eyebrow="Practice"
         title="Inspiration"
-        subtitle="Short stories for today’s practice."
+        eyebrow={dateLabel(day)}
+        action={
+          <Link href="/reports/daily" className="rq-text-link min-h-11">
+            Daily report
+            <ArrowUpRight />
+          </Link>
+        }
       />
-      <div className="rq-review-choice">
-        <p>Share recent activity, energy notes, goals and problems with OpenAI to create stories for today.</p>
-        {displayStories?.length ? <Confirm title="Replace today’s stories?"
-          detail="You’ll get a new set for today. You won’t be able to reopen the current set."
-          action="Replace stories" disabled={generating} onConfirm={handleRegenerate} className="rq-text-link">
-          {generating ? "Creating…" : "Replace stories"}
-        </Confirm> : <Pressable onClick={handleRegenerate} disabled={generating} className="rq-primary-link">
-          {generating ? "Creating…" : "Create stories"}
-        </Pressable>}
-      </div>
-
-      {/* Content */}
-      {showSkeletons ? (
-        <>
-          <div className="text-sm text-muted-foreground animate-pulse text-center py-2">
-            Creating stories…
-          </div>
-          {[0, 1, 2, 3, 4].map((i) => <StorySkeleton key={i} index={i} />)}
-        </>
-      ) : displayStories && displayStories.length > 0 ? (
-        <motion.div
-          className="space-y-3"
-          variants={listVariants}
-          initial="hidden"
-          animate="visible"
-        >
-          {/* Featured first card */}
-          {displayStories.length > 0 && (
-            <FeaturedCard story={displayStories[0]} />
-          )}
-
-          {/* Rest as compact list */}
-          {displayStories.length > 1 && (
-            <div className="space-y-2">
-              {displayStories.slice(1).map((story, i) => (
-                <StoryCard key={i} story={story} index={i + 1} />
+      {!!history?.dates.length && (
+        <div className="rq-entry">
+          <label>
+            Saved stories
+            <Picker
+              value={day}
+              onChange={(e) => {
+                select(e.target.value);
+                fail("");
+              }}
+              disabled={busy}
+            >
+              <option value={today}>Today</option>
+              {history.dates.map((date) => (
+                <option key={date} value={date}>
+                  {dateLabel(date)}
+                </option>
               ))}
-            </div>
+            </Picker>
+          </label>
+        </div>
+      )}
+      {source === undefined || !history ? (
+        <Skeleton className="h-52 w-full" />
+      ) : posted.length ? (
+        <Stories key={day + "-" + source?.generatedAt} items={posted} />
+      ) : current ? (
+        <BentoCard className="rq-memory">
+          {previous ? (
+            <>
+              <h2>From your report on {dateLabel(previous.date)}</h2>
+              <blockquote>{previous.text}</blockquote>
+              <p>What helped you then that you could try again today?</p>
+              <Link
+                href={"/calendar?date=" + previous.date + "&view=daily"}
+                className="rq-text-link min-h-11"
+              >
+                Read report
+                <ArrowUpRight />
+              </Link>
+            </>
+          ) : (
+            <>
+              <h2>What made a hard task easier last time?</h2>
+              <p>Recall a small change you made. Write down where you could use it again.</p>
+              <Link href="/reports/daily" className="rq-text-link min-h-11">
+                Write in today’s report
+                <ArrowUpRight />
+              </Link>
+            </>
           )}
-
-        </motion.div>
-      ) : !generating ? (
-        <motion.div {...fadeUp(0.1)} className="text-center py-16 space-y-4">
-          <div>
-            <p className="font-semibold">No stories yet</p>
-          </div>
-        </motion.div>
-      ) : null}
+        </BentoCard>
+      ) : (
+        <p role="status">No saved stories for this date.</p>
+      )}
+      {current && source !== undefined && (
+        <div className="rq-review-choice">
+          <p>
+            Send recent activity, energy notes, visions, goals and open problems to OpenAI to write short
+            stories for today.
+          </p>
+          {posted.length ? (
+            <Confirm
+              title="Replace today’s stories?"
+              detail="You won’t be able to reopen this set. Stories from earlier days will stay saved."
+              action="Replace stories"
+              disabled={busy}
+              onConfirm={request}
+              className="rq-text-link min-h-11"
+            >
+              {busy ? "Creating…" : "Replace stories"}
+            </Confirm>
+          ) : (
+            <Button disabled={busy} onClick={request}>
+              {busy ? "Creating…" : "Create stories"}
+            </Button>
+          )}
+          {error && <p role="alert">{error}</p>}
+        </div>
+      )}
     </div>
+  );
+}
+
+export default function InspirationPage() {
+  const { convexUserId: userId } = useConvexUser();
+  const today = todayString();
+  return userId ? (
+    <Reading key={userId + today} userId={userId} today={today} />
+  ) : (
+    <Skeleton className="h-52 w-full" />
   );
 }

@@ -151,6 +151,7 @@ export default defineSchema({
       v.object({ title: v.string(), description: v.string() })
     ),
     completedIndexes: v.array(v.number()),
+    rehearsals: v.optional(v.array(v.object({ dreamId: v.id("dreams"), title: v.string() }))),
     generatedAt: v.number(),
   }).index("by_user_date", ["userId", "date"]),
 

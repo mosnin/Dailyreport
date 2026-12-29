@@ -760,19 +760,13 @@ Respond with this exact JSON: {"affirmations": ["I am so happy and grateful that
 });
 
 async function doGenerateVisualizations(
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  ctx: any,
-  userId: string,
+  ctx: import("./_generated/server").ActionCtx,
+  userId: import("./_generated/dataModel").Id<"users">,
   date: string,
   force: boolean
-) {
-  if (!force) {
-    const existing = await ctx.runQuery(internal.aiInternal.getVisualizationForDate, {
-      userId,
-      date,
-    });
-    if (existing) return;
-  }
+):Promise<void> {
+  const existing = await ctx.runQuery(internal.aiInternal.getVisualizationForDate, { userId, date });
+  if (!force && existing?.scenarios.length) return;
 
   const [goals, problems, styles] = await Promise.all([
     ctx.runQuery(internal.aiInternal.getGoalsForVisualization, { userId }),
@@ -857,11 +851,12 @@ Respond with exactly this JSON:
     scenarios = [];
   }
 
-  if (scenarios.length === 0) return;
-
+  if (!Array.isArray(scenarios) || !scenarios.length) throw Error("No scenes returned.");
   await ctx.runMutation(internal.aiInternal.saveVisualizationScenarios, {
     userId,
     date,
+    expectedGeneration: existing?.generatedAt ?? 0,
+    expectedCompletions: existing?.completedIndexes.length ?? 0,
     scenarios: scenarios.slice(0, 10),
   });
 }
@@ -887,6 +882,9 @@ export const generateVisualizations = action({
     await requireActionOwner(ctx, args.userId);
     await ctx.runMutation(internal.rateLimits.checkAndConsume, { userId: args.userId, action: "generateVisualizations" });
     const today = args.date ?? new Date().toISOString().split("T")[0];
+    const noon = Date.parse(today + "T12:00:00Z");
+    if (!Number.isFinite(noon) || new Date(noon).toISOString().slice(0,10) !== today ||
+        Math.abs(noon - Date.now()) > 27 * 3600000) throw Error("Invalid local date");
     await doGenerateVisualizations(ctx, args.userId, today, args.force ?? false);
   },
 });
@@ -902,18 +900,15 @@ export const generateInspirations = action({
       || new Date(localNoon).toISOString().slice(0,10)!==today || Math.abs(localNoon-now) > 27*3600000)
       throw Error("Invalid local date");
 
-    if (!args.force) {
-      const existing = await ctx.runQuery(internal.aiInternal.getInspirationForDate, {
-        userId: args.userId,
-        date: today,
-      });
-      if (existing) return existing.stories;
-    } else {
-      await ctx.runMutation(internal.rateLimits.checkAndConsume, {
-        userId: args.userId,
-        action: "inspiration",
-      });
-    }
+    const existing = await ctx.runQuery(internal.aiInternal.getInspirationForDate, {
+      userId: args.userId,
+      date: today,
+    });
+    if (!args.force && existing?.stories.length) return existing.stories;
+    await ctx.runMutation(internal.rateLimits.checkAndConsume, {
+      userId: args.userId,
+      action: "inspiration",
+    });
 
     const [reports, goals, problems] = await Promise.all([
       ctx.runQuery(internal.aiInternal.getRecentReportsForInsights, { userId: args.userId }),
@@ -1021,8 +1016,9 @@ Respond with this exact JSON:
       stories = [];
     }
 
-    if (stories.length > 0) {
+    if (Array.isArray(stories) && stories.length > 0) {
       await ctx.runMutation(internal.aiInternal.saveInspiration, {
+        expectedGeneration: existing?.generatedAt ?? 0,
         userId: args.userId,
         date: today,
         stories: stories.slice(0, 5),

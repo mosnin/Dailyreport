@@ -654,3 +654,126 @@ describe("Daily practice",()=>{
   expect((await owner.query(api.affirmations.getTodaySession,{userId,date})).rounds).toBe(1);
  });
 });
+
+
+describe("Rehearsal and legacy goals", () => {
+  it("copies legacy goals once without discarding the original goal, date or status", async () => {
+    const { owner, userId, store } = await fixture();
+    const data = {
+      userId,
+      title: "Study recitation",
+      category: "lifelong",
+      periodKey: "all",
+      completed: true,
+      createdAt: 102,
+    };
+    const id = await store.run((ctx) => ctx.db.insert("goals", data));
+    expect(await owner.mutation(api.users.migrateLifelongGoals, { userId })).toEqual({ migrated: 1 });
+    expect(await owner.mutation(api.users.migrateLifelongGoals, { userId })).toEqual({ migrated: 0 });
+    expect(await store.run((ctx) => ctx.db.get(id))).toMatchObject(data);
+    expect(await owner.query(api.dreams.list, { userId })).toMatchObject([
+      { title: data.title, createdAt: data.createdAt },
+    ]);
+    expect(await owner.query(api.goals.forLinks, { userId, day: date })).toEqual([]);
+  });
+  it("records personal practice once without a model and protects it during guided changes", async () => {
+    const { owner, other, userId, peerId, store } = await fixture();
+    const title = "Teach a class";
+    const category = "other";
+    await expect(owner.mutation(api.dreams.add, { userId, category, title: " " })).rejects.toThrow();
+    const dreamId = await owner.mutation(api.dreams.add, { userId, category, title });
+    const args = { dreamId, userId, date, expectedTitle: title };
+    await expect(other.mutation(api.visualizations.rehearse, args)).rejects.toThrow();
+    await expect(other.mutation(api.visualizations.rehearse, { ...args, userId: peerId })).rejects.toThrow();
+    await expect(
+      owner.mutation(api.visualizations.rehearse, { ...args, date: "2027-02-29" }),
+    ).rejects.toThrow();
+    await owner.mutation(api.visualizations.rehearse, args);
+    await owner.mutation(api.visualizations.rehearse, args);
+    const read = () => owner.query(api.visualizations.getForDate, { userId, date });
+    const viz = await read();
+    expect(viz.rehearsals).toEqual([{ dreamId, title }]);
+    expect(viz.completedIndexes).toEqual([]);
+    expect((await owner.query(api.analytics.activity, { userId, through: date })).days).toMatchObject([
+      { date, practice: true },
+    ]);
+    const replace = (expectedGeneration, expectedCompletions) =>
+      store.mutation(internal.aiInternal.saveVisualizationScenarios, {
+        userId,
+        date,
+        expectedGeneration,
+        expectedCompletions,
+        scenarios: [{ title: "A guided scene", description: "A rehearsal" }],
+      });
+    await replace(0, 0);
+    const generatedAt = (await read()).generatedAt;
+    await expect(replace(0, 0)).rejects.toThrow();
+    await owner.mutation(api.visualizations.markCompleted, { vizId: viz._id, index: 0, generatedAt });
+    await expect(replace(generatedAt, 0)).rejects.toThrow();
+    await replace(generatedAt, 1);
+    expect((await read()).completedIndexes).toEqual([]);
+    expect((await read()).generatedAt).toBeGreaterThan(generatedAt);
+    await owner.mutation(api.dreams.updateTitle, {
+      dreamId,
+      expectedTitle: title,
+      title: "Teach at a conference",
+      category: "relationships",
+    });
+    await expect(owner.mutation(api.dreams.remove, { dreamId, expectedTitle: title })).rejects.toThrow();
+    await expect(
+      owner.mutation(api.visualizations.rehearse, { ...args, date: "2026-09-16" }),
+    ).rejects.toThrow();
+    await owner.mutation(api.dreams.remove, { dreamId, expectedTitle: "Teach at a conference" });
+    expect((await read()).rehearsals).toEqual([{ dreamId, title }]);
+  });
+});
+
+describe("Writing preferences and readings", () => {
+  it("retains custom instructions through preset changes and rejects stale saves", async () => {
+    const { owner, userId, other } = await fixture();
+    const expected = {
+      affirmationStyle: "grateful",
+      affirmationCustomInstructions: "",
+      visualizationStyle: "cinematic",
+      visualizationCustomInstructions: "",
+    };
+    const custom = {
+      ...expected,
+      affirmationStyle: "custom",
+      affirmationCustomInstructions: "Write a short, literal statement.",
+    };
+    const set = (patch) => owner.mutation(api.users.updateStyles, { userId, ...patch });
+    await set({ ...custom, expected });
+    await expect(other.mutation(api.users.updateStyles, { userId, ...expected })).rejects.toThrow();
+    await expect(set({ visualizationStyle: "athletic", expected })).rejects.toThrow();
+    await set({ affirmationStyle: "identity", expected: custom });
+    const current = await owner.query(api.users.current, {});
+    expect(current).toMatchObject({ ...custom, affirmationStyle: "identity" });
+  });
+  it("lists only this account’s past readings and an earlier activity, and protects new generations", async () => {
+    const { owner, other, userId, peerId, store } = await fixture();
+    const day = "2026-09-14";
+    const story = { title: "Practice", principle: "Focus", story: "Read a paragraph." };
+    const save = (who, expectedGeneration = 0) =>
+      store.mutation(internal.aiInternal.saveInspiration, {
+        userId: who,
+        date: day,
+        expectedGeneration,
+        stories: [story],
+      });
+    await save(peerId);
+    await other.mutation(api.reports.submitDaily, { userId: peerId, date: day, responses: entry });
+    const read = () => owner.query(api.aiInternal.inspirationContext, { userId, today: date });
+    expect(await read()).toEqual({ dates: [], past: null });
+    await expect(other.query(api.aiInternal.inspirationContext, { userId, today: date })).rejects.toThrow();
+    await save(userId);
+    await expect(save(userId)).rejects.toThrow();
+    await owner.mutation(api.reports.submitDaily, { userId, date: day, responses: entry });
+    await owner.mutation(api.reports.submitDaily, {
+      userId,
+      date,
+      responses: { ...entry, dayActivity: "Today" },
+    });
+    expect(await read()).toEqual({ dates: [day], past: { date: day, text: entry.dayActivity } });
+  });
+});

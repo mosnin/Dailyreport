@@ -78,7 +78,7 @@ export function CalendarGrid({
           const key = format(day, "yyyy-MM-dd");
           if (!isSameMonth(current, day)) return <span key={key} />;
           const ritual = ritualData?.[key];
-          const practiced = ritual && ritual.completed > 0;
+          const practiced = ritual && (ritual.completed > 0 || ritual.practice);
           const review = day.getDay() === 0 && weekly[goalPeriods(key).weekly];
           const status =
             key > today
@@ -93,7 +93,7 @@ export function CalendarGrid({
           const details = [
             review && "Weekly review saved",
             !!study[key] && "Study session saved",
-            practiced && "Rituals recorded",
+            practiced && "Practice recorded",
           ]
             .filter(Boolean)
             .join(". ");
@@ -135,7 +135,7 @@ export function CalendarGrid({
         </span>
         <span>
           <i className="rq-ritual-day" />
-          Ritual
+          Practice
         </span>
       </div>
       {(month !== thisMonth || selectedDate !== today) && (

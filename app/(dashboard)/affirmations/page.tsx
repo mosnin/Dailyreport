@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useRef, useEffect, useState } from "react";
 import { format, parseISO } from "date-fns";
 import { useQuery, useMutation, useAction } from "@/lib/report-hooks";
@@ -310,6 +311,7 @@ function Suggestions({ userId }: { userId: Id<"users"> }) {
               >
                 {pending === "journal" ? "Drafting…" : "Suggest from reports"}
               </Pressable>
+              <Link className="rq-text-link min-h-11" href="/customize?style=affirmation">Writing style</Link>
             </div>
             <Form
               onSubmit={(e) => {

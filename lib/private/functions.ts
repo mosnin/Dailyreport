@@ -85,6 +85,7 @@ export const allowed = new Set([
   "aiInternal:getDailyBriefPublic",
   "aiInternal:getEnergyAnalysisPublic",
   "aiInternal:getInspirationForDatePublic",
+  "aiInternal:inspirationContext",
   "aiInternal:getLatestInsight",
   "aiInternal:getProgressHistory",
   "aiInternal:getWeekDraftPublic",
@@ -188,4 +189,5 @@ export const allowed = new Set([
   "users:updateTimezone",
   "visualizations:getForDate",
   "visualizations:markCompleted",
+  "visualizations:rehearse",
 ]);
