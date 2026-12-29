@@ -275,16 +275,16 @@ export function Edit({ n, busy, run, write }) {
     </Form>
   )
 }
-export function Review({ n, run, busy, write }) {
+export function Review({ n, run, busy, write, reviewId }) {
   const { timestamp } = useStudyClock()
   const open = n.attempts.filter((a) => !a.review).toReversed()
-  const [id, setId] = useState(open[0]?.id)
+  const [id, setId] = useState(reviewId || open[0]?.id)
   const [reviews, setReviews] = useState({})
   const a = open.find((a) => a.id === id)
   function update(part) {
     setReviews(all => ({ ...all, [id]: { ...all[id], ...part } }))
   }
-  if (!a) return <p>You’ve reviewed every attempt.</p>
+  if (!a) return <p>{open.length ? 'This attempt has already been reviewed.' : 'You’ve reviewed every attempt.'}</p>
   return (
     <Form
       onSubmit={(e) => {

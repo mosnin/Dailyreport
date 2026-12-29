@@ -85,3 +85,49 @@
     .iq-assess .iq-rank > select:not(.selector select) { grid-column:1; grid-row:auto; margin-top:4px; min-height:44px; font-size:16px; }
   }
 }
+
+/* Keep subjects and the active comparison in the same viewport. */
+.university {
+  .register[data-compare=true] {
+    th, td { padding-inline:9px; }
+    th:last-child { padding-inline:4px 0; }
+    td { padding-block:5px; }
+    td > button span { white-space:normal; overflow-wrap:anywhere; }
+    .iq-compare { display:flex; align-items:center; gap:4px; }
+    .iq-compare select {
+      flex:1; min-height:44px; appearance:auto; font-size:12px;
+      color:var(--ivory); border-radius:6px; background:#0d0d0d; padding-left:4px;
+    }
+    .iq-compare button { width:44px; flex-shrink:0; justify-content:center; }
+    .iq-compare button[aria-label]:hover { background:var(--hover); }
+    .iq-sort-both { display:flex; gap:0; }
+    .iq-sort-both svg { width:13px; }
+    .iq-sort-both svg + svg { margin-left:-4px; }
+  }
+  .iq-table-empty { display:grid; justify-items:start; gap:12px; margin:15px 0; color:var(--soft); }
+  .iq-table-empty .outline { margin:0; min-height:44px; }
+  .ledger {
+    container-type:inline-size;
+    & > * { max-width:840px; }
+    .iq-ledger-head { display:flex; gap:8px; align-items:center; justify-content:space-between; flex-wrap:wrap; }
+    .iq-ledger-head h2 { font-size:18px; margin:0; }
+    .iq-ledger-head button { min-height:44px; color:var(--ivory); }
+    input.field { padding:10px 13px; border-radius:9px; min-height:44px; }
+    .rq-segments { margin:14px 0; width:max-content; max-width:100%; }
+    .rq-segments button { min-height:44px; border-radius:7px; padding:6px 12px; flex:auto; }
+    .iq-evidence-record h2 { display:flex; align-items:center; gap:9px; margin-block:20px 12px; }
+    .iq-evidence-record h2:focus-visible { outline:1px solid var(--ivory); outline-offset:4px; }
+    .iq-evidence-record summary { min-height:44px; }
+    .attempt summary { min-height:44px; }
+    .textLink svg, h2 svg { flex:none; }
+  }
+}
+@container (max-width: 498px) {
+  .university .ledger {
+    input.field { font-size:16px; }
+    input.field::placeholder { font-size:13px; }
+    .rq-segments { display:grid; width:100%; grid-template-columns:repeat(6,minmax(0,1fr)); }
+    .rq-segments button { padding-inline:3px; grid-column:span 2; min-width:0; }
+    .rq-segments button:nth-child(n+4) { grid-column:span 3; }
+  }
+}

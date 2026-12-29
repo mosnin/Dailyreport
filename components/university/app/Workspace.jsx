@@ -164,6 +164,7 @@ export default function Workspace({ preview = false, learningOrigin = '' }) {
   const [opt, options] = useState(defaults),
     [rev, seek] = useState(null)
   const [exercise, setExercise] = useState(null)
+  const [reviewId, setReviewId] = useState('')
   const [modal, open] = useState(''),
     [pop, popup] = useState(''),
     [query, type] = useState('')
@@ -194,6 +195,7 @@ export default function Workspace({ preview = false, learningOrigin = '' }) {
   }
   const show = useCallback((name, answer = null) => {
     setExercise(name === 'practice' ? answer : null)
+    setReviewId(name === 'review' && typeof answer === 'string' ? answer : '')
     popup('')
     setError('')
     if (name === 'login' || name === 'signup') {
@@ -900,7 +902,7 @@ export default function Workspace({ preview = false, learningOrigin = '' }) {
             <Assess {...common} n={readingCopy(target, graph.index.get(target.path[0]), historical)} exercise={exercise} />}
           {modal === 'connect' && target && <Connect {...common} n={target} />}
           {modal === 'profile' && <Preferences {...common} state={current} />}
-          {modal === 'review' && target && <Review {...common} n={target} />}
+          {modal === 'review' && target && <Review {...common} n={target} reviewId={reviewId} />}
           {modal === 'edit' && target && <Edit {...common} n={target} />}
           {modal === 'account' && (
             <>

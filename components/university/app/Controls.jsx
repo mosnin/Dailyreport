@@ -2,7 +2,7 @@
 import { DisclosureTitle } from '@/components/ui/disclosure'
 import { Input, Form, Picker } from "@/components/ui/fields";
 import { Pressable } from "@/components/ui/button";
-import { useState, useSyncExternalStore, useRef } from 'react'
+import { useLayoutEffect, useState, useSyncExternalStore, useRef } from 'react'
 import {
   ChevronRight,
   EyeOff,
@@ -362,6 +362,29 @@ export function Table({ net, graph, pick }) {
     ['count', 'Attempts'],
     ['last', 'Last assessed'],
   ]
+  // Keep the subject in view when a phone or an open inspector leaves
+  // too little room for a spreadsheet. Keep the active sort visible too.
+  const area = useRef(null)
+  const [narrow, setNarrow] = useState(false)
+  const [measure, compare] = useState('level')
+  useLayoutEffect(() => {
+    const observer = new ResizeObserver(([entry]) => setNarrow(entry.contentRect.width < 740))
+    observer.observe(area.current)
+    return () => observer.disconnect()
+  }, [])
+  const selected = sort.key && sort.key !== 'title' ? sort.key : measure
+  const visible = narrow ? cols.filter(([key]) => key === 'title' || key === selected) : cols
+  function chooseMetric(key) {
+    compare(key)
+    if (sort.key !== 'title') order({})
+  }
+  function sortBy(key) {
+    if (key !== 'title') compare(key)
+    const direction = sort.key === key ? sort.dir : 'none'
+    order(direction === 'descending' ? {} : {
+      key, dir: direction === 'ascending' ? 'descending' : 'ascending',
+    })
+  }
   const list = sortRows(
     graph.all
       .filter(
@@ -397,42 +420,34 @@ export function Table({ net, graph, pick }) {
             </option>
           ))}
         </Picker>
-        <small>{list.length} rows</small>
+        <small role="status">{list.length} {list.length === 1 ? 'row' : 'rows'}</small>
       </div>
-      <div className="tb-scroll">
-        <table className="register" style={{ width: widths.reduce((a, b) => a + b, 0) }}>
+      <div className="tb-scroll" ref={area}>
+        <table className="register" aria-label="Curriculum by subject" data-compare={narrow}
+          style={{ width: narrow ? '100%' : widths.reduce((a, b) => a + b, 0) }}>
           <colgroup>
-            {cols.map(([k], i) => (
-              <col key={k} style={{ width: widths[i] }} />
+            {visible.map(([k], i) => (
+              <col key={k} style={{ width: narrow ? i ? 'clamp(151px, 43%, 245px)' : 'auto' : widths[i] }} />
             ))}
           </colgroup>
           <thead>
             <tr>
-              {cols.map(([k, v], i) => {
+              {visible.map(([k, v], i) => {
                 const dir = sort.key === k ? sort.dir : 'none'
+                const arrow = dir === 'ascending' ? <ArrowUp /> : dir === 'descending' ? <ArrowDown /> : null
                 return (
-                  <th key={k} aria-sort={dir}>
-                    <Pressable
-                      onClick={() =>
-                        order({
-                          key: k,
-                          dir:
-                            dir === 'ascending'
-                              ? 'descending'
-                              : dir === 'descending'
-                                ? 'none'
-                                : 'ascending',
-                        })
-                      }
-                    >
-                      {v}
-                      {dir === 'ascending' ? (
-                        <ArrowUp />
-                      ) : dir === 'descending' ? (
-                        <ArrowDown />
-                      ) : null}
-                    </Pressable>
-                    <span
+                  <th key={narrow && i ? 'metric' : k} aria-sort={dir} scope="col">
+                    {narrow && i === 1 ? (
+                      <div className="iq-compare">
+                        <Picker aria-label="Compare subjects by" value={selected} onChange={e => chooseMetric(e.target.value)}>
+                          {cols.slice(1).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+                        </Picker>
+                        <Pressable aria-label={'Sort by ' + v} title={'Sort by ' + v} onClick={() => sortBy(k)}>
+                          {arrow || <span className="iq-sort-both"><ArrowUp /><ArrowDown /></span>}
+                        </Pressable>
+                      </div>
+                    ) : <Pressable onClick={() => sortBy(k)}>{v}{arrow}</Pressable>}
+                    {!narrow && <span
                       className="grip"
                       role="separator"
                       aria-label={'Resize ' + v}
@@ -457,7 +472,7 @@ export function Table({ net, graph, pick }) {
                           move(i, widths[i] + (e.key === 'ArrowRight' ? 8 : -8))
                         }
                       }}
-                    />
+                    />}
                   </th>
                 )
               })}
@@ -484,21 +499,26 @@ export function Table({ net, graph, pick }) {
                     <span>{n.title}</span>
                   </Pressable>
                 </td>
-                <td>{n.source}</td>
-                <td>{n.type}</td>
-                <td>
-                  <Status n={n} />
-                </td>
-                <td>
-                  {n.complete} / {n.leaves.length}
-                </td>
-                <td>{n.count}</td>
-                <td>{n.last ? date(n.last) : '—'}</td>
+                {visible.slice(1).map(([key]) => (
+                  <td data-metric={key} key={key}>
+                    {key === 'level' ? <Status n={n} /> :
+                      key === 'progress' ? n.complete + ' / ' + n.leaves.length :
+                      key === 'last' ? n.last ? date(n.last) : '—' :
+                      n[key]}
+                  </td>
+                ))}
               </tr>
             ))}
           </tbody>
         </table>
-        {!list.length && <p className="blank">No matching subjects</p>}
+        {!list.length && <div className="blank iq-table-empty">
+          No matching subjects
+          {(filter || kind !== 'All') && (
+            <Pressable className="outline" onClick={() => { query(''); choose('All') }}>
+              Clear table filters
+            </Pressable>
+          )}
+        </div>}
       </div>
     </>
   )

@@ -1,3 +1,4 @@
+import { Segments } from '@/components/ui/segments'
 import { DisclosureTitle } from '@/components/ui/disclosure'
 import { Input, Form, Picker } from "@/components/ui/fields";
 import { Confirm } from "@/components/ui/confirm";
@@ -57,6 +58,8 @@ export function Attempt({ a, open = false }) {
 export function Inspector({ graph, n, pick, user, show, go, read, historical, attempt, trace }) {
   const { date } = useStudyClock()
   const copy = readingCopy(n, graph.index.get(n.path[0]), historical)
+  const selected = attempt && n.attempts.find(a => a.id === attempt)
+  const canReview = user && !historical && n.rubric
   return (
     <section className="inspector scroll">
       <header>
@@ -79,10 +82,14 @@ export function Inspector({ graph, n, pick, user, show, go, read, historical, at
       </div>
       {n.phaseResult && <h3>{n.phaseResult}</h3>}
       <p className="context">{copy.context}</p>
-      {attempt &&
-        n.attempts
-          .filter((a) => a.id === attempt)
-          .map((a) => <Attempt a={a} open key={a.id} />)}
+      {selected && <>
+        <Attempt a={selected} open key={selected.id} />
+        {canReview && !selected.review && (
+          <Pressable className="primary" onClick={() => show('review', selected.id)}>
+            Review this attempt
+          </Pressable>
+        )}
+      </>}
       <Pressable className="line" onClick={trace}>
         Focus connections <ArrowUpRight />
       </Pressable>
@@ -125,9 +132,9 @@ export function Inspector({ graph, n, pick, user, show, go, read, historical, at
       {n.due && <p>Review due {date(n.due)}</p>}
       <h3>Evidence · {n.attempts.length}</h3>
       {n.pending && <p>Review the new evidence to confirm demonstrated mastery.</p>}
-      {user && !historical && n.rubric && n.attempts.some((a) => !a.review) && (
+      {canReview && (!selected || selected.review) && n.attempts.some((a) => !a.review) && (
         <Pressable className="primary" onClick={() => show('review')}>
-          Review evidence
+          {selected ? 'Review other attempts' : 'Review evidence'}
         </Pressable>
       )}
       {!n.attempts.length && (
@@ -280,11 +287,20 @@ const changes = {
   edit: 'Page edited', link: 'Pages linked', profile: 'Preferences saved',
 }
 
+const reviewFilters = ['All', 'Passed', 'Not passed', 'Pending', 'Excluded']
+  .map(value => ({ value, label: value }))
+
 export function Ledger({ root, state, user, graph, pick }) {
   const { date } = useStudyClock()
   const [filter, set] = useState('All')
+  const [limit, show] = useState(12)
+  const record = useRef(null)
+  const [search, find] = useState('')
+  const match = search.trim().toLowerCase()
   const list = (root?.attempts || state.attempts)
     .toReversed()
+    .filter(a => !match || [graph.index.get(a.node)?.title, a.task, a.evidence, a.feedback, a.comment]
+      .some(text => text?.toLowerCase().includes(match)))
     .filter(
       (a) =>
         filter === 'All' ||
@@ -295,9 +311,34 @@ export function Ledger({ root, state, user, graph, pick }) {
     )
   return (
     <div className="scroll ledger">
+      <div className="iq-ledger-head">
+        <h2><span role="status">{list.length} {list.length === 1 ? 'attempt' : 'attempts'}</span></h2>
+        {user && <Pressable onClick={() => record.current?.focus()}><ShieldCheck /> Signed record</Pressable>}
+      </div>
+      <Input type="search" className="field" aria-label="Search evidence"
+        placeholder="Search topics, answers or feedback" value={search}
+        onChange={event => { find(event.target.value); show(12) }} />
+      <Segments label="Filter evidence" value={filter} options={reviewFilters}
+        onChange={key => { set(key); show(12) }} />
+      {!list.length && (filter !== 'All' || match ? <div className="iq-table-empty">
+        No matching attempts
+        <Pressable className="outline" onClick={() => { find(''); set('All'); show(12) }}>Clear filters</Pressable>
+      </div> : <p>{user ? 'Save an answer and its scores to start your learning record.' : 'No attempts in this version.'}</p>)}
+      {list.slice(0, limit).map((a) => (
+        <article key={a.id}>
+          <Pressable className="textLink" onClick={() => pick(graph.index.get(a.node), a.id)}>
+            {graph.index.get(a.node).title}
+            <ArrowUpRight />
+          </Pressable>
+          <Attempt a={a} />
+        </article>
+      ))}
+      {limit < list.length && <Pressable className="outline" onClick={() => show(n => n + 12)}>
+        Show {Math.min(12, list.length - limit)} more
+      </Pressable>}
       {user && (
-        <article>
-          <h2>
+        <article className="iq-evidence-record">
+          <h2 ref={record} tabIndex={-1}>
             <ShieldCheck /> Signed record · revision {state.revision}
           </h2>
           <details>
@@ -345,23 +386,6 @@ export function Ledger({ root, state, user, graph, pick }) {
           </details>
         </article>
       )}
-      <div className="switch">
-        {['All', 'Passed', 'Not passed', 'Pending', 'Excluded'].map((t) => (
-          <Pressable key={t} aria-pressed={filter === t} onClick={() => set(t)}>
-            {t}
-          </Pressable>
-        ))}
-      </div>
-      {!list.length && <p>{filter !== 'All' ? 'No attempts match this filter.' : user ? 'Save an answer and its scores to start your learning record.' : 'No attempts in this version.'}</p>}
-      {list.map((a) => (
-        <article key={a.id}>
-          <Pressable className="textLink" onClick={() => pick(graph.index.get(a.node))}>
-            {graph.index.get(a.node).title}
-            <ArrowUpRight />
-          </Pressable>
-          <Attempt a={a} />
-        </article>
-      ))}
     </div>
   )
 }
