@@ -1,7 +1,7 @@
 "use client";
 
 import { Pressable } from "@/components/ui/button";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 // New entries survive a browser restart. Once a report is on the server,
 // keep unfinished changes only in the current tab and ask before restoring.
@@ -25,6 +25,18 @@ function readDraft(key: string, editing: boolean) {
   } catch {}
 }
 
+// Nested answers can come back with different object key order. Preserve
+// array order, blanks, unknown fields, and every character the writer typed.
+function sameAnswers(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (!a || !b || typeof a !== "object" || typeof b !== "object") return false;
+  if (Array.isArray(a) !== Array.isArray(b)) return false;
+  const fields = Object.entries(a);
+  return fields.length === Object.keys(b).length && fields.every(([name, value]) =>
+    Object.hasOwn(b, name) && sameAnswers(value, (b as Record<string, unknown>)[name])
+  );
+}
+
 export function useReportDraft<T>(
   key: string | undefined,
   initial: Record<string, unknown> | undefined,
@@ -37,12 +49,23 @@ export function useReportDraft<T>(
     const local = key && readDraft(key, false);
     return local ? hydrate(local) : empty();
   });
-  const [recovery, setRecovery] = useState<Record<string, unknown> | null>(() => {
+  const [copies] = useState(() => {
     if (!key || !initial) return null;
-    // A new draft may already exist when a different client saves this date.
-    const edit = readDraft(key, true) ?? readDraft(key, false);
-    return edit ?? null;
+    // Navigation can interrupt a reply after the server committed a save.
+    // Only retire the exact copy we opened. Another tab can still be typing.
+    const acknowledged: Record<string, unknown>[] = [];
+    let edit: Record<string, unknown> | null = null;
+    for (const candidate of [readDraft(key, true), readDraft(key, false)]) {
+      if (!candidate) continue;
+      if (sameAnswers(candidate, data)) acknowledged.push(candidate);
+      else edit ??= candidate;
+    }
+    return { key, acknowledged, edit };
   });
+  const [recovery, setRecovery] = useState(copies?.edit ?? null);
+  useEffect(() => {
+    if (copies) for (const saved of copies.acknowledged) clearDraft(copies.key, saved);
+  }, [copies]);
   const [storageError, warn] = useState(false);
   function update(next: T) {
     setData(next);

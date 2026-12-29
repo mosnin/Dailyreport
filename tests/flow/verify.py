@@ -45,9 +45,8 @@ with sync_playwright() as p:
         expect(page.locator(".saveReceipt [role=status]")).to_contain_text("Report saved")
         expect(page.locator(".journal-actions [data-saved=true]")).to_be_disabled()
 
-    def edit_while_saving(name, field, newer):
-        # Hold exactly one reply after the backend has committed the first
-        # edit. A successful older write must not clear or confirm newer text.
+    def hold_reply(name):
+        # Pause the response after the backend has committed exactly one save.
         page.evaluate("""() => {
           const send = window.fetch;
           window.fetch = async (url, init) => {
@@ -62,6 +61,10 @@ with sync_playwright() as p:
         click(name)
         page.wait_for_function("typeof window.releaseSave === 'function'")
         expect(page.locator(".journal-actions [aria-busy=true]")).to_be_disabled()
+
+    def edit_while_saving(name, field, newer):
+        # An older write must not clear or confirm newer text.
+        hold_reply(name)
         field.fill(newer)
         page.evaluate("() => { window.releaseSave(); delete window.releaseSave; }")
         expect(page.get_by_role("button", name=name, exact=True)).to_be_enabled()
@@ -126,7 +129,17 @@ with sync_playwright() as p:
     page.reload()
     click("Discard edits")
     expect(response(7)).to_have_value("Compare the phase margin")
-    print("Custom answers, draft reload, retry, save, edit and independent AI failure passed")
+    # Leave without receiving the acknowledgement. Reopening the report
+    # should show the committed text and skip a redundant restore prompt.
+    response(1).fill("Recovered after leaving the page")
+    hold_reply("Update report")
+    assert page.evaluate("Object.keys(sessionStorage).some(x=>x.includes('dailyreport-draft-'))")
+    page.reload()
+    expect(response(1)).to_have_value("Recovered after leaving the page")
+    expect(custom()).to_have_value("The loop oscillated")
+    expect(page.get_by_role("region", name="Unsaved edits")).to_have_count(0)
+    page.wait_for_function("!Object.keys(sessionStorage).some(x=>x.includes('dailyreport-draft-'))")
+    print("Custom answers, interrupted saves, draft recovery, retry and independent AI failure passed")
     page.get_by_label("Previous day").click()
     expect(response(1)).to_have_value("")
     yesterday = page.get_by_label("Report date").input_value()
@@ -172,6 +185,7 @@ with sync_playwright() as p:
     click("Edit")
     response(1).fill("Edited via calendar")
     click("Update report")
+    expect(page.locator(".rq-receipt[role=status]")).to_contain_text("Report saved", timeout=20000)
     expect(page.get_by_text("Edited via calendar", exact=True)).to_be_visible()
     capture("calendarMobile")
     page.goto(base + "/today")
