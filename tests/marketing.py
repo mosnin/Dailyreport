@@ -21,6 +21,15 @@ def check(engine, mobile, webgl):
     tab = browser.new_page(viewport=size, is_mobile=mobile, has_touch=mobile, color_scheme="light",
                            reduced_motion="no-preference" if webgl else "reduce",
                            ignore_https_errors=bool(os.environ.get("TEST_PROXY")))
+    tab.add_init_script("""{
+      const context = HTMLCanvasElement.prototype.getContext;
+      window.journalWebGL = 0;
+      HTMLCanvasElement.prototype.getContext = function(kind, ...args) {
+        if(kind === "webgl2" && args[0]?.powerPreference === "high-performance")
+          window.journalWebGL++;
+        return context.call(this, kind, ...args);
+      }
+    }""")
     errors, requests = [], []
     tab.on("pageerror", lambda error: errors.append(str(error)[:160]))
     tab.on("request", lambda event: requests.append(urlsplit(event.url)))
@@ -53,11 +62,14 @@ def check(engine, mobile, webgl):
     expect(tab.locator("a", has_text="Start a daily report").first).to_have_attribute(
         "href", "/sign-up?redirect_url=%2Freports%2Fdaily")
     expect(tab.locator("html.dark")).to_have_count(1)
+    expect(tab.locator("html")).to_have_attribute("data-motion", "full" if webgl else "still")
     if webgl:
         tab.locator("[data-journal-ready]").first.wait_for(state="attached", timeout=40000)
     else:
         expect(tab.locator("[data-journal-slot]")).to_be_attached()
     tab.wait_for_timeout(2100 if webgl else 550)
+    if not webgl:
+        assert tab.evaluate("window.journalWebGL") == 0
     assert_public()
     shot("home")
     if mobile:
@@ -72,15 +84,27 @@ def check(engine, mobile, webgl):
         expect(tab.locator("#menu-product a[href='/trackers']")).to_be_visible()
         tab.keyboard.press("Escape")
     if webgl:
+        projected = tab.locator("canvas.rq-journal-dots")
+        first = projected.evaluate("c=>[c.style.transform, c.toDataURL()]") if projected.count() else None
         tab.evaluate("window.scrollTo({top: innerHeight * 1.5, behavior:'instant'})")
         tab.wait_for_timeout(2000)
         shot("scroll")
         assert tab.evaluate("scrollY >= innerHeight")
+        if first:
+            middle = projected.evaluate("c=>[c.style.transform, c.toDataURL()]")
+            assert middle[0] != first[0]  # Motion follows the theme placement.
+            assert middle[1] != first[1]  # A different 3D view of the journal.
     tab.locator("#product").scroll_into_view_if_needed()
+    example = tab.locator("#product")
+    for status in ("Saved", "Met", "Up next", "Try it"):
+        expect(example.get_by_text(status, exact=True).first).to_be_visible()
     button("I did it alone").click()
-    expect(tab.locator("#product")).to_contain_text("Try giving the same directions again next week.")
+    expect(example.get_by_text("Alone", exact=True).first).to_be_visible()
+    expect(tab.locator("#product")).to_contain_text("Try a different route next week.")
     button("Reset").click()
     button("I needed help").click()
+    expect(example.get_by_text("Guided", exact=True).first).to_be_visible()
+    expect(example.get_by_text("With help", exact=True).first).to_be_visible()
     expect(tab.locator("#product")).to_contain_text("Review left and right")
     button("Next steps").click()
     expect(tab.locator("#product")).to_contain_text("A new route to the station")
@@ -97,6 +121,8 @@ def check(engine, mobile, webgl):
     expect(tab.locator("#workspace a").last).to_have_attribute("href", "/reports/education")
     button("Daily").click()
     expect(tab.locator("#workspace a").first).to_have_attribute("href", "/reports/daily")
+    button("What keeps my streak going?").click()
+    expect(tab.locator("#faq")).to_contain_text("Each active day extends your streak.")
     button("Who can see my reports?").click()
     expect(tab.locator("#faq")).to_contain_text("The examples on this website are fictional.")
     assert_public()
@@ -109,6 +135,15 @@ def check(engine, mobile, webgl):
     response = tab.goto(urljoin(base, "/welcome"), wait_until="domcontentloaded")
     assert response.ok
     expect(tab.locator("#hero-title")).to_be_visible()
+    if webgl:
+        ready = tab.locator("[data-journal-ready]")
+        expect(ready).to_have_count(1)
+        tab.emulate_media(reduced_motion="reduce")
+        expect(tab.locator("html")).to_have_attribute("data-motion", "still")
+        expect(ready).to_have_count(0)
+        expect(tab.locator(".rq-journal-dots")).to_have_count(0)
+        tab.emulate_media(reduced_motion="no-preference")
+        expect(ready).to_have_count(1)
     assert_public()
     browser.close()
     print("Passed", engine.name, size, "animated" if webgl else "reduced motion", flush=True)

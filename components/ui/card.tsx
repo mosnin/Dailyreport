@@ -1,3 +1,5 @@
+"use client"
+import { Surface } from "@cloudflare/kumo/components/surface"
 import * as React from "react"
 
 import { cn } from "@/lib/utils"
@@ -6,9 +8,9 @@ function Card({
   className,
   size = "default",
   ...props
-}: React.ComponentProps<"div"> & { size?: "default" | "sm" }) {
+}: Omit<React.ComponentProps<"div">, "color"> & { size?: "default" | "sm" }) {
   return (
-    <div
+    <Surface
       data-slot="card"
       data-size={size}
       className={cn(

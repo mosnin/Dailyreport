@@ -1,16 +1,22 @@
 import { currentAccount } from "@/lib/auth-server";
+import { billingOptions } from "@/lib/billing";
 import { NextResponse } from "next/server";
 
 const CREEM_API_URL = "https://api.creem.io/v1";
 
-export async function POST() {
+export async function POST(request: Request) {
   const account = await currentAccount();
-  if (!account) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!account || request.headers.get("x-reports-account") !== account.authId) {
+    return NextResponse.json({ error: "Sign in again to manage your plan." }, { status: 401 });
+  }
+  if (request.headers.get("origin") !== new URL(request.url).origin) {
+    return NextResponse.json({ error: "Reload Settings and try again." }, { status: 403 });
+  }
 
   const apiKey = process.env.CREEM_API_KEY;
   const productId = process.env.CREEM_PRODUCT_ID;
-  if (!apiKey || !productId) {
-    return NextResponse.json({ error: "Payment not configured" }, { status: 500 });
+  if (!apiKey || !productId || !billingOptions().checkout) {
+    return NextResponse.json({ error: "Billing is unavailable." }, { status: 503 });
   }
 
   const { email } = account.user;
@@ -34,9 +40,8 @@ export async function POST() {
   });
 
   if (!res.ok) {
-    const text = await res.text();
-    console.error("Creem checkout error:", text);
-    return NextResponse.json({ error: "Failed to create checkout" }, { status: 502 });
+    console.error("Checkout unavailable", res.status);
+    return NextResponse.json({ error: "We couldn’t open checkout. Try again later." }, { status: 502 });
   }
 
   const data = (await res.json()) as { checkout_url: string };

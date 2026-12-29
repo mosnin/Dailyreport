@@ -1,5 +1,7 @@
 "use client";
 
+import { Surface } from "@cloudflare/kumo/components/surface";
+import { Pressable } from "@/components/ui/button";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
 type BentoCardProps = {
@@ -29,9 +31,9 @@ export function BentoCard({ children, className, href, onClick, interactive }: B
   const { grid, rest } = partition(className);
 
   const inner = (
-    <div className={cn("report-surface h-full w-full", isInteractive && "surface-link")}>
+    <Surface className={cn("report-surface h-full w-full", isInteractive && "surface-link")}>
       <div className={cn("h-full w-full p-5", rest)}>{children}</div>
-    </div>
+    </Surface>
   );
 
   const itemClass = cn("relative block h-full min-h-0 w-full", grid);
@@ -45,9 +47,9 @@ export function BentoCard({ children, className, href, onClick, interactive }: B
   }
   if (onClick) {
     return (
-      <button type="button" onClick={onClick} className={cn(itemClass, "text-left")}>
+      <Pressable type="button" onClick={onClick} className={cn(itemClass, "text-left")}>
         {inner}
-      </button>
+      </Pressable>
     );
   }
   return <div className={itemClass}>{inner}</div>;

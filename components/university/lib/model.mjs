@@ -1,5 +1,5 @@
 export const states = ['Unassessed', 'Partial', 'Covered', 'Mastered', 'Demonstrated mastery']
-export const colors = ['#818187', '#e5bd82', '#98bdf0', '#b3a4e3', '#8bcdba']
+export const colors = ['#737471', '#999b96', '#bbbbba', '#dde2cf', '#f9ffe5']
 export const methods = [
   'Systems map',
   'First principles',
@@ -13,6 +13,19 @@ export const day = 86400000
 export const percent = (part, total) => (total ? Math.round((100 * part) / total) : 0)
 export const passed = (a) =>
   a.support === 'Independent' && criteria.every((k) => a.scores[k] >= 3)
+// A supported attempt records practice even with a perfect score. The
+// independent rubric and review rules still determine the mastery level.
+export function attemptGroup(a) {
+  if (a.review === 'reject') return 'Excluded'
+  if (a.support !== 'Independent') return 'Practice'
+  return passed(a) ? 'Passed' : 'Needs work'
+}
+export function attemptLabel(a) {
+  const group = attemptGroup(a)
+  if (group === 'Passed') return 'Independent pass'
+  if (group === 'Practice') return a.support === 'Guided' ? 'Guided practice' : 'Prompted practice'
+  return group
+}
 export const score = (a) =>
   Math.round((criteria.reduce((t, k) => t + a.scores[k], 0) * 100) / 16)
 export const defaultProfile = {
@@ -135,7 +148,7 @@ export function analyze(state, now = Date.now()) {
     .sort((a, b) => (a.due ?? Infinity) - (b.due ?? Infinity))
   return { fields, index, all, leaves, queue }
 }
-export function telemetry(attempts) {
+export function telemetry(attempts, dayAt = (at) => new Date(at).toISOString().slice(0, 10)) {
   const valid = attempts.filter((a) => a.review !== 'reject')
   function summarize(list) {
     const wins = list.filter(passed).length
@@ -164,7 +177,7 @@ export function telemetry(attempts) {
     ),
     weeks: [
       ...Map.groupBy(valid, (a) => {
-        const d = new Date(a.at)
+        const d = new Date(dayAt(a.at) + 'T12:00:00Z')
         d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7))
         return d.toISOString().slice(0, 10)
       }),

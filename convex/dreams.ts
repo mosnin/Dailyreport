@@ -1,3 +1,4 @@
+import { titleField } from "../lib/practice";
 import { requireOwner } from "./ownership";
 import { mutation, query } from "./_generated/server";
 import { v } from "convex/values";
@@ -6,7 +7,7 @@ export const DREAM_CATEGORY = v.union(
   v.literal("financial"),
   v.literal("health"),
   v.literal("relationships"),
-  v.literal("other")
+  v.literal("other"),
 );
 
 export const list = query({
@@ -31,28 +32,44 @@ export const add = mutation({
     return ctx.db.insert("dreams", {
       userId: args.userId,
       category: args.category,
-      title: args.title.trim(),
+      title: titleField(args.title),
       createdAt: Date.now(),
     });
   },
 });
 
 export const remove = mutation({
-  args: { dreamId: v.id("dreams") },
+  args: { dreamId: v.id("dreams"), expectedTitle: v.optional(v.string()) },
   handler: async (ctx, args) => {
     const dream = await ctx.db.get(args.dreamId);
     if (!dream) return;
     await requireOwner(ctx, dream.userId);
+    if (args.expectedTitle !== undefined && args.expectedTitle !== dream.title)
+      throw Error("This vision has changed.");
     await ctx.db.delete(args.dreamId);
   },
 });
 
 export const updateTitle = mutation({
-  args: { dreamId: v.id("dreams"), title: v.string() },
+  args: {
+    dreamId: v.id("dreams"),
+    title: v.string(),
+    category: v.optional(DREAM_CATEGORY),
+    expectedTitle: v.optional(v.string()),
+    expectedCategory: v.optional(DREAM_CATEGORY),
+  },
   handler: async (ctx, args) => {
     const dream = await ctx.db.get(args.dreamId);
-    if (!dream) return;
+    if (!dream) throw Error("This vision is no longer available.");
     await requireOwner(ctx, dream.userId);
-    await ctx.db.patch(args.dreamId, { title: args.title.trim() });
+    if (
+      (args.expectedTitle !== undefined && args.expectedTitle !== dream.title) ||
+      (args.expectedCategory !== undefined && args.expectedCategory !== dream.category)
+    )
+      throw Error("This vision has changed.");
+    await ctx.db.patch(args.dreamId, {
+      title: titleField(args.title),
+      category: args.category ?? dream.category,
+    });
   },
 });

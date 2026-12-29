@@ -33,3 +33,6 @@ tsconfig.tsbuildinfo
 *.key
 *.sqlite
 *.sqlite-*
+
+# Licensed Jiggicons are resolved privately at build time.
+/components/icons/*.generated.*

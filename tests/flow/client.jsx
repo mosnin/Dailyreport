@@ -10,6 +10,7 @@ const user = {
 export const authClient = { useSession: () => ({ isPending: false, data: { user } }) };
 export const signOut = () => {};
 export const useConvexAuth = () => ({ isAuthenticated: true, isLoading: false });
+export const useLinkStatus = () => ({ pending: false });
 export const usePathname = () => location.pathname;
 export const useSearchParams = () => new URLSearchParams(location.search);
 export const useRouter = () => ({ push: (s) => location.assign(s) });

@@ -1,277 +1,188 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { format, parseISO } from "date-fns";
 import { useQuery, useMutation } from "@/lib/report-hooks";
 import { api } from "@/convex/_generated/api";
-import type { Id } from "@/convex/_generated/dataModel";
 import { useConvexUser } from "@/hooks/useConvexUser";
-import { todayString, cn } from "@/lib/utils";
-import { toast } from "sonner";
-import Link from "next/link";
+import { useToday } from "@/hooks/useReportCalendar";
+import { Button, Pressable } from "@/components/ui/button";
+import { Form, Input, Textarea, Picker } from "@/components/ui/fields";
+import { Skeleton } from "@/components/ui/skeleton";
+import { toast } from "@/components/ui/notifications";
+import { ArrowUpRight } from "@/components/icons";
 import { PageHeader } from "@/components/bento/PageHeader";
 import { BentoCard } from "@/components/bento/BentoCard";
-import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Completion } from "@/components/practice/PlanEditor";
+import { ProjectHistory } from "@/components/practice/ProjectHistory";
+import { GoalLink, useGoalLinks } from "@/components/goals/GoalLinks";
 
-const ACCENT = "var(--progress)";
-const SECTION_LABEL =
-  "text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground/60";
-const INPUT =
-  "w-full bg-background border border-border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring";
-
-const STATUS_LABEL: Record<string, string> = {
-  planning: "Planning",
-  active: "Active",
-  blocked: "Blocked",
-  done: "Done",
-};
-
-function StatusBadge({ status }: { status: string }) {
-  return (
-    <span className="inline-flex items-center rounded-full border border-border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
-      {STATUS_LABEL[status] ?? status}
-    </span>
-  );
-}
-
-function ProgressBar({ value }: { value: number }) {
-  const v = Math.max(0, Math.min(100, value));
-  return (
-    <div className="h-2 w-full rounded-full bg-muted overflow-hidden">
-      <div
-        className="h-full rounded-full transition-all"
-        style={{ width: `${v}%`, background: ACCENT }}
-      />
-    </div>
-  );
-}
-
-/** Per-project update control. Keeps its own local state. */
-function ProjectUpdateCard({
-  project,
-  userId,
-  delay,
-}: {
-  project: any;
-  userId: Id<"users">;
-  delay: number;
-}) {
-  const addUpdate = useMutation(api.projects.addUpdate);
-  const [progress, setProgress] = useState<number>(project.progress ?? 0);
-  const [hrs, setHrs] = useState<string>("");
-  const [note, setNote] = useState<string>("");
-  const [saving, setSaving] = useState(false);
-
-  async function handleLog() {
-    setSaving(true);
+type Draft = { date: string; progress: string; note: string; hours: string; version: number };
+function ProjectReport() {
+  const { convexUserId: userId } = useConvexUser();
+  const list = useQuery(api.projects.list, userId ? { userId, includeArchived: true } : "skip");
+  const updates = useQuery(api.projects.recentUpdates, userId ? { userId, days: 90 } : "skip");
+  const goals = useGoalLinks(userId);
+  const save = useMutation(api.projects.addUpdate);
+  const query = useSearchParams();
+  const [selected, choose] = useState(query.get("project") ?? "");
+  const [drafts, keep] = useState<Record<string, Draft>>({});
+  const [busy, wait] = useState(false);
+  const [error, fail] = useState("");
+  const today = useToday();
+  const active = list?.filter((p) => !p.archived && p.status !== "done");
+  const project = active?.find((p) => p._id === selected) ?? active?.[0];
+  const id = project?._id;
+  const draft =
+    id && drafts[id]
+      ? drafts[id]
+      : { date: today, progress: String(project?.progress ?? 0), note: "", hours: "", version: project?.updatedAt ?? 0 };
+  const dirty =
+    !!project &&
+    (draft.hours !== "" ||
+      !!draft.note.trim() ||
+      (draft.progress !== "" && Number(draft.progress) !== project.progress));
+  const stale = dirty && draft.version !== project?.updatedAt;
+  function change(fields: Partial<Draft>) {
+    if (!id) return;
+    keep((before) => ({ ...before, [id]: { ...draft, ...fields } }));
+    fail("");
+  }
+  async function submit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!userId || !id || !dirty || busy || stale) return;
+    wait(true);
+    fail("");
     try {
-      await addUpdate({
+      await save({
         userId,
-        projectId: project._id,
-        date: todayString(),
-        progress: Number(progress),
-        hoursSpent: hrs ? Number(hrs) : undefined,
-        note: note || undefined,
+        projectId: id,
+        progress: Number(draft.progress),
+        note: draft.note.trim() || undefined,
+        date: draft.date,
+        hoursSpent: draft.hours === "" ? undefined : Number(draft.hours),
+        expectedUpdatedAt: draft.version,
       });
-      toast.success("Progress logged");
-      setHrs("");
-      setNote("");
+      keep((before) => {
+        const next = { ...before };
+        delete next[id];
+        return next;
+      });
+      toast.success(Number(draft.progress) === 100 ? "Project completed." : "Progress saved.");
     } catch {
-      toast.error("Could not log progress");
+      fail("We couldn’t confirm the save. Check your updates before trying again.");
     } finally {
-      setSaving(false);
+      wait(false);
     }
   }
-
   return (
-    <BentoCard className="col-span-2" delay={delay}>
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h3 className="font-semibold truncate">{project.title}</h3>
-          {project.description && (
-            <p className="text-xs text-muted-foreground mt-0.5 line-clamp-2">
-              {project.description}
-            </p>
-          )}
-        </div>
-        <StatusBadge status={project.status} />
-      </div>
-
-      <div className="mt-3 flex items-center gap-3">
-        <ProgressBar value={project.progress ?? 0} />
-        <span className="text-xs font-semibold numeral shrink-0" style={{ color: ACCENT }}>
-          {Math.round(project.progress ?? 0)}%
-        </span>
-      </div>
-
-      {project.linkedGoalId && (
-        <p className="mt-2 text-[11px] text-muted-foreground/80">Linked to a goal</p>
+    <div className="rq-reflect max-w-3xl mx-auto space-y-5">
+      <PageHeader
+        title="Project report"
+        eyebrow={format(parseISO(draft.date), "EEEE, MMM d")}
+        action={
+          <Link className="rq-text-link min-h-11" href="/projects">
+            Projects
+            <ArrowUpRight />
+          </Link>
+        }
+      />
+      {!userId || !list ? (
+        <Skeleton className="w-full h-64" />
+      ) : !project ? (
+        <BentoCard>
+          <h2>No open projects</h2>
+          <p className="text-sm text-muted-foreground">Create a project or reopen one to log progress.</p>
+          <Link className="rq-text-link min-h-11" href="/projects">
+            Manage projects
+            <ArrowUpRight />
+          </Link>
+        </BentoCard>
+      ) : (
+        <BentoCard>
+          <Form onSubmit={submit} className="rq-entry rq-plan-entry">
+            <fieldset disabled={busy} className="grid gap-4">
+              <label>
+                Project
+                <Picker
+                  value={project._id}
+                  onChange={(e) => {
+                    choose(e.target.value);
+                    fail("");
+                    window.history.replaceState(
+                      null,
+                      "",
+                      "/reports/projects?project=" + encodeURIComponent(e.target.value),
+                    );
+                  }}
+                >
+                  {active?.map((p) => (
+                    <option value={p._id} key={p._id}>
+                      {p.title}
+                    </option>
+                  ))}
+                </Picker>
+              </label>
+              {project.description && (
+                <p className="text-muted-foreground text-sm whitespace-pre-wrap">{project.description}</p>
+              )}
+              <GoalLink options={goals} id={project.linkedGoalId} />
+              <Completion value={draft.progress} onChange={(progress) => change({ progress })} />
+              <label>
+                Time spent (hours)
+                <Input
+                  type="number"
+                  step="any"
+                  min="0"
+                  max="24"
+                  inputMode="decimal"
+                  value={draft.hours}
+                  onChange={(e) => change({ hours: e.target.value })}
+                />
+              </label>
+              <label>
+                What changed?
+                <Textarea rows={3} value={draft.note} onChange={(e) => change({ note: e.target.value })} />
+              </label>
+              {stale ? (
+                <div role="alert">
+                  This project changed elsewhere. The latest progress is {project.progress}%. You can keep your note and hours.
+                  <Pressable
+                    className="rq-text-link ml-2 min-h-11"
+                    type="button"
+                    onClick={() => change({ version: project.updatedAt, progress: String(project.progress) })}
+                  >
+                    Use latest percentage
+                  </Pressable>
+                </div>
+              ) : error ? (
+                <p role="alert">{error}</p>
+              ) : null}
+              <div className="flex justify-end">
+                <Button type="submit" disabled={!dirty || busy || stale || draft.progress === ""}>
+                  {busy ? "Saving…" : Number(draft.progress) === 100 ? "Complete project" : "Log progress"}
+                </Button>
+              </div>
+            </fieldset>
+          </Form>
+        </BentoCard>
       )}
-
-      <div className="mt-4 space-y-3">
-        <label className="block space-y-1.5">
-          <span className="text-xs text-muted-foreground">
-            New progress: <span className="numeral font-semibold" style={{ color: ACCENT }}>{progress}%</span>
-          </span>
-          <input
-            type="range"
-            min={0}
-            max={100}
-            value={progress}
-            onChange={(e) => setProgress(Number(e.target.value))}
-            className="w-full accent-[var(--progress)]"
-          />
-        </label>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <label className="block space-y-1.5">
-            <span className="text-xs text-muted-foreground">Hours spent (optional)</span>
-            <input
-              type="number"
-              min={0}
-              step={0.5}
-              value={hrs}
-              onChange={(e) => setHrs(e.target.value)}
-              placeholder="2"
-              className={INPUT}
-            />
-          </label>
-          <div className="flex items-end">
-            <Button
-              onClick={handleLog}
-              disabled={saving}
-              className="w-full rounded-xl text-[oklch(0.2_0.03_264)] font-semibold"
-              style={{ background: ACCENT }}
-            >
-              {saving ? "Logging..." : "Log progress"}
-            </Button>
-          </div>
-        </div>
-
-        <label className="block space-y-1.5">
-          <span className="text-xs text-muted-foreground">Note (optional)</span>
-          <textarea
-            rows={2}
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-            placeholder="What moved forward today?"
-            className={cn(INPUT, "resize-none")}
-          />
-        </label>
-      </div>
-    </BentoCard>
+      {updates && updates.length > 0 && (
+        <BentoCard>
+          <h2>Updates · last 90 days</h2>
+          <ProjectHistory items={updates} projects={list} />
+        </BentoCard>
+      )}
+    </div>
   );
 }
 
-export default function ProjectProgressReportPage() {
-  const { convexUserId } = useConvexUser();
-
-  const projects = useQuery(
-    api.projects.list,
-    convexUserId ? { userId: convexUserId } : "skip"
-  );
-  const updates = useQuery(
-    api.projects.recentUpdates,
-    convexUserId ? { userId: convexUserId, days: 14 } : "skip"
-  );
-
-  if (!convexUserId || projects === undefined) {
-    return (
-      <div className="space-y-4 pb-6">
-        <PageHeader
-          eyebrow="Daily report"
-          title="Project progress"
-        />
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-          <Skeleton className="col-span-2 h-64 rounded-3xl" />
-          <Skeleton className="col-span-2 h-64 rounded-3xl" />
-          <Skeleton className="col-span-2 lg:col-span-4 h-48 rounded-3xl" />
-        </div>
-      </div>
-    );
-  }
-
-  const activeProjects = (projects as any[]).filter(
-    (p) => !p.archived && p.status !== "done"
-  );
-
-  const titleById = new Map<string, string>();
-  for (const p of projects as any[]) titleById.set(p._id, p.title);
-
+export default function ProjectProgressReport() {
   return (
-    <div className="space-y-4 pb-6">
-      <PageHeader
-        eyebrow="Daily report"
-        title="Project progress"
-      />
-
-      {activeProjects.length === 0 ? (
-        <BentoCard
-          href="/projects"
-          className="col-span-2 lg:col-span-4 flex flex-col items-center justify-center text-center py-12"
-        >
-          <p className={SECTION_LABEL}>No active projects</p>
-          <p className="text-sm text-muted-foreground mt-2 mb-4">
-            Start something worth tracking.
-          </p>
-          <span
-            className="inline-flex rounded-full px-4 py-2 text-sm font-semibold text-[oklch(0.2_0.03_264)]"
-            style={{ background: ACCENT }}
-          >
-            Create your first project
-          </span>
-        </BentoCard>
-      ) : (
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-          {activeProjects.map((p, i) => (
-            <ProjectUpdateCard
-              key={p._id}
-              project={p}
-              userId={convexUserId}
-              delay={0.02 + i * 0.02}
-            />
-          ))}
-        </div>
-      )}
-
-      {/* Recent updates */}
-      <BentoCard className="col-span-2 lg:col-span-4" delay={0.05}>
-        <p className={SECTION_LABEL}>Recent updates</p>
-        <h2 className="font-semibold mt-1 mb-4">Your latest progress reports</h2>
-        {updates === undefined ? (
-          <div className="space-y-2">
-            <Skeleton className="h-10 w-full rounded-xl" />
-            <Skeleton className="h-10 w-full rounded-xl" />
-          </div>
-        ) : (updates as any[]).length === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            No updates yet - log progress on a project above.
-          </p>
-        ) : (
-          <ul className="divide-y divide-border">
-            {(updates as any[]).map((u) => (
-              <li key={u._id} className="flex items-center justify-between gap-3 py-2.5">
-                <div className="min-w-0">
-                  <p className="text-sm font-medium truncate">
-                    {titleById.get(u.projectId) ?? "Project"}
-                  </p>
-                  <p className="text-xs text-muted-foreground">
-                    {u.date}
-                    {u.hoursSpent != null ? ` · ${u.hoursSpent}h` : ""}
-                    {u.note ? ` · ${u.note}` : ""}
-                  </p>
-                </div>
-                <span
-                  className="text-sm font-bold numeral shrink-0"
-                  style={{ color: ACCENT }}
-                >
-                  {Math.round(u.progress)}%
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </BentoCard>
-    </div>
+    <Suspense fallback={<Skeleton className="w-full h-64" />}>
+      <ProjectReport />
+    </Suspense>
   );
 }

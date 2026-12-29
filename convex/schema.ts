@@ -47,6 +47,8 @@ export default defineSchema({
     creemSubscriptionId: v.optional(v.string()),
     planUpdatedAt: v.optional(v.number()),
     emailOptOut: v.optional(v.boolean()),
+    // Only an explicit account preference permits background analysis.
+    automaticAI: v.optional(v.boolean()),
     createdAt: v.number(),
   })
     .index("by_auth_id", ["authId"])
@@ -121,6 +123,7 @@ export default defineSchema({
     userId: v.id("users"),
     text: v.string(),
     source: v.union(v.literal("manual"), v.literal("ai"), v.literal("saved")),
+    pinned:v.optional(v.boolean()),
     createdAt: v.number(),
   }).index("by_user", ["userId"]),
 
@@ -148,6 +151,7 @@ export default defineSchema({
       v.object({ title: v.string(), description: v.string() })
     ),
     completedIndexes: v.array(v.number()),
+    rehearsals: v.optional(v.array(v.object({ dreamId: v.id("dreams"), title: v.string() }))),
     generatedAt: v.number(),
   }).index("by_user_date", ["userId", "date"]),
 
@@ -234,6 +238,9 @@ export default defineSchema({
     userId: v.id("users"),
     date: v.string(),
     completedIds: v.array(v.string()),
+    // Preserve the checklist as the user saw it on this date. Older records
+    // still have their original completion IDs and need no migration.
+    items:v.optional(v.array(v.object({id:v.string(),title:v.string()}))),
   }).index("by_user_date", ["userId", "date"]),
 
   integrations: defineTable({
@@ -248,6 +255,12 @@ export default defineSchema({
       v.literal("gmail")
     ),
     composioConnectionId: v.string(),
+    pending: v.optional(v.object({
+      nonce: v.string(),
+      connectionId: v.string(),
+      expiresAt: v.number(),
+      from: v.union(v.literal("projects"),v.literal("settings")),
+    })),
     connected: v.boolean(),
     connectedAt: v.number(),
     metadata: v.optional(v.any()),
@@ -332,6 +345,11 @@ export default defineSchema({
 
   // Education / skill-learning sessions
   educationLogs: defineTable({
+    // One id for a draft, including retries after the response is lost.
+    saveId: v.optional(v.string()),
+    // Stable node identity, independent of field renames in Applied IQ.
+    topicId: v.optional(v.string()),
+    editedAt: v.optional(v.number()),
     userId: v.id("users"),
     date: v.string(),
     skill: v.string(),
@@ -344,7 +362,9 @@ export default defineSchema({
     createdAt: v.number(),
   })
     .index("by_user", ["userId"])
-    .index("by_user_date", ["userId", "date"]),
+    .index("by_user_date", ["userId", "date"])
+    .index("by_user_topic", ["userId", "topicId"])
+    .index("by_user_save", ["userId", "saveId"]),
 
   // Skills to learn + fears to overcome
   growthItems: defineTable({

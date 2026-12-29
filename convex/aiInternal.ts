@@ -1,3 +1,5 @@
+import { requireOwner } from "./ownership";
+import { isDay } from "../lib/progress";
 import { internalQuery, internalMutation, query } from "./_generated/server";
 import { v } from "convex/values";
 
@@ -160,6 +162,11 @@ export const getLatestInsight = query({
   },
 });
 
+export const backgroundEnabled = internalQuery({
+  args: { userId:v.id("users") },
+  handler: async (ctx,{userId}) => (await ctx.db.get("users",userId))?.automaticAI === true,
+});
+
 export const getUserStyles = internalQuery({
   args: { userId: v.id("users") },
   handler: async (ctx, args) => {
@@ -292,6 +299,8 @@ export const saveVisualizationScenarios = internalMutation({
     userId: v.id("users"),
     date: v.string(),
     scenarios: v.array(v.object({ title: v.string(), description: v.string() })),
+    expectedGeneration: v.number(),
+    expectedCompletions: v.number(),
   },
   handler: async (ctx, args) => {
     const existing = await ctx.db
@@ -300,11 +309,16 @@ export const saveVisualizationScenarios = internalMutation({
         q.eq("userId", args.userId).eq("date", args.date)
       )
       .unique();
+    if (!args.scenarios.length ||
+        (existing?.generatedAt ?? 0) !== args.expectedGeneration ||
+        (existing?.completedIndexes.length ?? 0) !== args.expectedCompletions) {
+      throw Error("Today’s scenes have changed.");
+    }
     if (existing) {
       await ctx.db.patch(existing._id, {
         scenarios: args.scenarios,
         completedIndexes: [],
-        generatedAt: Date.now(),
+        generatedAt: Math.max(Date.now(), existing.generatedAt + 1),
       });
     } else {
       await ctx.db.insert("visualizations", {
@@ -530,6 +544,7 @@ export const saveInspiration = internalMutation({
   args: {
     userId: v.id("users"),
     date: v.string(),
+    expectedGeneration: v.number(),
     stories: v.array(v.object({ title: v.string(), principle: v.string(), story: v.string() })),
   },
   handler: async (ctx, args) => {
@@ -537,8 +552,10 @@ export const saveInspiration = internalMutation({
       .query("inspirations")
       .withIndex("by_user_date", (q) => q.eq("userId", args.userId).eq("date", args.date))
       .unique();
+    if (!args.stories.length || (existing?.generatedAt ?? 0) !== args.expectedGeneration)
+      throw Error("Today’s stories have changed.");
     if (existing) {
-      await ctx.db.patch(existing._id, { stories: args.stories, generatedAt: Date.now() });
+      await ctx.db.patch(existing._id, { stories: args.stories, generatedAt: Math.max(Date.now(), existing.generatedAt + 1) });
     } else {
       await ctx.db.insert("inspirations", {
         userId: args.userId,
@@ -602,5 +619,28 @@ export const getWeekDraftPublic = query({
         q.eq("userId", args.userId).eq("weekStartDate", args.weekStartDate)
       )
       .unique();
+  },
+});
+
+
+// The reading list needs dates and one short excerpt, never a batch of
+// complete journal entries. Only the selected day's stories are fetched.
+export const inspirationContext = query({
+  args: { userId: v.id("users"), today: v.string() },
+  handler: async (ctx, { userId, today }) => {
+    await requireOwner(ctx, userId);
+    if (!isDay(today)) throw Error("Choose a date.");
+    const [history, reports] = await Promise.all([
+      ctx.db.query("inspirations").withIndex("by_user_date", q =>
+        q.eq("userId", userId).lt("date", today)).order("desc").take(90),
+      ctx.db.query("dailyReports").withIndex("by_user_date", q =>
+        q.eq("userId", userId).lt("date", today)).order("desc").take(30),
+    ]);
+    const latest = reports.find(r => typeof r.responses?.dayActivity === "string" && r.responses.dayActivity.trim());
+    const activity = (latest?.responses?.dayActivity as string | undefined)?.trim() ?? "";
+    return {
+      dates: history.filter(row => row.stories.length && isDay(row.date)).map(row => row.date),
+      past: latest ? { date: latest.date, text: activity.length > 320 ? activity.slice(0, 319) + "…" : activity } : null,
+    };
   },
 });

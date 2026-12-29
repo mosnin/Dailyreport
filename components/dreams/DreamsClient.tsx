@@ -1,409 +1,269 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { DisclosureTitle } from "@/components/ui/disclosure";
+import Link from "next/link";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { format, parseISO } from "date-fns";
 import { useQuery, useMutation, useAction } from "@/lib/report-hooks";
 import { api } from "@/convex/_generated/api";
-import type { Id } from "@/convex/_generated/dataModel";
-import { cn } from "@/lib/utils";
-import {
-  Dialog,
-  DialogContent,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import Link from "next/link";
-import { todayString } from "@/lib/utils";
-import { DreamsManagement } from "./DreamsManagement";
+import type { Doc, Id } from "@/convex/_generated/dataModel";
+import { useToday } from "@/hooks/useReportCalendar";
+import { Button, Pressable } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { Confirm } from "@/components/ui/confirm";
+import { Skeleton } from "@/components/ui/skeleton";
+import { ScoreRing } from "@/components/bento/ScoreRing";
 import { PageHeader } from "@/components/bento/PageHeader";
-import { BentoCard } from "@/components/bento/BentoCard";
+import { Meter } from "@/components/charts/Meter";
+import { ArrowUpRight, Check, Play, SlidersHorizontal } from "@/components/icons";
+import { DreamsManagement } from "./DreamsManagement";
 
-// ── Countdown ring ─────────────────────────────────────────────────────────
+type Practice =
+  | { day: string; dream: Doc<"dreams"> }
+  | { day: string; index: number; source: Doc<"visualizations"> };
 
-const RADIUS = 44;
-const CIRC = 2 * Math.PI * RADIUS;
-
-function CountdownRing({ seconds, total = 60 }: { seconds: number; total?: number }) {
-  const offset = CIRC * (1 - seconds / total);
-  return (
-    <div className="relative flex items-center justify-center">
-      <svg width="108" height="108" className="-rotate-90">
-        <circle
-          cx="54" cy="54" r={RADIUS}
-          strokeWidth="3" fill="none"
-          className="stroke-neutral-200 dark:stroke-neutral-800"
-        />
-        <circle
-          cx="54" cy="54" r={RADIUS}
-          strokeWidth="3" fill="none"
-          strokeDasharray={CIRC}
-          strokeDashoffset={offset}
-          strokeLinecap="round"
-          className="stroke-sky-500 transition-[stroke-dashoffset] duration-1000 ease-linear"
-        />
-      </svg>
-      <span className="absolute text-2xl font-semibold tabular-nums text-neutral-900 dark:text-neutral-100">
-        {seconds}
-      </span>
-    </div>
-  );
-}
-
-// ── Scenario card ──────────────────────────────────────────────────────────
-
-function ScenarioCard({
-  index,
-  title,
-  description,
-  completed,
-  onStart,
+function Rehearsal({
+  userId,
+  practice,
+  close,
+  next,
 }: {
-  index: number;
-  title: string;
-  description: string;
-  completed: boolean;
-  onStart: () => void;
+  userId: Id<"users">;
+  practice: Practice;
+  close: () => void;
+  next?: () => void;
 }) {
+  const [phase, set] = useState<"ready" | "running" | "saving" | "saved" | "retry">("ready");
+  const [remaining, tick] = useState(60);
+  const lock = useRef(false);
+  const save = useMutation(api.visualizations.rehearse);
+  const mark = useMutation(api.visualizations.markCompleted);
+  const personal = "dream" in practice;
+  const scene = personal
+    ? {
+        title: practice.dream.title,
+        description:
+          "Picture the setting. What do you notice first? Imagine your next step and how you’ll respond if something goes wrong.",
+      }
+    : practice.source.scenarios[practice.index];
+  async function finish() {
+    if (lock.current) return;
+    lock.current = true;
+    set("saving");
+    try {
+      if (personal) {
+        await save({
+          userId,
+          date: practice.day,
+          dreamId: practice.dream._id,
+          expectedTitle: practice.dream.title,
+        });
+      } else {
+        await mark({
+          vizId: practice.source._id,
+          index: practice.index,
+          generatedAt: practice.source.generatedAt,
+        });
+      }
+      set("saved");
+    } catch {
+      set("retry");
+      lock.current = false;
+    }
+  }
+  const expired = useEffectEvent(() => {
+    void finish();
+  });
+  useEffect(() => {
+    if (phase !== "running") return;
+    const end = Date.now() + 60000;
+    const timer = window.setInterval(() => {
+      const seconds = Math.max(0, Math.min(60, Math.ceil((end - Date.now()) / 1000)));
+      tick(seconds);
+      if (!seconds) {
+        window.clearInterval(timer);
+        expired();
+      }
+    }, 250);
+    return () => window.clearInterval(timer);
+  }, [phase]);
   return (
-    <BentoCard
-      className={cn(
-        "flex flex-col gap-3 transition-colors",
-        completed &&
-          "border-emerald-200 dark:border-emerald-800/50 bg-emerald-50/50 dark:bg-emerald-950/20"
-      )}
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open && phase !== "saving") close();
+      }}
     >
-      <div className="flex items-start justify-between gap-2">
-        <span className="numeral text-xs font-semibold text-primary">
-          {String(index + 1).padStart(2, "0")}
-        </span>
-      </div>
-
-      <div>
-        <h3 className="text-sm font-semibold text-foreground mb-1.5 leading-snug">
-          {title}
-        </h3>
-        <p className="text-xs text-muted-foreground leading-relaxed">
-          {description}
-        </p>
-      </div>
-
-      <div className="mt-auto pt-1">
-        {completed ? (
-          <span className="text-xs font-medium text-emerald-600 dark:text-emerald-400">
-            Visualized
-          </span>
-        ) : (
-          <button
-            onClick={onStart}
-            className="flex items-center gap-1.5 text-xs font-medium text-primary hover:opacity-80 transition-opacity"
-          >
-            Start 60s
-          </button>
+      <DialogContent className="rq-round rq-rehearsal" showCloseButton={phase !== "saving"}>
+        <p>{personal ? "Personal vision" : "Guided scene " + (practice.index + 1)}</p>
+        <DialogTitle>{scene.title}</DialogTitle>
+        <DialogDescription>{scene.description}</DialogDescription>
+        {phase === "ready" && <Button onClick={() => set("running")}>Begin 60 seconds</Button>}
+        {phase === "running" && (
+          <div className="grid gap-3 justify-items-center">
+            <ScoreRing
+              value={(remaining / 60) * 100}
+              size={110}
+              stroke={7}
+              animate={false}
+              label="Time remaining"
+            >
+              <span role="timer" className="text-2xl tabular-nums">
+                {remaining}
+                <span className="sr-only">{remaining === 1 ? " second left" : " seconds left"}</span>
+              </span>
+            </ScoreRing>
+            <Button variant="secondary" onClick={finish}>
+              Finish early and save
+            </Button>
+          </div>
         )}
-      </div>
-    </BentoCard>
+        {phase === "saving" && <p role="status">Saving…</p>}
+        {phase === "retry" && (
+          <>
+            <p role="alert">We couldn’t save your practice. Try again. If the scene changed, reopen it first.</p>
+            <Button onClick={finish}>Try again</Button>
+          </>
+        )}
+        {phase === "saved" && (
+          <>
+            <p role="status" className="flex items-center gap-2">
+              <Check size={18} />
+              Practice saved.
+            </p>
+            <div className="flex gap-3 justify-end">
+              <Button variant={next ? "secondary" : "primary"} onClick={close}>
+                Done
+              </Button>
+              {next && <Button onClick={next}>Next scene</Button>}
+            </div>
+          </>
+        )}
+      </DialogContent>
+    </Dialog>
   );
 }
-
-// ── Main component ─────────────────────────────────────────────────────────
 
 export function DreamsClient({ userId }: { userId: Id<"users"> }) {
-  const todayStr = todayString();
-
-  const viz = useQuery(api.visualizations.getForDate, { userId, date: todayStr });
-  const generateVisualizations = useAction(api.ai.generateVisualizations);
-  const markCompleted = useMutation(api.visualizations.markCompleted);
-
-  const [generating, setGenerating] = useState(false);
-  const [genError, setGenError] = useState<string | null>(null);
-  const [activeIdx, setActiveIdx] = useState<number | null>(null);
-  const [phase, setPhase] = useState<"ready" | "timing" | "done">("ready");
-  const [seconds, setSeconds] = useState(60);
-  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
-
-  // Auto-generate on first load if no record exists
-  useEffect(() => {
-    if (viz === null && !generating) {
-      setGenerating(true);
-      generateVisualizations({ userId, date: todayStr, force: false })
-        .catch((err) => setGenError(err instanceof Error ? err.message : "Generation failed"))
-        .finally(() => setGenerating(false));
-    }
-  }, [viz]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // Mark complete when phase reaches "done"
-  useEffect(() => {
-    if (phase === "done" && viz && activeIdx !== null) {
-      markCompleted({ vizId: viz._id, index: activeIdx }).catch(console.error);
-    }
-  }, [phase]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  function openVisualization(idx: number) {
-    setActiveIdx(idx);
-    setPhase("ready");
-    setSeconds(60);
-  }
-
-  function startTimer() {
-    setPhase("timing");
-    setSeconds(60);
-    intervalRef.current = setInterval(() => {
-      setSeconds((s) => {
-        if (s <= 1) {
-          clearInterval(intervalRef.current!);
-          intervalRef.current = null;
-          setPhase("done");
-          return 0;
-        }
-        return s - 1;
-      });
-    }, 1000);
-  }
-
-  function skipTimer() {
-    if (intervalRef.current) {
-      clearInterval(intervalRef.current);
-      intervalRef.current = null;
-    }
-    setPhase("done");
-  }
-
-  function closeDialog() {
-    if (intervalRef.current) {
-      clearInterval(intervalRef.current);
-      intervalRef.current = null;
-    }
-    setPhase("ready");
-    setSeconds(60);
-    setActiveIdx(null);
-  }
-
-  async function handleRegenerate() {
-    setGenerating(true);
-    setGenError(null);
-    try {
-      await generateVisualizations({ userId, date: todayStr, force: true });
-    } catch (err) {
-      setGenError(err instanceof Error ? err.message : "Regeneration failed");
-    } finally {
-      setGenerating(false);
-    }
-  }
-
+  const day = useToday();
+  const viz = useQuery(api.visualizations.getForDate, { userId, date: day });
+  const generate = useAction(api.ai.generateVisualizations);
+  const [pending, wait] = useState(false);
+  const [error, fail] = useState("");
+  const [practice, show] = useState<Practice | null>(null);
   const scenarios = viz?.scenarios ?? [];
-  const completedSet = new Set(viz?.completedIndexes ?? []);
-  const completedCount = completedSet.size;
-  const totalCount = scenarios.length || 10;
-  const allDone = scenarios.length > 0 && completedCount >= scenarios.length;
-
-  const activeScenario = activeIdx !== null ? scenarios[activeIdx] : null;
-
-  // ── Loading / generating state ─────────────────────────────────────────
-
-  if (viz === undefined || (viz === null && generating)) {
-    return (
-      <div className="max-w-3xl mx-auto space-y-10">
-        <DreamsManagement userId={userId} />
-        <div className="border-t border-border" />
-        <div>
-          <PageHeader eyebrow="Practice" title="Today's Visualizations" />
-          <div className="flex flex-col items-center justify-center py-16 gap-4">
-            <p className="text-sm text-muted-foreground">
-              Generating your visualizations...
-            </p>
-          </div>
-        </div>
-      </div>
-    );
+  const count = scenarios.length;
+  const completed = new Set(viz?.completedIndexes);
+  const ok = new Set<string>(viz?.rehearsals?.map((r) => r.dreamId));
+  async function create() {
+    if (pending || viz === undefined) return;
+    fail("");
+    wait(true);
+    try {
+      await generate({ userId, date: day, force: count > 0 });
+    } catch {
+      fail("We couldn’t create scenes. You can still practice a personal vision.");
+    } finally {
+      wait(false);
+    }
   }
-
+  const following =
+    practice && "index" in practice && viz && practice.source.generatedAt === viz.generatedAt
+      ? scenarios.findIndex((_, i) => i > practice.index && !completed.has(i))
+      : -1;
   return (
-    <div className="max-w-3xl mx-auto space-y-10">
-      {/* ── Dream management ── */}
-      <DreamsManagement userId={userId} />
-
-      {/* ── Divider ── */}
-      <div className="border-t border-border" />
-
-      {/* ── Visualizations ── */}
-      <section className="space-y-0">
-      {/* ── Header ── */}
+    <div className="rq-reflect max-w-2xl mx-auto space-y-5">
       <PageHeader
-        eyebrow="Practice"
-        title="Today's Visualizations"
-        subtitle={new Date().toLocaleDateString("en-US", {
-          weekday: "long",
-          month: "long",
-          day: "numeric",
-        })}
+        eyebrow={format(parseISO(day), "EEEE, MMMM d")}
+        title="Visualization"
         action={
-          <div className="flex items-center gap-2">
-            <Link
-              href="/customize"
-              className="px-3 py-1.5 text-xs font-medium rounded-lg border border-neutral-200 dark:border-white/10 text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white hover:bg-neutral-50 dark:hover:bg-white/5 transition-colors"
-            >
-              Style →
-            </Link>
-            <button
-              onClick={handleRegenerate}
-              disabled={generating}
-              className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border border-neutral-200 dark:border-white/10 text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white hover:bg-neutral-50 dark:hover:bg-white/5 transition-colors disabled:opacity-50"
-            >
-              Regenerate
-            </button>
-          </div>
+          <Link href={"/calendar?date=" + day + "&view=rituals"} className="rq-text-link min-h-11">
+            View history
+            <ArrowUpRight />
+          </Link>
         }
       />
-
-      {/* ── Progress ── */}
-      <div className="mb-8">
-        <div className="flex items-center justify-between mb-2">
-          <span className="text-xs font-medium text-neutral-500 dark:text-neutral-400">
-            <span className="numeral">{completedCount}</span> of <span className="numeral">{totalCount}</span> visualized
-          </span>
-          {allDone && (
-            <span className="text-xs font-medium text-emerald-600 dark:text-emerald-400">
-              Complete for today
-            </span>
-          )}
-        </div>
-        <div className="h-1.5 rounded-full bg-neutral-100 dark:bg-neutral-800 overflow-hidden">
-          <div
-            className="h-full rounded-full bg-primary transition-all duration-500"
-            style={{ width: `${(completedCount / totalCount) * 100}%` }}
-          />
-        </div>
-      </div>
-
-      {genError && (
-        <p className="text-sm text-destructive mb-6">{genError}</p>
-      )}
-
-      {/* ── All done state ── */}
-      {allDone && (
-        <div className="mb-8 rounded-2xl border border-emerald-200 dark:border-emerald-800/50 bg-emerald-50 dark:bg-emerald-950/20 p-6 text-center">
-          <p className="font-semibold text-emerald-800 dark:text-emerald-300">
-            All 10 visualizations complete.
-          </p>
-          <p className="text-sm text-emerald-600 dark:text-emerald-500 mt-1">
-            Come back tomorrow for a fresh set.
-          </p>
-        </div>
-      )}
-
-      {/* ── Cards grid ── */}
-      {scenarios.length > 0 ? (
-        <div className="grid sm:grid-cols-2 gap-4">
-          {scenarios.map((s, i) => (
-            <ScenarioCard
-              key={i}
-              index={i}
-              title={s.title}
-              description={s.description}
-              completed={completedSet.has(i)}
-              onStart={() => openVisualization(i)}
-            />
-          ))}
-        </div>
+      {viz === undefined ? (
+        <Skeleton className="w-full h-56" />
       ) : (
-        !generating && (
-          <div className="text-center py-16 text-neutral-400 dark:text-neutral-600">
-            <p className="text-sm">No visualizations generated yet.</p>
-          </div>
-        )
+        <DreamsManagement userId={userId} completed={ok} open={(dream) => show({ day, dream })} />
       )}
-
-      {/* ── Visualization dialog ── */}
-      <Dialog open={activeIdx !== null} onOpenChange={(open) => !open && closeDialog()}>
-        <DialogContent className="max-w-md gap-0 p-0 overflow-hidden">
-          <DialogTitle className="sr-only">
-            {activeScenario?.title ?? "Visualization"}
-          </DialogTitle>
-
-          {/* Header bar */}
-          <div className="flex items-center justify-between px-6 py-4 border-b border-border">
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-semibold tracking-wider uppercase text-muted-foreground">
-                Visualization {activeIdx !== null ? activeIdx + 1 : ""} of {totalCount}
-              </span>
+      {!!count && viz && (
+        <section className="space-y-4">
+          <div className="flex items-center gap-3 justify-between">
+            <h2>Guided scenes</h2>
+            <span role="status" className="text-sm text-muted-foreground">
+              {completed.size === count
+                ? "Complete for today"
+                : completed.size + " of " + count + " complete"}
+            </span>
+          </div>
+          <Meter label="Scenes completed" value={completed.size} max={count} />
+          <div className="grid gap-3">
+            {scenarios.map((scene, index) => (
+              <Pressable
+                key={viz.generatedAt + "-" + index}
+                disabled={pending}
+                className="rq-scene"
+                onClick={() => show({ day, index, source: viz })}
+              >
+                <span className="tabular-nums">{String(index + 1).padStart(2, "0")}</span>
+                <span>{scene.title}</span>
+                {completed.has(index) ? (
+                  <>
+                    <Check size={18} />
+                    <span className="sr-only">Completed</span>
+                  </>
+                ) : (
+                  <Play size={18} />
+                )}
+              </Pressable>
+            ))}
+          </div>
+        </section>
+      )}
+      {viz !== undefined && (
+        <details className="rq-draft-choice">
+          <DisclosureTitle>{count ? "Change guided scenes" : "Create guided scenes with AI"}</DisclosureTitle>
+          <div className="rq-review-choice">
+            <p>
+              OpenAI uses your visions, goals, open problems and writing preferences to draft one-minute scenes.
+            </p>
+            <div className="flex flex-wrap items-center gap-4">
+              {count ? (
+                <Confirm
+                  title="Replace today’s guided scenes?"
+                  detail="This replaces today’s guided scenes and clears their progress. Your personal practice and earlier sessions stay on your calendar."
+                  action="Replace scenes"
+                  onConfirm={create}
+                  disabled={pending}
+                  className="rq-text-link min-h-11"
+                >
+                  {pending ? "Creating…" : "Replace scenes"}
+                </Confirm>
+              ) : (
+                <Button disabled={pending} onClick={create}>
+                  {pending ? "Creating…" : "Create scenes"}
+                </Button>
+              )}
+              <Link className="rq-text-link min-h-11" href="/customize?style=visualization">
+                <SlidersHorizontal />
+                Scene style
+              </Link>
             </div>
+            {error && <p role="alert">{error}</p>}
           </div>
-
-          <div className="px-6 py-6 space-y-6">
-            {activeScenario && (
-              <>
-                <div>
-                  <h2 className="text-base font-semibold mb-3 leading-snug">
-                    {activeScenario.title}
-                  </h2>
-                  <p className="text-sm text-neutral-600 dark:text-neutral-400 leading-relaxed">
-                    {activeScenario.description}
-                  </p>
-                </div>
-
-                {/* Phase: ready */}
-                {phase === "ready" && (
-                  <div className="flex flex-col items-center gap-4 pt-2">
-                    <p className="text-xs text-neutral-400 dark:text-neutral-500 text-center">
-                      Read the scene above. When you&rsquo;re ready, close your eyes and begin.
-                    </p>
-                    <button
-                      onClick={startTimer}
-                      className="flex items-center gap-2 px-6 py-2.5 rounded-full bg-sky-500 hover:bg-sky-400 text-white text-sm font-medium transition-colors"
-                    >
-                      Begin 60 seconds
-                    </button>
-                  </div>
-                )}
-
-                {/* Phase: timing */}
-                {phase === "timing" && (
-                  <div className="flex flex-col items-center gap-4">
-                    <CountdownRing seconds={seconds} />
-                    <p className="text-xs text-neutral-400 dark:text-neutral-500 text-center">
-                      Close your eyes. Breathe slowly. See it clearly.
-                    </p>
-                    <button
-                      onClick={skipTimer}
-                      className="text-xs text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-300 transition-colors"
-                    >
-                      Skip timer
-                    </button>
-                  </div>
-                )}
-
-                {/* Phase: done */}
-                {phase === "done" && (
-                  <div className="flex flex-col items-center gap-4 pt-2">
-                    <p className="text-sm font-medium text-neutral-700 dark:text-neutral-300">
-                      Visualization complete.
-                    </p>
-                    <div className="flex items-center gap-3">
-                      <button
-                        onClick={closeDialog}
-                        className="px-4 py-2 text-sm text-neutral-500 hover:text-neutral-900 dark:hover:text-white transition-colors"
-                      >
-                        Close
-                      </button>
-                      {activeIdx !== null && activeIdx < scenarios.length - 1 && !completedSet.has(activeIdx + 1) && (
-                        <button
-                          onClick={() => {
-                            const nextIdx = activeIdx + 1;
-                            closeDialog();
-                            setTimeout(() => openVisualization(nextIdx), 50);
-                          }}
-                          className="flex items-center gap-1.5 px-4 py-2 rounded-full bg-sky-500 hover:bg-sky-400 text-white text-sm font-medium transition-colors"
-                        >
-                          Next
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                )}
-              </>
-            )}
-          </div>
-        </DialogContent>
-      </Dialog>
-      </section>
+        </details>
+      )}
+      {practice && (
+        <Rehearsal
+          key={"index" in practice ? practice.index : practice.dream._id}
+          practice={practice}
+          close={() => show(null)}
+          userId={userId}
+          next={viz && following !== -1 ? () => show({ day, source: viz, index: following }) : undefined}
+        />
+      )}
     </div>
   );
 }

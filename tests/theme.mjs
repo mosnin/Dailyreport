@@ -5,6 +5,7 @@ import {
   getFile,
   release,
 } from "../scripts/marketing/release.mjs";
+import { journalFrames, journalPrint } from "../scripts/marketing/journal.mjs";
 import { readFile } from "node:fs/promises";
 import mark from "../lib/reports-mark.json" with { type: "json" };
 
@@ -41,4 +42,15 @@ test("the favicon uses the site's journal mark", async () => {
     "utf8",
   );
   for (const d of Object.values(mark)) assert.ok(svg.includes('d="' + d + '"'));
+});
+
+test("the software journal turns the same pages shown on the static cover", () => {
+  const { frames, rows, cols } = journalFrames();
+  const first = Buffer.from(frames[0], "base64");
+  assert.ok(frames.length > 1);
+  assert.equal(new Set(frames).size, frames.length);
+  for (const view of frames) assert.equal(Buffer.from(view, "base64").length, cols * rows);
+  assert.equal(first.filter(Boolean).length, journalPrint().match(/<rect /g).length);
+  assert.ok(first.some(value => value === 0));
+  assert.ok(first.some(value => value > 192));
 });

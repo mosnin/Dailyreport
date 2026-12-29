@@ -1,5 +1,8 @@
 'use client'
-import { useState, useEffect, useRef } from 'react'
+import { DisclosureTitle } from '@/components/ui/disclosure'
+import { Input, Form, Picker } from "@/components/ui/fields";
+import { Pressable } from "@/components/ui/button";
+import { useLayoutEffect, useState, useSyncExternalStore, useRef } from 'react'
 import {
   ChevronRight,
   EyeOff,
@@ -12,24 +15,24 @@ import {
   ArrowLeft,
   ArrowDown,
   ArrowUp,
-} from 'lucide-react'
+} from '@/components/icons'
 import { states, colors } from '../lib/model.mjs'
 import { layouts, descriptions, fieldColor } from '../lib/atlas.mjs'
 import { sortRows } from '../lib/craft/table-behaviors'
-import { date, Status } from './shared'
+import { useStudyClock, Status } from './shared'
 import { Btn } from './Graph'
 
 function Choice({ label, options, value, change }) {
   return (
     <label className="selector">
       <span>{label}</span>
-      <select aria-label={label} value={value} onChange={(e) => change(e.target.value)}>
+      <Picker aria-label={label} value={value} onChange={(e) => change(e.target.value)}>
         {options.map((s, i) => (
           <option value={s} key={i}>
             {s}
           </option>
         ))}
-      </select>
+      </Picker>
       <ChevronRight />
     </label>
   )
@@ -53,7 +56,7 @@ export function Filters({
     <Choice label={name} value={opt[key]} options={list} change={(v) => patch({ [key]: v })} />
   )
   const toggle = (title, key) => (
-    <button
+    <Pressable
       className="toggle"
       key={key}
       role="switch"
@@ -62,7 +65,7 @@ export function Filters({
     >
       {title}
       <i>{opt[key] && <Check />}</i>
-    </button>
+    </Pressable>
   )
   const range = (title, key, min, max, unit = '') => (
     <label className="selector">
@@ -70,7 +73,7 @@ export function Filters({
         {title} · {opt[key]}
         {unit}
       </span>
-      <input
+      <Input
         type="range"
         aria-label={title}
         min={min}
@@ -87,26 +90,26 @@ export function Filters({
       <div className="scroll sidebody">
         <div className="row spread sideHead">
           <strong>Filters</strong>
-          <button className="muted" onClick={reset}>
+          <Pressable className="muted" onClick={reset}>
             Reset
-          </button>
+          </Pressable>
         </div>
         <details open>
-          <summary>Fields of study</summary>
+          <DisclosureTitle>Fields of study</DisclosureTitle>
           {root && (
-            <button className="line back" onClick={() => scope('')}>
+            <Pressable className="line back" onClick={() => scope('')}>
               <ArrowLeft />
               All fields
-            </button>
+            </Pressable>
           )}
           {graph.fields.map((n) => {
             const hidden = root ? n.id !== root.id : opt.hidden.includes(n.id)
             return (
               <div key={n.id} className={'catrow' + (hidden ? ' off' : '')}>
-                <button
+                <Pressable
                   onClick={() => scope(n.id === root?.id ? '' : n.id)}
-                  title={'Open ' + n.title}
-                  aria-label={'Open ' + n.title}
+                  title={n.id === root?.id ? 'Show all fields' : 'Open ' + n.title}
+                  aria-label={n.id === root?.id ? 'Show all fields' : 'Open ' + n.title}
                 >
                   <i
                     className="swatch"
@@ -121,9 +124,9 @@ export function Filters({
                   />
                   <span>{n.title}</span>
                   <small>{n.leaves.length}</small>
-                </button>
+                </Pressable>
                 {!root && (
-                  <button
+                  <Pressable
                     aria-label={(hidden ? 'Show ' : 'Hide ') + n.title}
                     className="eye"
                     disabled={!hidden && opt.hidden.length === graph.fields.length - 1}
@@ -136,14 +139,14 @@ export function Filters({
                     }
                   >
                     <EyeOff />
-                  </button>
+                  </Pressable>
                 )}
               </div>
             )
           })}
         </details>
         <details open>
-          <summary>Scope</summary>
+          <DisclosureTitle>Scope</DisclosureTitle>
           <Choice
             label="Mastery"
             options={['All', ...states]}
@@ -161,13 +164,13 @@ export function Filters({
         {mode === 0 && (
           <>
             <details open>
-              <summary>Graph</summary>
+              <DisclosureTitle>Graph</DisclosureTitle>
               {choose('Layout', 'layout', layouts)}
               {choose('Color by', 'tint', ['Field', 'Mastery', 'Monochrome'])}
               {opt.tint === 'Mastery' && (
                 <div className="legend">
                   {states.map((s, i) => (
-                    <button
+                    <Pressable
                       key={s}
                       aria-pressed={opt.status === i}
                       onClick={() => patch({ status: opt.status === i ? -1 : i })}
@@ -175,27 +178,27 @@ export function Filters({
                       <i className="swatch" style={{ background: colors[i] }} />
                       {s}
                       <small>{visible.filter((n) => n.level === i).length}</small>
-                    </button>
+                    </Pressable>
                   ))}
                 </div>
               )}
               {lab && <p className="hint">{descriptions[opt.layout]}</p>}
               {opt.layout === 'Geographic' && (
                 <small>
-                  {net.placed} mapped · {net.nodes.length - net.placed} unplaced below
+                  {net.placed} mapped · {net.nodes.length - net.placed} without locations
                 </small>
               )}
               {opt.layout === 'Timeline' && (
                 <small>
-                  {net.days.length ? net.days[0] + ' to ' + net.days.at(-1) : 'No dated evidence'}
+                  {net.days.length ? net.days[0] + ' to ' + net.days.at(-1) : 'No dated attempts'}
                 </small>
               )}
             </details>
             <details>
-              <summary>
+              <DisclosureTitle>
                 <SlidersHorizontal />
                 Graph settings
-              </summary>
+              </DisclosureTitle>
               {choose('Node size', 'size', ['Scope', 'Connections', 'Uniform'])}
               <Choice
                 label="Labels"
@@ -217,83 +220,103 @@ export function Filters({
                     well: 'Pointer attraction',
                     waves: 'Arrival waves',
                     lod: 'Group at a distance',
-                    gpu: 'WebGL drawing',
+                    gpu: 'Hardware acceleration',
                     sound: 'Flight sounds',
-                    haptics: 'Flight haptics',
+                    haptics: 'Vibrate during flight',
                   }).map(([k, v]) => toggle(v, k))}
                 </>
               ) : (
-                <small>Choose a Graph lab layout for depth, flow and other settings.</small>
+                <small>Switch from Clusters to another layout to adjust depth and flow.</small>
               )}
             </details>
-            <button className="line" onClick={() => setPanel('focus')}>
+            <Pressable className="line" onClick={() => setPanel('focus')}>
               <Scan />
               Focus a connection
               <ChevronRight />
-            </button>
-            <button className="line" onClick={() => setPanel('views')}>
+            </Pressable>
+            <Pressable className="line" onClick={() => setPanel('views')}>
               <Bookmark />
               Saved views
               <ChevronRight />
-            </button>
+            </Pressable>
             {history.length > 0 && (
-              <button className="line" onClick={() => show('history')}>
+              <Pressable className="line" onClick={() => show('history')}>
                 <History />
                 History
                 <ChevronRight />
-              </button>
+              </Pressable>
             )}
           </>
         )}
         {!visible.length && (
-          <p className="hint">No objectives match. Reset filters to see all fields.</p>
+          <p className="hint">No objectives match these filters.</p>
         )}
       </div>
       <div className="sidebottom">
-        {visible.length} of {graph.leaves.length} objectives
+        {visible.length} of {graph.leaves.length} {graph.leaves.length === 1 ? 'objective' : 'objectives'}
       </div>
     </>
   )
 }
+function observeViews(change) {
+  window.addEventListener('storage', change)
+  window.addEventListener('rq:views', change)
+  return () => {
+    window.removeEventListener('storage', change)
+    window.removeEventListener('rq:views', change)
+  }
+}
+function viewsFor(key) {
+  try {
+    return localStorage.getItem(key) ?? '[]'
+  } catch {
+    return null
+  }
+}
+function readViews(raw) {
+  try {
+    const list = JSON.parse(raw)
+    if (Array.isArray(list))
+      return list.filter((v) => typeof v?.name === 'string' && layouts.includes(v?.opt?.layout))
+  } catch {}
+  return null
+}
 export function StoredViews({ storage, save, restore }) {
-  const [items, set] = useState([]),
-    [name, type] = useState(''),
-    [message, say] = useState('')
-  useEffect(() => {
+  const [name, type] = useState(''), [message, say] = useState('')
+  const raw = useSyncExternalStore(observeViews, () => viewsFor(storage), () => '[]')
+  const saved = readViews(raw)
+  const items = saved ?? []
+  const update = (list, status) => {
     try {
-      const saved = JSON.parse(localStorage.getItem(storage) || '[]')
-      if (Array.isArray(saved))
-        set(saved.filter((v) => typeof v?.name === 'string' && layouts.includes(v?.opt?.layout)))
-    } catch {
-      say('Views could not be read in this browser.')
-    }
-  }, [storage])
-  const update = (list) => {
-    try {
+      if (!saved || viewsFor(storage) !== raw) {
+        say('Your views changed in another tab. Check the list and try again.')
+        return false
+      }
       localStorage.setItem(storage, JSON.stringify(list))
-      set(list)
-      say('')
+      window.dispatchEvent(new Event('rq:views'))
+      say(status)
+      return true
     } catch {
-      say('This browser could not store the view.')
+      say('Couldn’t update saved views. Check your browser’s storage settings.')
+      return false
     }
   }
   return (
     <div className="deskFields">
-      <h3>Saved views</h3>
-      <p>Keep a field, layout, focus and camera together on this device.</p>
-      <form
+      <h2>Saved views</h2>
+      <p>Saved views keep your layout, filters, focus and camera position in this browser.</p>
+      <Form
         onSubmit={(e) => {
           e.preventDefault()
           if (!name.trim()) return
           if (items.some((item) => item.name === name.trim()))
-            return say('Choose a different name for this view.')
-          update([{ name: name.trim(), ...save() }, ...items])
-          type('')
+            return say('You already have a view with that name. Choose another.')
+          if (update([{ name: name.trim(), ...save() }, ...items], 'View saved.')) type('')
         }}
       >
         <label>
           View name
-          <input
+          <Input
             value={name}
             required
             maxLength={80}
@@ -301,20 +324,20 @@ export function StoredViews({ storage, save, restore }) {
             placeholder="Exam review"
           />
         </label>
-        <button className="outline" disabled={!name.trim() || items.length >= 80}>
+        <Pressable type="submit" className="outline" disabled={!saved || !name.trim() || items.length >= 80}>
           Save current view
-        </button>
-      </form>
-      <p role="status">{message}</p>
+        </Pressable>
+      </Form>
+      <p role="status">{!saved ? 'Couldn’t read the saved views on this device.' : items.length >= 80 ? 'You’ve saved 80 views. Remove one to make room.' : message}</p>
       {items.map((item) => (
         <div className="row" key={item.name}>
-          <button className="line" onClick={() => restore(item)}>
+          <Pressable className="line" onClick={() => restore(item)}>
             <span>{item.name}</span>
             <small>{item.opt.layout}</small>
-          </button>
+          </Pressable>
           <Btn
             title={'Delete view ' + item.name}
-            onClick={() => update(items.filter((i) => i !== item))}
+            onClick={() => update(items.filter((i) => i !== item), 'View removed.')}
           >
             <X />
           </Btn>
@@ -324,6 +347,7 @@ export function StoredViews({ storage, save, restore }) {
   )
 }
 export function Table({ net, graph, pick }) {
+  const { date } = useStudyClock()
   const [sort, order] = useState({}),
     [filter, query] = useState(''),
     [kind, choose] = useState('All')
@@ -338,6 +362,29 @@ export function Table({ net, graph, pick }) {
     ['count', 'Attempts'],
     ['last', 'Last assessed'],
   ]
+  // Keep the subject in view when a phone or an open inspector leaves
+  // too little room for a spreadsheet. Keep the active sort visible too.
+  const area = useRef(null)
+  const [narrow, setNarrow] = useState(false)
+  const [measure, compare] = useState('level')
+  useLayoutEffect(() => {
+    const observer = new ResizeObserver(([entry]) => setNarrow(entry.contentRect.width < 740))
+    observer.observe(area.current)
+    return () => observer.disconnect()
+  }, [])
+  const selected = sort.key && sort.key !== 'title' ? sort.key : measure
+  const visible = narrow ? cols.filter(([key]) => key === 'title' || key === selected) : cols
+  function chooseMetric(key) {
+    compare(key)
+    if (sort.key !== 'title') order({})
+  }
+  function sortBy(key) {
+    if (key !== 'title') compare(key)
+    const direction = sort.key === key ? sort.dir : 'none'
+    order(direction === 'descending' ? {} : {
+      key, dir: direction === 'ascending' ? 'descending' : 'ascending',
+    })
+  }
   const list = sortRows(
     graph.all
       .filter(
@@ -359,56 +406,48 @@ export function Table({ net, graph, pick }) {
   return (
     <>
       <div className="tableTools">
-        <input
+        <Input
           type="search"
           aria-label="Filter table"
           placeholder="Filter by subject"
           value={filter}
           onChange={(e) => query(e.target.value)}
         />
-        <select aria-label="Row type" value={kind} onChange={(e) => choose(e.target.value)}>
+        <Picker aria-label="Row type" value={kind} onChange={(e) => choose(e.target.value)}>
           {['All', 'field', 'phase', 'system', 'subsystem', 'objective'].map((t) => (
             <option key={t} value={t}>
               {t === 'All' ? 'All levels' : t[0].toUpperCase() + t.slice(1)}
             </option>
           ))}
-        </select>
-        <small>{list.length} rows</small>
+        </Picker>
+        <small role="status">{list.length} {list.length === 1 ? 'row' : 'rows'}</small>
       </div>
-      <div className="tb-scroll">
-        <table className="register" style={{ width: widths.reduce((a, b) => a + b, 0) }}>
+      <div className="tb-scroll" ref={area}>
+        <table className="register" aria-label="Curriculum by subject" data-compare={narrow}
+          style={{ width: narrow ? '100%' : widths.reduce((a, b) => a + b, 0) }}>
           <colgroup>
-            {cols.map(([k], i) => (
-              <col key={k} style={{ width: widths[i] }} />
+            {visible.map(([k], i) => (
+              <col key={k} style={{ width: narrow ? i ? 'clamp(151px, 43%, 245px)' : 'auto' : widths[i] }} />
             ))}
           </colgroup>
           <thead>
             <tr>
-              {cols.map(([k, v], i) => {
+              {visible.map(([k, v], i) => {
                 const dir = sort.key === k ? sort.dir : 'none'
+                const arrow = dir === 'ascending' ? <ArrowUp /> : dir === 'descending' ? <ArrowDown /> : null
                 return (
-                  <th key={k} aria-sort={dir}>
-                    <button
-                      onClick={() =>
-                        order({
-                          key: k,
-                          dir:
-                            dir === 'ascending'
-                              ? 'descending'
-                              : dir === 'descending'
-                                ? 'none'
-                                : 'ascending',
-                        })
-                      }
-                    >
-                      {v}
-                      {dir === 'ascending' ? (
-                        <ArrowUp />
-                      ) : dir === 'descending' ? (
-                        <ArrowDown />
-                      ) : null}
-                    </button>
-                    <span
+                  <th key={narrow && i ? 'metric' : k} aria-sort={dir} scope="col">
+                    {narrow && i === 1 ? (
+                      <div className="iq-compare">
+                        <Picker aria-label="Compare subjects by" value={selected} onChange={e => chooseMetric(e.target.value)}>
+                          {cols.slice(1).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+                        </Picker>
+                        <Pressable aria-label={'Sort by ' + v} title={'Sort by ' + v} onClick={() => sortBy(k)}>
+                          {arrow || <span className="iq-sort-both"><ArrowUp /><ArrowDown /></span>}
+                        </Pressable>
+                      </div>
+                    ) : <Pressable onClick={() => sortBy(k)}>{v}{arrow}</Pressable>}
+                    {!narrow && <span
                       className="grip"
                       role="separator"
                       aria-label={'Resize ' + v}
@@ -433,14 +472,14 @@ export function Table({ net, graph, pick }) {
                           move(i, widths[i] + (e.key === 'ArrowRight' ? 8 : -8))
                         }
                       }}
-                    />
+                    />}
                   </th>
                 )
               })}
             </tr>
           </thead>
           <tbody>
-            {list.map((n, i) => (
+            {list.map((n) => (
               <tr
                 key={n.id}
                 onClick={() => pick(graph.index.get(n.id))}
@@ -456,25 +495,30 @@ export function Table({ net, graph, pick }) {
                 }}
               >
                 <td>
-                  <button title={n.title}>
+                  <Pressable title={n.title}>
                     <span>{n.title}</span>
-                  </button>
+                  </Pressable>
                 </td>
-                <td>{n.source}</td>
-                <td>{n.type}</td>
-                <td>
-                  <Status n={n} />
-                </td>
-                <td>
-                  {n.complete} / {n.leaves.length}
-                </td>
-                <td>{n.count}</td>
-                <td>{n.last ? date(n.last) : '—'}</td>
+                {visible.slice(1).map(([key]) => (
+                  <td data-metric={key} key={key}>
+                    {key === 'level' ? <Status n={n} /> :
+                      key === 'progress' ? n.complete + ' / ' + n.leaves.length :
+                      key === 'last' ? n.last ? date(n.last) : '—' :
+                      n[key]}
+                  </td>
+                ))}
               </tr>
             ))}
           </tbody>
         </table>
-        {!list.length && <p className="blank">No matching subjects</p>}
+        {!list.length && <div className="blank iq-table-empty">
+          No matching subjects
+          {(filter || kind !== 'All') && (
+            <Pressable className="outline" onClick={() => { query(''); choose('All') }}>
+              Clear table filters
+            </Pressable>
+          )}
+        </div>}
       </div>
     </>
   )

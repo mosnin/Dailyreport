@@ -15,7 +15,7 @@ function reply(body: object, status = 200) {
 
 async function handle(request: Request) {
   const account = await currentAccount();
-  if (!account) return reply({ error: "Sign in to manage your connections." }, 401);
+  if (!account || request.headers.get("x-reports-account") !== account.authId) return reply({ error: "Sign in to manage your connections." }, 401);
   if (request.headers.get("origin") !== new URL(request.url).origin)
     return reply({ error: "Refresh Reports and try again." }, 403);
   if (request.headers.get("content-type")?.split(";")[0] !== "application/json")
@@ -37,7 +37,7 @@ async function handle(request: Request) {
       try {
         await revokeCurriculum(account.externalId, result.curriculumId);
       } catch {
-        return reply({ revoked: true, warning: "Reports access revoked. Remove the matching grant under Learn → Agents & CLI as well." });
+        return reply({ revoked: true, warning: "Reports access revoked. Remove the matching grant under Applied IQ → Learning agents as well." });
       }
     }
     return reply({ revoked: true });
@@ -52,7 +52,7 @@ async function handle(request: Request) {
   try {
     curriculum = await linkCurriculum(account.externalId, label, access.curriculum, token);
   } catch {
-    return reply({ error: "Couldn’t connect Applied IQ. Check Learn → Agents & CLI, or turn off curriculum access and try again." }, 503);
+    return reply({ error: "Couldn’t connect Applied IQ. Check Applied IQ → Learning agents, or turn off curriculum access and try again." }, 503);
   }
   try {
     const fields={label,access,digest,curriculum};

@@ -1,6 +1,7 @@
 import { mutation, query, internalQuery, internalMutation, env } from "./_generated/server";
 import { v } from "convex/values";
 import { components } from "./_generated/api";
+import { hasReflection, streak } from "../lib/progress";
 import { authComponent, signInMethod } from "./auth";
 import { currentProfile, requireOwner } from "./ownership";
 
@@ -222,15 +223,15 @@ export const migrateLifelongGoals = mutation({
       )
       .collect();
 
-    const now = Date.now();
+    // Keep original identifiers, links, completion and dates available for
+    // exports. Legacy entries are excluded from active goals and analytics.
     for (const g of lifelong) {
       await ctx.db.insert("dreams", {
         userId: args.userId,
         category: "other",
         title: g.title,
-        createdAt: now,
+        createdAt: g.createdAt,
       });
-      await ctx.db.delete(g._id);
     }
 
     await ctx.db.patch(args.userId, { lifelongMigrated: true });
@@ -245,61 +246,97 @@ export const updateStyles = mutation({
     affirmationCustomInstructions: v.optional(v.string()),
     visualizationStyle: v.optional(v.string()),
     visualizationCustomInstructions: v.optional(v.string()),
+    expected: v.optional(v.object({
+      affirmationStyle:v.string(),
+      affirmationCustomInstructions:v.string(),
+      visualizationStyle:v.string(),
+      visualizationCustomInstructions:v.string(),
+    })),
   },
   handler: async (ctx, args) => {
-    await requireOwner(ctx, args.userId);
-    await ctx.db.patch(args.userId, {
-      affirmationStyle: args.affirmationStyle,
-      affirmationCustomInstructions: args.affirmationCustomInstructions,
-      visualizationStyle: args.visualizationStyle,
-      visualizationCustomInstructions: args.visualizationCustomInstructions,
-    });
+    const current=await requireOwner(ctx, args.userId);
+    const {userId,expected,...patch}=args;
+    if (expected && (
+      (current.affirmationStyle ?? "grateful") !== expected.affirmationStyle ||
+      (current.visualizationStyle ?? "cinematic") !== expected.visualizationStyle ||
+      (current.affirmationCustomInstructions ?? "") !== expected.affirmationCustomInstructions ||
+      (current.visualizationCustomInstructions ?? "") !== expected.visualizationCustomInstructions
+    )) throw Error("Style preferences changed elsewhere.");
+    // A preset can be tried without throwing away the custom prompt.
+    await ctx.db.patch(userId,patch);
   },
 });
 
 // ── Admin functions ────────────────────────────────────────────────────────
+
+const planType = v.union(v.literal("free"), v.literal("pro"), v.literal("unlimited"));
+const roleType = v.union(v.literal("user"), v.literal("admin"));
 
 export const listAll = query({
   args: {},
   handler: async (ctx) => {
     const caller = await currentProfile(ctx);
     if (!caller || caller.role !== "admin") return null;
-    return ctx.db.query("users").order("desc").collect();
+    const users = await ctx.db.query("users").order("desc").collect();
+    // Account management never needs another person's journal preferences,
+    // biography, payment identifiers, or authentication identifiers.
+    return users.map(({ _id, name, email, plan = "free", role = "user" }) =>
+      ({ _id, name, email, plan, role }));
   },
 });
 
 export const adminUpdatePlan = mutation({
   args: {
-    targetUserId: v.id("users"),
-    plan: v.union(v.literal("free"), v.literal("pro"), v.literal("unlimited")),
+    targetUserId: v.id("users"), plan: planType, expected: v.optional(planType),
   },
-  handler: async (ctx, args) => {
+  handler: async (ctx, { targetUserId, plan, expected }) => {
     const caller = await currentProfile(ctx);
     if (!caller || caller.role !== "admin") throw new Error("Unauthorized");
-    await ctx.db.patch(args.targetUserId, { plan: args.plan, planUpdatedAt: Date.now() });
+    const target = await ctx.db.get("users", targetUserId);
+    if (!target || (expected && (target.plan ?? "free") !== expected))
+      throw Error("The account plan changed.");
+    await ctx.db.patch("users", targetUserId, { plan, planUpdatedAt: Date.now() });
   },
 });
 
 export const adminUpdateRole = mutation({
   args: {
-    targetUserId: v.id("users"),
-    role: v.union(v.literal("user"), v.literal("admin")),
+    targetUserId: v.id("users"), role: roleType, expected: v.optional(roleType),
   },
-  handler: async (ctx, args) => {
+  handler: async (ctx, { targetUserId, role, expected }) => {
     const caller = await currentProfile(ctx);
-    if (!caller || caller.role !== "admin") throw new Error("Unauthorized");
-    await ctx.db.patch(args.targetUserId, { role: args.role });
+    if (!caller || caller.role !== "admin" || caller._id === targetUserId)
+      throw new Error("Unauthorized");
+    const target = await ctx.db.get("users", targetUserId);
+    if (!target || (expected && (target.role ?? "user") !== expected))
+      throw Error("The account role changed.");
+    if (role === "admin" && !target.authId) throw Error("Verified account required");
+    await ctx.db.patch("users", targetUserId, { role });
   },
 });
 
 export const updateProfile = mutation({
-  args: { userId: v.id("users"), name: v.string(), bio: v.optional(v.string()) },
+  args: {
+    userId: v.id("users"), name: v.string(), bio: v.optional(v.string()),
+    expected: v.optional(v.object({ name:v.string(), bio:v.string() })),
+  },
   handler: async (ctx, args) => {
-    await requireOwner(ctx, args.userId);
+    const user = await requireOwner(ctx, args.userId);
+    if (!args.name.trim()) throw Error("Enter your name.");
+    if (args.expected && (args.expected.name !== (user.name ?? "") ||
+        args.expected.bio !== (user.bio ?? ""))) throw Error("Your profile changed elsewhere.");
     await ctx.db.patch(args.userId, {
       name: args.name.trim(),
       bio: args.bio?.trim() ?? undefined,
     });
+  },
+});
+
+export const updateAnalysis = mutation({
+  args: { userId:v.id("users"), enabled:v.boolean() },
+  handler: async (ctx, {userId, enabled}) => {
+    await requireOwner(ctx,userId);
+    await ctx.db.patch("users",userId,{automaticAI:enabled});
   },
 });
 
@@ -357,36 +394,17 @@ export const getStats = query({
       .withIndex("by_user_week", (q) => q.eq("userId", args.userId))
       .collect();
 
-    const dailyAccuracy =
-      daysSinceSignup > 0
-        ? Math.round((dailyReports.length / daysSinceSignup) * 100)
-        : 100;
-
-    const weeklyAccuracy =
-      weeksSinceSignup > 0
-        ? Math.round((weeklyReports.length / weeksSinceSignup) * 100)
-        : 100;
-
-    const submittedDates = new Set(dailyReports.map((r) => r.date));
-    let streak = 0;
-    // Use client-provided date to avoid UTC vs local timezone mismatch on streak calculation
-    const todayStr = args.clientDate ?? new Date().toISOString().split("T")[0];
-    for (let i = 0; i <= 365; i++) {
-      const [y, mo, d] = todayStr.split("-").map(Number);
-      const date = new Date(y, mo - 1, d - i);
-      const dateStr = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
-      if (submittedDates.has(dateStr)) {
-        streak++;
-      } else if (i > 0) {
-        break;
-      }
-    }
+    const today = args.clientDate ?? new Date().toISOString().slice(0,10);
+    const dates = [...new Set(dailyReports
+      .filter(r => r.date <= today && hasReflection(r.responses)).map(r => r.date))];
+    const dailyAccuracy = Math.round((dates.length / Math.max(1, daysSinceSignup + 1)) * 100);
+    const weeklyAccuracy = Math.round((weeklyReports.length / Math.max(1, weeksSinceSignup + 1)) * 100);
 
     return {
       dailyAccuracy: Math.min(dailyAccuracy, 100),
       weeklyAccuracy: Math.min(weeklyAccuracy, 100),
-      streak,
-      totalDailyReports: dailyReports.length,
+      streak: streak(dates, today).current,
+      totalDailyReports: dates.length,
       totalWeeklyReports: weeklyReports.length,
     };
   },

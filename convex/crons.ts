@@ -37,7 +37,7 @@ export const checkNotifications = internalAction({
         const localDateStr = localDate.toISOString().split("T")[0];
 
         // Morning briefing at 8am - generate today's brief before the user opens the app
-        if (hour === 8 && user.onboardingComplete) {
+        if (hour === 8 && user.onboardingComplete && user.automaticAI === true) {
           const briefingSent = await ctx.runQuery(internal.crons.wasNotificationSent, {
             userId: user._id,
             type: "morning_briefing",
@@ -127,6 +127,7 @@ export const generateInsightsForAllUsers = internalAction({
     const weekStartDate = monday.toISOString().split("T")[0];
 
     for (const user of users) {
+      if (user.automaticAI !== true) continue;
       await ctx.runAction(internal.ai.generateWeeklyInsight, {
         userId: user._id,
         weekStartDate,
@@ -160,6 +161,7 @@ export const generateWeekDraftsForAllUsers = internalAction({
     const weekStartDate = monday.toISOString().split("T")[0];
 
     for (const user of users) {
+      if (user.automaticAI !== true) continue;
       try {
         await ctx.runAction(internal.ai.generateSundayWeekDraft, {
           userId: user._id,
@@ -177,7 +179,7 @@ export const generateVisualizationsForAllUsers = internalAction({
   handler: async (ctx) => {
     const users = await ctx.runQuery(internal.crons.getAllUsers);
     for (const user of users) {
-      if (!user.onboardingComplete) continue;
+      if (!user.onboardingComplete || user.automaticAI !== true) continue;
       try {
         // Use the user's local date so we generate the right "today" for them,
         // not UTC. Without this, users west of UTC see the wrong day's content.

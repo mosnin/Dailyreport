@@ -5,6 +5,8 @@ import { action, internalAction } from "./_generated/server";
 import { internal } from "./_generated/api";
 import { v } from "convex/values";
 import OpenAI from "openai";
+import { calendarEvents } from "../lib/composio";
+import { problemSuggestions, readAnswer, type Answer } from "../lib/insight-answer";
 
 function getOpenAI() {
   return new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
@@ -97,7 +99,7 @@ export const embedDailyReport = internalAction({
       const report = await ctx.runQuery(internal.aiInternal.getDailyReportInternal, {
         reportId: args.reportId,
       });
-      if (!report) return;
+      if (!report || !await ctx.runQuery(internal.aiInternal.backgroundEnabled, {userId:report.userId})) return;
       const embedding = await getEmbedding(reportToText(report.responses));
       await ctx.runMutation(internal.aiInternal.patchDailyEmbedding, {
         reportId: args.reportId,
@@ -118,7 +120,7 @@ export const embedWeeklyReport = internalAction({
       const report = await ctx.runQuery(internal.aiInternal.getWeeklyReportInternal, {
         reportId: args.reportId,
       });
-      if (!report) return;
+      if (!report || !await ctx.runQuery(internal.aiInternal.backgroundEnabled, {userId:report.userId})) return;
       const embedding = await getEmbedding(reportToText(report.responses));
       await ctx.runMutation(internal.aiInternal.patchWeeklyEmbedding, {
         reportId: args.reportId,
@@ -139,9 +141,10 @@ function getMondayForDate(dateStr: string): string {
 }
 
 export const generateWeeklyInsight = internalAction({
-  args: { userId: v.id("users"), weekStartDate: v.string() },
+  args: { userId: v.id("users"), weekStartDate: v.string(), requested: v.optional(v.boolean()) },
   handler: async (ctx, args) => {
     if (!process.env.OPENAI_API_KEY) return;
+    if (!args.requested && !await ctx.runQuery(internal.aiInternal.backgroundEnabled, {userId:args.userId})) return;
     const [reports, priorHistory] = await Promise.all([
       ctx.runQuery(internal.aiInternal.getWeekReportsForInsight, {
         userId: args.userId,
@@ -234,7 +237,7 @@ export const analyzeProgress = action({
       ctx.runQuery(internal.aiInternal.getProgressHistoryInternal, { userId: args.userId }),
     ]);
 
-    if (reports.daily.length === 0 && reports.weekly.length === 0) return;
+    if (reports.daily.length === 0 && reports.weekly.length === 0) return "empty";
 
     // Group daily reports by Monday-week
     const byWeek: Record<string, { daily: { date: string; responses: unknown }[]; weekly: { responses: unknown }[] }> = {};
@@ -260,7 +263,7 @@ export const analyzeProgress = action({
     const weeksToScore = Object.keys(byWeek)
       .filter((w) => w === currentMonday || !alreadyScored.has(w))
       .sort();
-    if (weeksToScore.length === 0) return;
+    if (weeksToScore.length === 0) return "current";
 
     const weekContexts = weeksToScore.map((week) => {
       const data = byWeek[week];
@@ -317,15 +320,20 @@ Return JSON: { "weeks": [ { "weekStartDate": "YYYY-MM-DD", "scores": { "momentum
         return;
       }
 
+      let saved = 0;
       for (const { weekStartDate, scores } of scoredWeeks) {
+        if (!weeksToScore.includes(weekStartDate) || !scores ||
+          ![scores.execution,scores.momentum,scores.wellbeing,scores.growth].every(n=>Number.isFinite(n)&&n>=0&&n<=100)) continue;
         await ctx.runMutation(internal.aiInternal.saveProgressScores, {
           userId: args.userId,
           weekStartDate,
           scores,
         });
+        saved++;
       }
-    } catch (err) {
-      console.error("analyzeProgress failed:", err);
+      return saved ? "updated" : "failed";
+    } catch {
+      return "failed";
     }
   },
 });
@@ -336,17 +344,19 @@ export const semanticSearch = action({
     query: v.string(),
     limit: v.optional(v.number()),
   },
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  handler: async (ctx, args): Promise<any[]> => {
+  handler: async (ctx, args): Promise<Array<{
+    type:"daily"|"weekly"; date:string; responses:Record<string,unknown>; score:number;
+  }>> => {
     await requireActionOwner(ctx, args.userId);
+    if (!args.query.trim() || args.query.length > 500) throw Error("Enter a question of 500 characters or fewer.");
     await ctx.runMutation(internal.rateLimits.checkAndConsume, { userId: args.userId, action: "semanticSearch" });
-    const limit = args.limit ?? 8;
+    const limit = Math.max(1, Math.min(20, Math.trunc(args.limit ?? 8)));
     let embedding: number[];
     try {
       embedding = await getEmbedding(args.query);
     } catch (err) {
       console.error("semanticSearch embedding failed:", err);
-      throw new Error("Search unavailable. Check that OPENAI_API_KEY is set.");
+      throw new Error("Search by meaning is unavailable. Try a keyword search.");
     }
 
     const [dailyResults, weeklyResults] = await Promise.all([
@@ -362,27 +372,18 @@ export const semanticSearch = action({
       }),
     ]);
 
-    type VecResult = { _id: string; _score: number };
-
-    const daily = await Promise.all(
-      (dailyResults as VecResult[]).map(async (r) => {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const doc = await ctx.runQuery(internal.aiInternal.getDailyReportInternal, { reportId: r._id as any });
-        return doc ? { ...doc, type: "daily" as const, score: r._score } : null;
-      })
-    );
-
-    const weekly = await Promise.all(
-      (weeklyResults as VecResult[]).map(async (r) => {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const doc = await ctx.runQuery(internal.aiInternal.getWeeklyReportInternal, { reportId: r._id as any });
-        return doc ? { ...doc, type: "weekly" as const, score: r._score } : null;
-      })
-    );
-
-    return [...daily, ...weekly]
-      .filter(Boolean)
-      .sort((a, b) => (b!.score ?? 0) - (a!.score ?? 0))
+    const daily = await Promise.all(dailyResults.map(async (r) => {
+      const doc = await ctx.runQuery(internal.aiInternal.getDailyReportInternal, { reportId: r._id });
+      return doc?.userId === args.userId ?
+        { date:doc.date, responses:doc.responses, type:"daily" as const, score:r._score } : null;
+    }));
+    const weekly = await Promise.all(weeklyResults.map(async (r) => {
+      const doc = await ctx.runQuery(internal.aiInternal.getWeeklyReportInternal, { reportId: r._id });
+      return doc?.userId === args.userId ?
+        { date:doc.weekStartDate, responses:doc.responses, type:"weekly" as const, score:r._score } : null;
+    }));
+    return [...daily, ...weekly].filter(item => item !== null)
+      .sort((a, b) => b.score - a.score)
       .slice(0, limit);
   },
 });
@@ -392,8 +393,7 @@ export const generateAffirmations = action({
     userId: v.id("users"),
     count: v.optional(v.number()),
   },
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  handler: async (ctx, args): Promise<any> => {
+  handler: async (ctx, args): Promise<string[]> => {
     await requireActionOwner(ctx, args.userId);
     await ctx.runMutation(internal.rateLimits.checkAndConsume, { userId: args.userId, action: "affirmations" });
     const [dreams, goals, reports, styles] = await Promise.all([
@@ -472,7 +472,10 @@ Respond with this exact JSON: {"affirmations": ["...", ...]}`,
     const raw = completion.choices[0].message.content ?? '{"affirmations":[]}';
     try {
       const parsed = JSON.parse(raw);
-      return Array.isArray(parsed) ? parsed : (parsed.affirmations ?? []);
+      const suggestions:unknown = Array.isArray(parsed) ? parsed : parsed?.affirmations;
+      return Array.isArray(suggestions) ? suggestions
+        .filter((v):v is string => typeof v === "string" && !!v.trim())
+        .slice(0,count) : [];
     } catch {
       return [];
     }
@@ -483,10 +486,9 @@ export const insightsChat = action({
   args: {
     userId: v.id("users"),
     message: v.string(),
-    history: v.array(v.object({ role: v.string(), content: v.string() })),
+    history: v.array(v.object({ role: v.union(v.literal("user"),v.literal("assistant")), content: v.string() })),
   },
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  handler: async (ctx, args): Promise<any> => {
+  handler: async (ctx, args): Promise<Answer> => {
     await requireActionOwner(ctx, args.userId);
     await ctx.runMutation(internal.rateLimits.checkAndConsume, { userId: args.userId, action: "insightsChat" });
     const reports = await ctx.runQuery(internal.aiInternal.getRecentReportsForInsights, {
@@ -560,7 +562,7 @@ If there is not enough data to answer meaningfully, say so in the message and se
       messages: [
         { role: "system", content: systemPrompt },
         ...args.history.map((m) => ({
-          role: m.role as "user" | "assistant",
+          role: m.role,
           content: m.content,
         })),
         { role: "user", content: args.message },
@@ -569,18 +571,12 @@ If there is not enough data to answer meaningfully, say so in the message and se
       response_format: { type: "json_object" },
     });
 
-    const raw = completion.choices[0].message.content ?? '{"message":"No response.","chart":null}';
-    try {
-      return JSON.parse(raw);
-    } catch {
-      return { message: raw, chart: null };
-    }
+    return readAnswer(completion.choices[0].message.content ?? "");
   },
 });
 
 export const analyzeProblemResolution = action({
   args: { userId: v.id("users") },
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   handler: async (ctx, args): Promise<{ analyzed: number }> => {
     await requireActionOwner(ctx, args.userId);
     const reports = await ctx.runQuery(internal.problems.getReportsForAnalysis, {
@@ -601,7 +597,7 @@ export const analyzeProblemResolution = action({
       const responses = report.responses as Record<string, unknown>;
       if (!Array.isArray(responses?.problemsToSolve)) continue;
       for (const p of responses.problemsToSolve as Array<{ title: string; solutions: string }>) {
-        if (!p.title?.trim()) continue;
+        if (typeof p?.title!=="string" || !p.title.trim()) continue;
         const key = p.title.trim().toLowerCase();
         if (!problemMap.has(key)) {
           problemMap.set(key, {
@@ -672,13 +668,11 @@ Respond with this exact JSON:
         response_format: { type: "json_object" },
       });
 
-      const raw =
-        completion.choices[0].message.content ?? '{"results":[]}';
-      const parsed = JSON.parse(raw);
-      results = parsed.results ?? [];
-    } catch (err) {
-      console.error("analyzeProblemResolution failed:", err);
-      return { analyzed: 0 };
+      const raw = completion.choices[0]?.message?.content;
+      if (!raw) throw Error("Empty review");
+      results = problemSuggestions(raw, problems.map(p=>p.title));
+    } catch {
+      throw Error("Could not review these reports.");
     }
 
     if (results.length > 0) {
@@ -767,19 +761,13 @@ Respond with this exact JSON: {"affirmations": ["I am so happy and grateful that
 });
 
 async function doGenerateVisualizations(
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  ctx: any,
-  userId: string,
+  ctx: import("./_generated/server").ActionCtx,
+  userId: import("./_generated/dataModel").Id<"users">,
   date: string,
   force: boolean
-) {
-  if (!force) {
-    const existing = await ctx.runQuery(internal.aiInternal.getVisualizationForDate, {
-      userId,
-      date,
-    });
-    if (existing) return;
-  }
+):Promise<void> {
+  const existing = await ctx.runQuery(internal.aiInternal.getVisualizationForDate, { userId, date });
+  if (!force && existing?.scenarios.length) return;
 
   const [goals, problems, styles] = await Promise.all([
     ctx.runQuery(internal.aiInternal.getGoalsForVisualization, { userId }),
@@ -864,11 +852,12 @@ Respond with exactly this JSON:
     scenarios = [];
   }
 
-  if (scenarios.length === 0) return;
-
+  if (!Array.isArray(scenarios) || !scenarios.length) throw Error("No scenes returned.");
   await ctx.runMutation(internal.aiInternal.saveVisualizationScenarios, {
     userId,
     date,
+    expectedGeneration: existing?.generatedAt ?? 0,
+    expectedCompletions: existing?.completedIndexes.length ?? 0,
     scenarios: scenarios.slice(0, 10),
   });
 }
@@ -884,7 +873,7 @@ export const regenerateWeeklyInsight = action({
     const monday = new Date(now);
     monday.setDate(diff);
     const weekStartDate = monday.toISOString().split("T")[0];
-    await ctx.runAction(internal.ai.generateWeeklyInsight, { userId: args.userId, weekStartDate });
+    await ctx.runAction(internal.ai.generateWeeklyInsight, { userId: args.userId, weekStartDate, requested:true });
   },
 });
 
@@ -894,29 +883,33 @@ export const generateVisualizations = action({
     await requireActionOwner(ctx, args.userId);
     await ctx.runMutation(internal.rateLimits.checkAndConsume, { userId: args.userId, action: "generateVisualizations" });
     const today = args.date ?? new Date().toISOString().split("T")[0];
+    const noon = Date.parse(today + "T12:00:00Z");
+    if (!Number.isFinite(noon) || new Date(noon).toISOString().slice(0,10) !== today ||
+        Math.abs(noon - Date.now()) > 27 * 3600000) throw Error("Invalid local date");
     await doGenerateVisualizations(ctx, args.userId, today, args.force ?? false);
   },
 });
 
 export const generateInspirations = action({
-  args: { userId: v.id("users"), force: v.optional(v.boolean()) },
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  handler: async (ctx, args): Promise<any> => {
+  args: { userId: v.id("users"), force: v.optional(v.boolean()), date: v.optional(v.string()) },
+  handler: async (ctx, args): Promise<Array<{title:string; principle:string; story:string}>> => {
     await requireActionOwner(ctx, args.userId);
-    const today = new Date().toISOString().split("T")[0];
+    const now = Date.now();
+    const today = args.date ?? new Date(now).toISOString().slice(0,10);
+    const localNoon = Date.parse(today+"T12:00:00Z");
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(today) || !Number.isFinite(localNoon)
+      || new Date(localNoon).toISOString().slice(0,10)!==today || Math.abs(localNoon-now) > 27*3600000)
+      throw Error("Invalid local date");
 
-    if (!args.force) {
-      const existing = await ctx.runQuery(internal.aiInternal.getInspirationForDate, {
-        userId: args.userId,
-        date: today,
-      });
-      if (existing) return existing.stories;
-    } else {
-      await ctx.runMutation(internal.rateLimits.checkAndConsume, {
-        userId: args.userId,
-        action: "inspiration",
-      });
-    }
+    const existing = await ctx.runQuery(internal.aiInternal.getInspirationForDate, {
+      userId: args.userId,
+      date: today,
+    });
+    if (!args.force && existing?.stories.length) return existing.stories;
+    await ctx.runMutation(internal.rateLimits.checkAndConsume, {
+      userId: args.userId,
+      action: "inspiration",
+    });
 
     const [reports, goals, problems] = await Promise.all([
       ctx.runQuery(internal.aiInternal.getRecentReportsForInsights, { userId: args.userId }),
@@ -1024,8 +1017,9 @@ Respond with this exact JSON:
       stories = [];
     }
 
-    if (stories.length > 0) {
+    if (Array.isArray(stories) && stories.length > 0) {
       await ctx.runMutation(internal.aiInternal.saveInspiration, {
+        expectedGeneration: existing?.generatedAt ?? 0,
         userId: args.userId,
         date: today,
         stories: stories.slice(0, 5),
@@ -1222,41 +1216,15 @@ export const fetchCalendarEventsInternal = internalAction({
     const composioApiKey = process.env.COMPOSIO_API_KEY;
     if (!composioApiKey) return [];
 
-    const timeMin = `${date}T00:00:00Z`;
-    const timeMax = `${date}T23:59:59Z`;
-
+    const profile = await ctx.runQuery(internal.users.getUserForScheduler, { userId });
+    if (!profile?.externalId) return [];
     try {
-      const res = await fetch("https://backend.composio.dev/api/v1/actions/execute", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "x-api-key": composioApiKey },
-        body: JSON.stringify({
-          action: "GOOGLECALENDAR_LIST_EVENTS",
-          connectedAccountId: integration.composioConnectionId,
-          input: { calendarId: "primary", timeMin, timeMax, maxResults: 8, singleEvents: true, orderBy: "startTime" },
-        }),
-      });
-      if (!res.ok) return [];
-      const data = await res.json();
-      const items: Array<{ summary?: string; start?: { dateTime?: string; date?: string } }> =
-        data?.data?.items ?? data?.response_data?.items ?? data?.items ?? [];
-      return items.slice(0, 8).map((e) => ({
-        title: e.summary ?? "Untitled",
-        time: e.start?.dateTime
-          ? new Date(e.start.dateTime).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", hour12: true })
-          : "All day",
-      }));
+      return await calendarEvents(
+        composioApiKey, profile.externalId, integration.composioConnectionId, date, profile.timezone,
+      );
     } catch {
       return [];
     }
-  },
-});
-
-// Public action: client calls this to refresh and return today's calendar events.
-export const fetchCalendarEvents = action({
-  args: { userId: v.id("users"), date: v.string() },
-  handler: async (ctx, args): Promise<{ title: string; time: string }[]> => {
-    await requireActionOwner(ctx, args.userId);
-    return ctx.runAction(internal.ai.fetchCalendarEventsInternal, args);
   },
 });
 
@@ -1271,7 +1239,7 @@ export const chat = action({
   args: {
     userId: v.id("users"),
     message: v.string(),
-    history: v.array(v.object({ role: v.string(), content: v.string() })),
+    history: v.array(v.object({ role: v.union(v.literal("user"),v.literal("assistant")), content: v.string() })),
   },
   handler: async (ctx, args) => {
     await requireActionOwner(ctx, args.userId);
@@ -1296,7 +1264,7 @@ export const chat = action({
       const doc = await ctx.runQuery(internal.aiInternal.getDailyReportInternal, {
         reportId: r._id,
       });
-      if (doc)
+      if (doc?.userId === args.userId)
         contextDocs.push(
           `[Daily report ${doc.date}]\n${reportToText(doc.responses)}`
         );
@@ -1305,7 +1273,7 @@ export const chat = action({
       const doc = await ctx.runQuery(internal.aiInternal.getWeeklyReportInternal, {
         reportId: r._id,
       });
-      if (doc)
+      if (doc?.userId === args.userId)
         contextDocs.push(
           `[Weekly report week of ${doc.weekStartDate}]\n${reportToText(doc.responses)}`
         );
@@ -1324,7 +1292,7 @@ export const chat = action({
           content: `You are a helpful accountability assistant. You have access to the user's report history. Use it to answer their questions thoughtfully.\n\n${context}`,
         },
         ...args.history.map((m) => ({
-          role: m.role as "user" | "assistant",
+          role: m.role,
           content: m.content,
         })),
         { role: "user", content: args.message },
@@ -1664,6 +1632,8 @@ export const parseVisionToAffirmations = action({
   args: { userId: v.id("users"), text: v.string() },
   handler: async (ctx, args): Promise<string[]> => {
     await requireActionOwner(ctx, args.userId);
+    if (!args.text.trim() || args.text.length>4000) throw Error("Write a vision of up to 4,000 characters.");
+    await ctx.runMutation(internal.rateLimits.checkAndConsume,{userId:args.userId,action:"affirmations"});
     const openai = getOpenAI();
     const completion = await openai.chat.completions.create({
       model: "gpt-4o",
@@ -1689,17 +1659,10 @@ Rules:
     const raw = completion.choices[0].message.content ?? "{}";
     let result: { affirmations?: unknown[] } = {};
     try { result = JSON.parse(raw); } catch { result = {}; }
-    const affirmations = (result.affirmations ?? []) as string[];
-    const limited = affirmations.slice(0, 5);
-
-    for (const text of limited) {
-      await ctx.runMutation(internal.affirmations.internalAdd, {
-        userId: args.userId,
-        text,
-        source: "ai",
-      });
-    }
-
-    return limited;
+    // Both generators return proposals. Only the explicit accept action
+    // can add anything to the learner's practice.
+    return Array.isArray(result.affirmations) ? result.affirmations
+      .filter((value):value is string => typeof value==="string" && !!value.trim())
+      .slice(0,5) : [];
   },
 });

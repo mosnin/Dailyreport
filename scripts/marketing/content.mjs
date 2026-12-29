@@ -1,29 +1,29 @@
 // Reports copy for the owner's Poggle theme. Keep all article and example data public and fictional.
 export const hero = ["Keep a daily report.", "See what changes."];
 export const lead = [
-  "Write down what you did, track your progress",
-  "and put what you learn to the test.",
+  "Track your habits, map what you learn",
+  "and test yourself without notes.",
 ];
 export const story =
-  "You spent three evenings studying French. When someone asks for directions, can you answer without looking at your notes?";
+  "You practiced French for 90 minutes this week. Can you give a stranger directions without looking at your notes?";
 export const steps = [
-  ["Write it down", "What did you work on? Where did you get stuck?"],
-  ["Track your practice", "Log the minutes against your weekly goal."],
-  ["Try it for yourself", "Use a new question to check what you know."],
+  ["Save a detail", "Which turn was hard to explain?"],
+  ["Track the time", "Three half-hour sessions add up to your weekly goal."],
+  ["Try a new route", "Can you get someone from the market to the station?"],
 ].map(([title, body]) => ({ title, body }));
 
 export const examples = [
   {
     title: "Daily report",
-    body: "Practiced giving directions in French.",
+    body: "I got stuck on the word for intersection.",
     proof:
-      "I could explain a left turn, but I paused at the word for intersection. Tomorrow I’ll try a different route.",
+      "I remembered how to say “turn left.” Tomorrow I’ll practice describing the next intersection.",
   },
   {
     title: "Practice goal",
     body: "90 of 90 minutes this week.",
     proof:
-      "Monday, Wednesday and Friday each added 30 minutes. The time goal is complete.",
+      "I practiced for 30 minutes on Monday, Wednesday and Friday. Now I want to see what I can recall.",
   },
   {
     title: "New conversation",
@@ -35,34 +35,34 @@ export const examples = [
 export const capabilities = [
   [
     "Daily reports",
-    "Pick up where you stopped",
-    "Write a reflection and a plan for tomorrow. Add your own questions when there’s something you want to revisit.",
+    "Remember the hard part",
+    "Write what you tried and where you hesitated. Add a question to answer the next time you practice.",
   ],
   [
     "Progress trackers",
-    "Measure something you care about",
-    "Set a target in minutes, pages or repetitions. Record an entry and watch the trend change.",
+    "Watch a habit take shape",
+    "Choose a target in minutes, pages or repetitions. Compare weeks, follow your streak and see which milestones you’ve reached.",
   ],
   [
     "Calendar",
-    "Find the day it clicked",
-    "Open any saved day to see what you tried. Edit a detail or look back on the whole week.",
+    "Go back to a turning point",
+    "Pick a date to read the report, notes and practice you saved that day. Open the weekly review for the bigger picture.",
   ],
   [
     "Applied IQ",
-    "Check what you remember",
-    "Choose a field, follow the map of related ideas and review evidence from your last assessment.",
+    "Build a map of what you know",
+    "Connect ideas across subjects. Work through a case, compare your reasoning and return to it when a review is due.",
   ],
 ].map(([label, title, body]) => ({ label, title, body }));
 
 export const connections = [
-  ["Claude Code", "Turn a conversation about your day into a report draft."],
-  ["Codex", "Review your practice log and decide what to try next."],
-  ["Cursor", "Write down a lesson while the work is still fresh."],
-  ["Report history", "Read the last entry before saving a revision."],
+  ["Claude Code", "Draft a daily report from a conversation about your work."],
+  ["Codex", "Compare two weeks of practice and pick one thing to change."],
+  ["Cursor", "Save what you learned while it’s still fresh."],
+  ["Report history", "Check the current report before updating it."],
   [
     "MCP",
-    "Give each assistant a separate connection with its own permissions.",
+    "Use one connection for the parts of Reports you choose to share.",
   ],
   [
     "Streamable HTTP",
@@ -71,25 +71,25 @@ export const connections = [
   ["Local client", "Use the Reports stdio bridge with a desktop assistant."],
   [
     "Access controls",
-    "Review connections and revoke one without affecting the others.",
+    "Revoke one assistant’s access while keeping your other connections.",
   ],
 ].map(([name, body]) => ({ name, body }));
 
 export const checks = [
   [
-    "Pass",
-    "You gave complete directions on an unfamiliar route without hints.",
-    "Keep this example as evidence.",
+    "Alone",
+    "You gave directions for a new route without a hint.",
+    "Try a different route next week to see what you remember.",
   ],
   [
-    "Hold",
-    "You finished the practice sessions and haven’t tried a new route yet.",
-    "The next step is a fresh question.",
+    "Not yet",
+    "You reached 90 minutes. You haven’t tried a new route yet.",
+    "Ask a friend to choose a destination.",
   ],
   [
-    "Fail",
-    "You switched left and right at the second turn.",
-    "Practice the missed step and try a different route.",
+    "With help",
+    "You needed a reminder at the second turn.",
+    "Practice left and right, then try again without a hint.",
   ],
 ];
 
@@ -112,7 +112,7 @@ export const modes = [
     name: "Report",
     monthly: "Write",
     annual: "Review",
-    blurb: "Start with two questions and make the rest your own.",
+    blurb: "Choose which questions to answer each day.",
     features: [
       "Daily reflections",
       "Tomorrow’s plan",
@@ -127,21 +127,21 @@ export const modes = [
     monthly: "Track",
     annual: "Compare",
     featured: true,
-    blurb: "Follow a goal from your first entry through the whole week.",
+    blurb: "Log a little each day and compare weeks as you go.",
     features: [
       "Personal targets",
       "Daily values",
       "Weekly trends",
-      "Tracker history",
+      "Entry history",
     ],
     cta: "Open trackers",
     href: "/trackers",
   },
   {
-    name: "Education",
+    name: "Applied IQ",
     monthly: "Study",
     annual: "Reflect",
-    blurb: "Connect your practice to a curriculum you can explore.",
+    blurb: "Follow a subject from first principles to unfamiliar problems.",
     features: [
       "Study sessions",
       "Curriculum map",
@@ -156,27 +156,31 @@ export const modes = [
 export const faq = [
   [
     "Where do I start?",
-    "Open your daily report and write one thing you did today and one thing to try tomorrow. Add a tracker when there’s something you want to measure.",
+    "Write one thing you did today and one thing you’ll try tomorrow. Add a tracker for something measurable, like minutes of practice.",
   ],
   [
     "How do I find my existing reports?",
-    "Sign in with your original Reports email. Open Calendar and choose a date, or open Weekly report to look back on a week.",
+    "Sign in with the email and password you used for Reports. Pick a date in Calendar to open that day’s report.",
   ],
   [
     "What does a tracker score mean?",
-    "A tracker compares your entry with the target you chose. For a 40 minute goal, 30 minutes gives you a score of 75%. Notes stay separate from scored values.",
+    "If your goal is 40 minutes and you log 30, you’ve reached 75% of your target. Notes add context without changing the score.",
   ],
   [
-    "Is a study session the same as mastery?",
-    "A study session records your practice. Applied IQ evaluates a specific objective using the work you did on a new problem. You can inspect and review that evidence.",
+    "How do I know whether I’m learning?",
+    "Your study log shows time spent. In Applied IQ, answer a question from memory and score your reasoning. Return at least seven days after passing to try a new case and review the evidence.",
+  ],
+  [
+    "What keeps my streak going?",
+    "Save a daily report, log a tracker entry, record study time, finish a practice or save an assessment. Each active day extends your streak. Progress shows the days you’ve logged and the badges you’ve earned.",
   ],
   [
     "Who can see my reports?",
-    "Your workspace requires sign-in. The examples on this website are fictional. You choose whether each connected assistant can read or change your data.",
+    "Your reports require sign-in. You decide what each connected assistant can read or change. The examples on this website are fictional.",
   ],
   [
     "How do I connect my assistant?",
-    "Open Agent connections, choose permissions and create a token. Add the Reports MCP address and the token to your client. You can revoke access at any time.",
+    "In Agent connections, name the assistant, choose its permissions and create a token. Copy it into your MCP client with the server URL. You can revoke access at any time.",
   ],
 ].map(([question, answer]) => ({ question, answer }));
 
@@ -185,7 +189,7 @@ export const groups = [
     "Reports",
     ["Today", "/today"],
     ["Daily report", "/reports/daily"],
-    ["Weekly report", "/reports/weekly"],
+    ["Weekly review", "/reports/weekly"],
     ["Calendar", "/calendar"],
   ],
   [
@@ -193,7 +197,7 @@ export const groups = [
     ["Trackers", "/trackers"],
     ["Study log", "/reports/education"],
     ["Applied IQ", "/learn"],
-    ["How it works", "/#how-it-works"],
+    ["Streaks and badges", "/progress"],
   ],
   [
     "Account",
@@ -213,7 +217,7 @@ export const menu = {
     feature: {
       label: "Applied IQ",
       title: "A week of French",
-      body: "See what changes after a new conversation.",
+      body: "Test yourself on a route you’ve never practiced.",
       href: "/#product",
     },
     links: [
@@ -230,14 +234,14 @@ export const menu = {
   how: {
     feature: {
       label: "How it works",
-      title: "From practice to proof",
-      body: "Follow one week of learning.",
+      title: "From minutes to mastery",
+      body: "See what your time log can tell you and what to try next.",
       href: "/#how-it-works",
     },
     links: [
       ["A typical day", "See how entries fit together.", "/#how-it-works"],
-      ["Weekly review", "Try grouping report entries.", "/#control"],
-      ["Learning evidence", "Read the result of an assessment.", "/#proof"],
+      ["Weekly review", "Try sorting the week’s entries.", "/#control"],
+      ["Learning evidence", "Compare three practice outcomes.", "/#proof"],
       ["Questions", "Sign-in, progress and access.", "/#faq"],
     ],
   },

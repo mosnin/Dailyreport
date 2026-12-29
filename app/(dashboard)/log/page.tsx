@@ -1,192 +1,240 @@
 "use client";
 
+import { changedAnswers, changeAnswer, type CheckInDraft } from "@/lib/checkIn";
+import { CheckInReview } from "@/components/trackers/CheckInReview";
 import { useState } from "react";
-import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { useQuery, useMutation } from "@/lib/report-hooks";
 import { api } from "@/convex/_generated/api";
 import { useConvexUser } from "@/hooks/useConvexUser";
+import { formatDateLabel } from "@/lib/utils";
+import { useToday } from "@/hooks/useReportCalendar";
+import { scoreEntry, trackerColor, hasTrackerData, trackerIssue } from "@/lib/trackers";
+import { Button, Pressable } from "@/components/ui/button";
+import { Form, Picker } from "@/components/ui/fields";
 import { Skeleton } from "@/components/ui/skeleton";
-import { BentoCard } from "@/components/bento/BentoCard";
+import { toast } from "@/components/ui/notifications";
 import { PageHeader } from "@/components/bento/PageHeader";
-import { TrackerLogForm } from "@/components/trackers/TrackerLogForm";
+import { BentoCard } from "@/components/bento/BentoCard";
 import { TrackerMark } from "@/components/trackers/TrackerMark";
-import { trackerColor, scoreEntry } from "@/lib/trackers";
-import { todayString } from "@/lib/utils";
-import { cn } from "@/lib/utils";
-import { motion, AnimatePresence } from "motion/react";
-import { Check } from "lucide-react";
-import { toast } from "sonner";
-import Link from "next/link";
+import { TrackerLogForm } from "@/components/trackers/TrackerLogForm";
+import { Meter } from "@/components/charts/Meter";
+import { ArrowUpRight, Check, ChevronRight, LayoutGrid } from "@/components/icons";
 
 export default function LogTodayPage() {
-  const router = useRouter();
-  const { convexUserId } = useConvexUser();
-  const today = todayString();
-
-  const due = useQuery(api.trackers.getDueToday, convexUserId ? { userId: convexUserId, date: today } : "skip");
-  const logEntry = useMutation(api.trackers.logEntry);
-
-  const [step, setStep] = useState(0);
-  const [drafts, setDrafts] = useState<Record<string, Record<string, unknown>>>({});
-  const [saving, setSaving] = useState(false);
-
-  if (!convexUserId || due === undefined) {
+  const { convexUserId: userId } = useConvexUser();
+  const log = useMutation(api.trackers.logEntry);
+  const [chosen, pick] = useState("");
+  const [drafts, keep] = useState<Record<string, CheckInDraft | undefined>>({});
+  const today = useToday();
+  const [started, pin] = useState(today);
+  const date = Object.values(drafts).some(Boolean) ? started : today;
+  const due = useQuery(api.trackers.getDueToday, userId ? { userId, date } : "skip");
+  const [saving, wait] = useState(false);
+  const [failure, report] = useState("");
+  if (!userId || !due) return <Skeleton className="w-full h-80" />;
+  if (!due.length)
     return (
-      <div className="space-y-4">
-        <Skeleton className="h-12 w-64" />
-        <Skeleton className="h-80 rounded-3xl" />
+      <div className="rq-reflect max-w-2xl mx-auto">
+        <PageHeader title="Log trackers" />
+        <section className="rq-first-entry">
+          <LayoutGrid size={24} />
+          <h2>Choose something to track</h2>
+          <p>Create a daily or weekly tracker to record your first entry.</p>
+          <Link className="rq-text-link mt-3" href="/trackers">
+            Create a tracker
+            <ArrowUpRight />
+          </Link>
+        </section>
       </div>
     );
+  const current = due.find((t) => t._id === chosen) ?? due.find((t) => !t.done) ?? due[0];
+  const draft = drafts[current._id];
+  const edits = draft?.edits;
+  const changed = draft ? changedAnswers(draft.base, current, draft.edits) : [];
+  const values = { ...current.values, ...edits };
+  const issue = trackerIssue(current.fields, values);
+  const live = scoreEntry(current.fields, values);
+  const position = due.indexOf(current);
+  const outstanding = due.filter((t) => !t.done || drafts[t._id]);
+  const others = outstanding.filter((t) => t !== current);
+  const next = others.find((t) => due.indexOf(t) > position) ?? others[0];
+  const saved = current.done && !edits;
+  const finished = outstanding.length === 0;
+  function move(id: string) {
+    pick(id);
+    report("");
   }
-
-  if (due.length === 0) {
-    return (
-      <div className="space-y-4 pb-6">
-        <PageHeader eyebrow="Log today" title="Nothing due" />
-        <BentoCard className="text-center py-10">
-          <Link prefetch={false} href="/trackers" className="q-action">Create a tracker</Link>
-        </BentoCard>
-      </div>
-    );
-  }
-
-  const tracker = due[Math.min(step, due.length - 1)];
-  const color = trackerColor(tracker.color);
-  const edits = drafts[tracker._id];
-  const values = { ...tracker.values, ...edits };
-  const liveScore = scoreEntry(tracker.fields, values);
-  const isLast = step === due.length - 1;
-  const allDone = due.every((t) => t.done);
-
-  async function saveCurrent(advance: boolean) {
-    if (!convexUserId) return;
-    setSaving(true);
-    try {
-      await logEntry({ userId: convexUserId, trackerId: tracker._id, date: today, values: edits ?? {}, merge: true });
-      setDrafts(current => {
-        if (current[tracker._id] !== edits) return current;
-        const next = { ...current };
-        delete next[tracker._id];
-        return next;
-      });
-      if (advance && !isLast) {
-        setStep((s) => s + 1);
-      } else if (advance && isLast) {
-        toast.success("All logged for today");
-        router.push("/today");
-      }
-    } catch {
-      toast.error("Could not save that one.");
-    } finally {
-      setSaving(false);
-    }
-  }
-
   return (
-    <div className="space-y-4 pb-6">
+    <div className="rq-reflect max-w-2xl mx-auto">
       <PageHeader
-        eyebrow="Log today"
-        title="Daily log"
-        action={<Link prefetch={false} href="/today" className="text-sm text-muted-foreground hover:text-foreground">Done</Link>}
+        title="Log trackers"
+        action={
+          <Link href="/trackers" className="rq-text-link min-h-11">
+            Manage
+            <ArrowUpRight />
+          </Link>
+        }
       />
-
-      {/* Progress dots */}
-      <div className="flex items-center gap-1.5">
-        {due.map((t, i) => (
-          <button
-            key={t._id}
-            onClick={() => setStep(i)}
-            className={cn(
-              "h-1.5 flex-1 rounded-full transition-colors",
-              i === step ? "" : t.done ? "" : "bg-muted"
-            )}
-            style={
-              i === step
-                ? { background: color }
-                : t.done
-                ? { background: "color-mix(in oklch, var(--primary) 50%, transparent)" }
-                : undefined
-            }
-            aria-label={`Go to ${t.name}`}
-          />
-        ))}
+      <div className="rq-log-summary">
+        <span role="status">
+          {due.length - outstanding.length} of {due.length} saved
+        </span>
+        <Meter label="Trackers saved" value={due.length - outstanding.length} max={due.length} height={5} />
       </div>
-
-      <AnimatePresence mode="wait">
-        <motion.div
-          key={tracker._id}
-          initial={{ opacity: 0, x: 16 }}
-          animate={{ opacity: 1, x: 0 }}
-          exit={{ opacity: 0, x: -16 }}
-          transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+      {due.length > 1 && (
+        <label className="rq-tracker-menu">
+          Tracker
+          <Picker value={current._id} disabled={saving} onChange={(e) => move(e.target.value)}>
+            {due.map((t) => (
+              <option key={t._id} value={t._id}>
+                {t.name}
+                {drafts[t._id] ? " · Draft" : t.done ? " · Saved" : ""}
+              </option>
+            ))}
+          </Picker>
+        </label>
+      )}
+      <BentoCard>
+        <Form
+          key={current._id}
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (saving || issue || saved || !draft || !edits || changed.length || !hasTrackerData(values))
+              return;
+            wait(true);
+            report("");
+            try {
+              await log({
+                userId,
+                trackerId: current._id,
+                date,
+                values: edits,
+                expected: draft.base,
+                merge: true,
+                period: true,
+              });
+              keep((map) => {
+                const result = { ...map };
+                delete result[current._id];
+                return result;
+              });
+              toast.success(current.name + " saved.");
+              move(next?._id ?? current._id);
+            } catch {
+              report("We couldn’t confirm the save. Your entries are still here. Check the tracker history or try again.");
+            } finally {
+              wait(false);
+            }
+          }}
         >
-          <BentoCard>
-            <div className="flex items-center justify-between mb-5">
-              <div className="flex items-center gap-3">
-                <TrackerMark name={tracker.name} color={tracker.color} size={40} />
-                <div>
-                  <h2 className="font-semibold leading-tight">{tracker.name}</h2>
-                  <p className="text-xs text-muted-foreground">
-                    Tracker {step + 1} of {due.length}
-                    {tracker.done && !edits && <span className="ml-2 text-primary">saved</span>}
-                  </p>
-                </div>
-              </div>
-              {liveScore != null && (
-                <div className="text-right">
-                  <div className="text-2xl font-bold numeral leading-none">{liveScore}</div>
-                  <div className="text-[10px] uppercase tracking-wide text-muted-foreground">score</div>
-                </div>
-              )}
+          <header className="flex items-center justify-between gap-3 mb-6">
+            <TrackerMark name={current.name} color={current.color} size={40} />
+            <div className="flex-1">
+              <h2 aria-live="polite">{current.name}</h2>
+              <p className="text-sm text-muted-foreground mt-1">
+                {date !== today ? formatDateLabel(date) : current.cadence === "weekly" ? "This week" : "Today"}
+                {saved ? " · Saved" : edits ? " · Unsaved changes" : ""}
+              </p>
             </div>
-
+            {live !== null && !issue && (
+              <div className="text-right">
+                <strong className="rq-figure">{live}</strong>
+                <p>{saved ? "Score" : "Estimate"}</p>
+              </div>
+            )}
+          </header>
+          {current.cadence === "weekly" && current.done && current.date !== date && (
+            <p className="mb-4 text-sm text-muted-foreground">
+              You’re editing the entry from {formatDateLabel(current.date)}.
+            </p>
+          )}
+          <fieldset disabled={saving} className="min-w-0">
             <TrackerLogForm
-              fields={tracker.fields}
+              fields={current.fields}
               values={values}
-              onChange={(k, val) => setDrafts((p) => ({ ...p, [tracker._id]: { ...(p[tracker._id] ?? {}), [k]: val } }))}
-              accent={color}
+              accent={trackerColor(current.color)}
+              onChange={(k, v) => {
+                report("");
+                pin(date);
+                pick(current._id);
+                keep((map) => ({ ...map, [current._id]: changeAnswer(map[current._id], current, k, v) }));
+              }}
             />
-
-            <div className="mt-6 flex items-center gap-2">
-              <button
-                onClick={() => setStep((s) => Math.max(0, s - 1))}
-                disabled={step === 0}
-                className="rounded-full border border-border px-4 py-2.5 text-sm font-semibold text-muted-foreground hover:text-foreground disabled:opacity-40"
+          </fieldset>
+          {draft && changed.length > 0 && !saving && (
+            <CheckInReview
+              draft={draft}
+              changed={changed}
+              fields={current.fields}
+              live={current}
+              onResolve={(result) => {
+                report("");
+                keep((map) => ({ ...map, [current._id]: result }));
+              }}
+            />
+          )}
+          {!changed.length && (issue || failure) && (
+            <p className="my-4 text-sm" role="alert">
+              {issue || failure}
+            </p>
+          )}
+          <div className="flex gap-3 items-center mt-7 flex-wrap">
+            {position > 0 && (
+              <Pressable
+                className="rq-text-link min-h-11"
+                disabled={saving}
+                onClick={() => move(due[position - 1]._id)}
+                type="button"
               >
                 Back
-              </button>
-              {!isLast && (
-                <button
-                  onClick={() => setStep((s) => s + 1)}
-                  className="rounded-full border border-border px-4 py-2.5 text-sm font-semibold text-muted-foreground hover:text-foreground"
-                >
-                  Skip
-                </button>
-              )}
-              <button
-                onClick={() => saveCurrent(true)}
+              </Pressable>
+            )}
+            {next && !saved && (
+              <Pressable
+                className="rq-text-link min-h-11"
                 disabled={saving}
-                className="ml-auto flex-1 rounded-full bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-50"
+                onClick={() => move(next._id)}
+                type="button"
               >
-                {saving ? "Saving..." : isLast ? "Save and finish" : "Save and next"}
-              </button>
-            </div>
-          </BentoCard>
-        </motion.div>
-      </AnimatePresence>
-
-      {allDone && (
-        <BentoCard className="flex items-center gap-3" delay={0.04}>
-          <span className="grid h-9 w-9 place-items-center rounded-full" style={{ background: "var(--primary)" }}>
-            <Check className="h-5 w-5 text-[oklch(0.16_0.02_264)]" strokeWidth={3} />
-          </span>
-          <div className="flex-1">
-            <p className="text-sm font-semibold">Everything logged for today</p>
-            <p className="text-xs text-muted-foreground">Scores updated.</p>
+                Skip
+              </Pressable>
+            )}
+            {saved ? (
+              next ? (
+                <Button type="button" className="ml-auto" onClick={() => move(next._id)}>
+                  Next tracker
+                  <ChevronRight size={16} />
+                </Button>
+              ) : (
+                <Link prefetch={false} href="/today" className="rq-primary-link ml-auto">
+                  Back to Today
+                </Link>
+              )
+            ) : (
+              <Button
+                className="ml-auto"
+                type="submit"
+                disabled={saving || changed.length > 0 || !edits || !!issue || !hasTrackerData(values)}
+              >
+                {saving ? "Saving…" : next ? "Save and next" : current.done ? "Update entry" : "Save entry"}
+              </Button>
+            )}
           </div>
-          <Link prefetch={false} href="/today" className="rounded-full bg-accent px-4 py-2 text-sm font-semibold">Home</Link>
-        </BentoCard>
+        </Form>
+      </BentoCard>
+      {finished && (
+        <div className="mt-6">
+          <p className="flex items-center gap-2 text-sm" role="status">
+            <Check size={17} />
+            All trackers saved.
+          </p>
+        </div>
       )}
+      <Link href={"/trackers/" + current._id} prefetch={false} className="rq-text-link mt-5 min-h-11">
+        View tracker history
+        <ArrowUpRight />
+      </Link>
     </div>
   );
 }

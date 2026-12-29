@@ -12,6 +12,10 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Build products. Lint the adapters and generators that produce them.
+    "public/reports-site/**",
+    "components/icons/drawings.generated.ts",
+    "convex/_generated/**",
   ]),
 ]);
 

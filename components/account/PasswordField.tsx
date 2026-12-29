@@ -1,7 +1,9 @@
 "use client";
 
+import { Input } from "@/components/ui/fields";
+import { Pressable } from "@/components/ui/button";
 import { useId, useState } from "react";
-import { Eye, EyeOff } from "lucide-react";
+import { Eye, EyeOff } from "@/components/icons";
 
 export function PasswordField({
   label = "Password",
@@ -19,7 +21,7 @@ export function PasswordField({
     <div className="passwordField">
       <label htmlFor={id}>{label}</label>
       <div>
-        <input
+        <Input
           id={id}
           name={name}
           type={visible ? "text" : "password"}
@@ -32,14 +34,14 @@ export function PasswordField({
           spellCheck={false}
           autoComplete={create ? "new-password" : "current-password"}
         />
-        <button
+        <Pressable
           type="button"
           onClick={() => show(!visible)}
           aria-controls={id}
           aria-label={(visible ? "Hide " : "Show ") + label.toLowerCase()}
         >
           <Icon size={18} aria-hidden="true" />
-        </button>
+        </Pressable>
       </div>
     </div>
   );

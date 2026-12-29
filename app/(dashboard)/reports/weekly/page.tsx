@@ -1,5 +1,6 @@
 "use client";
 
+import { Pressable } from "@/components/ui/button";
 import { Suspense } from "react";
 import { useQuery } from "@/lib/report-hooks";
 import { api } from "@/convex/_generated/api";
@@ -8,15 +9,14 @@ import { WeeklyReportForm } from "@/components/reports/WeeklyReportForm";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { currentWeekStartString, todayString } from "@/lib/utils";
-import { format, parseISO, isValid, startOfWeek, addDays } from "date-fns";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { useEditorDay, useReportCalendar } from "@/hooks/useReportCalendar";
+import { goalPeriods } from "@/lib/periods";
+import { format, parseISO, addDays } from "date-fns";
+import { ChevronLeft, ChevronRight } from "@/components/icons";
 function WeekSelector() {
   const date = useSearchParams().get("date") || "";
-  const valid = /^\d{4}-\d{2}-\d{2}$/.test(date) && date <= todayString() && isValid(parseISO(date));
-  const weekStart = valid
-    ? format(startOfWeek(parseISO(date), { weekStartsOn: 1 }), "yyyy-MM-dd")
-    : currentWeekStartString();
+  const opened = useEditorDay(date);
+  const weekStart = goalPeriods(opened).weekly;
   return <WeeklyReview key={weekStart} weekStart={weekStart} />;
 }
 export default function WeeklyReportPage() {
@@ -28,6 +28,7 @@ export default function WeeklyReportPage() {
 }
 function WeeklyReview({ weekStart }: { weekStart: string }) {
   const { convexUserId, isLoading } = useConvexUser();
+  const { week } = useReportCalendar();
   const first = parseISO(weekStart);
   const next = format(addDays(first, 7), "yyyy-MM-dd");
   const previous = format(addDays(first, -7), "yyyy-MM-dd");
@@ -51,29 +52,29 @@ function WeeklyReview({ weekStart }: { weekStart: string }) {
   }
 
   return (
-    <div className="reportSheet">
+    <div className="reportSheet journal-sheet">
       <header>
         <div>
           <span>Weekly review {existing ? " · Saved" : ""}</span>
-          <h1>
-            {format(first, "MMM d")} to {format(addDays(first, 6), "MMM d, yyyy")}
+          <h1 className="text-balance">
+            {format(first, first.getFullYear() === addDays(first, 6).getFullYear() ? "MMM d" : "MMM d, yyyy")} – {format(addDays(first, 6), "MMM d, yyyy")}
           </h1>
         </div>
         <nav className="dateControls" aria-label="Weekly reviews">
           <Link aria-label="Previous week" href={"/reports/weekly?date=" + previous}>
             <ChevronLeft />
           </Link>
-          <Link className="!w-auto px-2" href="/reports/weekly">
+          <Link className="!w-auto px-2" href={"/reports/weekly?date=" + week}>
             This week
           </Link>
-          {next <= currentWeekStartString() ? (
+          {next <= week ? (
             <Link aria-label="Next week" href={"/reports/weekly?date=" + next}>
               <ChevronRight />
             </Link>
           ) : (
-            <button aria-label="Next week" disabled>
+            <Pressable aria-label="Next week" disabled>
               <ChevronRight />
-            </button>
+            </Pressable>
           )}
         </nav>
       </header>
@@ -81,6 +82,7 @@ function WeeklyReview({ weekStart }: { weekStart: string }) {
         key={convexUserId + weekStart}
         weekStart={weekStart}
         userId={convexUserId}
+        submittedAt={existing?.submittedAt ?? null}
         initialResponses={existing?.responses as Record<string, unknown> | undefined}
         draftBullets={weekDraft?.bullets}
       />

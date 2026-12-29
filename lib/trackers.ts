@@ -1,17 +1,31 @@
-// Palette keys the AI can choose from, mapped to display colors.
+// Keep the persisted palette IDs compatible with existing trackers.
+export const TRACKER_TONES: Record<string, string> = {
+  sky: "Ivory",
+  emerald: "Sage",
+  violet: "Pewter",
+  amber: "Pearl",
+  rose: "Chalk",
+  orange: "Ash",
+  blue: "Frost",
+  pink: "Snow",
+  lime: "Linen",
+  cyan: "Mist",
+  indigo: "Stone",
+  teal: "Silver",
+};
 export const TRACKER_COLORS: Record<string, string> = {
-  sky: "#56b6ff",
-  emerald: "#34d399",
-  violet: "#a78bfa",
-  amber: "#fbbf24",
-  rose: "#fb7185",
-  orange: "#fb923c",
-  blue: "#60a5fa",
-  pink: "#f472b6",
-  lime: "#a3e635",
-  cyan: "#22d3ee",
-  indigo: "#818cf8",
-  teal: "#2dd4bf",
+  sky: "#f9ffe5",
+  emerald: "#c3c9b7",
+  violet: "#a5a5a5",
+  amber: "#ecece8",
+  rose: "#f3f3f3",
+  orange: "#b9b9b6",
+  blue: "#e5e8e0",
+  pink: "#ffffff",
+  lime: "#e2e7d2",
+  cyan: "#d4d9d3",
+  indigo: "#969694",
+  teal: "#c7c7c7",
 };
 
 export function trackerColor(key?: string): string {
@@ -38,13 +52,16 @@ export type TrackerDraft = {
   fields: TrackerField[];
 };
 
-export function scoreLabel(score: number): string {
-  if (score >= 85) return "Excellent";
-  if (score >= 70) return "Strong";
-  if (score >= 55) return "Steady";
-  if (score >= 40) return "Building";
-  if (score >= 20) return "Needs work";
-  return "Critical";
+/** The dashboard headline and every point in its history use the same scale. */
+export function lifeScore(average: number): number;
+export function lifeScore(average: unknown): number | null;
+export function lifeScore(average: unknown) {
+  if (typeof average !== "number" || !Number.isFinite(average)) return null;
+  return Math.round(300 + (Math.max(0, Math.min(100, average)) / 100) * 550);
+}
+
+export function scoreWindow(cadence: TrackerDraft["cadence"]) {
+  return cadence === "weekly" ? "8-week average" : "14-day average";
 }
 
 /** First letter of a tracker name, for the colored identity mark (no emojis). */
@@ -53,28 +70,26 @@ export function trackerInitial(name?: string): string {
   return c ? c.toUpperCase() : "?";
 }
 
-/** How much a field counts toward the score, in plain words (no raw weights shown to users). */
+/** Only show normalized weights, never raw values from an editable draft. */
 export function weightLabel(weight: number): string {
-  if (weight >= 0.3) return "Major";
-  if (weight >= 0.15) return "Moderate";
-  if (weight > 0) return "Minor";
-  return "Note only";
+  if (!weight) return "Note only";
+  return weight < 0.01 ? "<1% weight" : Math.round(weight * 100) + "% weight";
 }
 
 /** What "good" looks like for a field, in plain words (replaces direction/target jargon). */
 export function fieldMeaning(field: TrackerField): string {
-  if (field.type === "text" || (field.weight ?? 0) <= 0) return "kept as a note";
-  if(field.type==="boolean")return field.direction==="lower"?"no counts":"yes counts"
+  if (field.type === "text" || (field.weight ?? 0) <= 0) return "Saved without a score";
+  if (field.type === "boolean") return field.direction === "lower" ? "Goal is No" : "Goal is Yes";
   const unit = field.unit ? ` ${field.unit}` : "";
   switch (field.direction) {
     case "lower":
-      return field.target != null ? `aim for ${field.target}${unit} or less` : "less is better";
+      return field.target != null ? `Aim for ${field.target}${unit} or less` : "Lower is better";
     case "target":
-      return field.target != null ? `aim for ${field.target}${unit}` : "hit your target";
+      return field.target != null ? `Aim for ${field.target}${unit}` : "Aim for the target";
     case "boolean":
-      return "yes counts";
+      return "Goal is Yes";
     default:
-      return field.target != null ? `aim for ${field.target}${unit} or more` : "more is better";
+      return field.target != null ? `Aim for ${field.target}${unit} or more` : "Higher is better";
   }
 }
 
@@ -138,4 +153,36 @@ export function contributions(fields: TrackerField[], values: Record<string, unk
       weightPct: Math.round(((f.weight ?? 0) / wsum) * 100),
     };
   });
+}
+
+export function trackerValueValid(field: TrackerField, value: unknown) {
+  if (field.type === "text") return typeof value === "string";
+  if (field.type === "boolean") return typeof value === "boolean";
+  if (typeof value !== "number" || !Number.isFinite(value)) return false;
+  if (field.type === "scale")
+    return Number.isInteger(value) && value >= (field.min ?? 1) && value <= (field.max ?? 10);
+  return field.type !== "duration" || value >= 0;
+}
+
+export function hasTrackerData(values: unknown): boolean {
+  return (
+    !!values &&
+    typeof values === "object" &&
+    !Array.isArray(values) &&
+    Object.values(values).some(
+      (v) => typeof v === "boolean" || Number.isFinite(v) || (typeof v === "string" && !!v.trim()),
+    )
+  );
+}
+
+export function trackerIssue(fields: TrackerField[], values: Record<string, unknown>): string | null {
+  for (const f of fields) {
+    const value = values[f.key];
+    if (value === undefined || value === "" || trackerValueValid(f, value)) continue;
+    if (f.type === "duration") return "Enter a non-negative duration for " + f.label + ".";
+    if (f.type === "scale")
+      return "Choose a value between " + (f.min ?? 1) + " and " + (f.max ?? 10) + " for " + f.label + ".";
+    return "Check the value for " + f.label + ".";
+  }
+  return null;
 }

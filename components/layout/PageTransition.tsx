@@ -1,22 +1,26 @@
 "use client";
 
-import { AnimatePresence, motion } from "motion/react";
-import { usePathname } from "next/navigation";
+import { useLayoutEffect, useRef, type ReactNode } from "react";
+import { animate } from "motion/mini";
+import { useMotionOff } from "@/hooks/useInterfaceMotion";
+import { motionOff } from "@/lib/motion-preference";
+import { feedback } from "@/lib/motion";
 
-export function PageTransition({ children }: { children: React.ReactNode }) {
-  const pathname = usePathname();
-  return (
-    <AnimatePresence mode="wait" initial={false}>
-      <motion.div
-        key={pathname}
-        initial={{ opacity: 0, y: 8 }}
-        animate={{ opacity: 1, y: 0 }}
-        exit={{ opacity: 0, y: -4 }}
-        transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-        className="flex-1 min-h-0"
-      >
-        {children}
-      </motion.div>
-    </AnimatePresence>
-  );
+/** Change the committed view in place. No outgoing forms, route snapshots, or
+ * transforms on an ancestor of sticky toolbars, fixed overlays or the graph. */
+export function PageTransition({ current, children }: { current: string; children: ReactNode }) {
+  const content = useRef<HTMLDivElement>(null);
+  const previous = useRef(current);
+  const still = useMotionOff();
+
+  useLayoutEffect(() => {
+    const changed = current !== previous.current;
+    previous.current = current;
+    const node = content.current;
+    if (!node || !changed || still || motionOff()) return;
+    const animation = animate(node, { opacity: [0.8, 1] }, feedback);
+    return () => animation.cancel();
+  }, [current, still]);
+
+  return <div id="workspace-content" tabIndex={-1} className="rq-content" ref={content}>{children}</div>;
 }

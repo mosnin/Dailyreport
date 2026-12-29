@@ -1,3 +1,10 @@
+import { Segments } from '@/components/ui/segments'
+import { DisclosureTitle } from '@/components/ui/disclosure'
+import { Input, Form, Picker } from "@/components/ui/fields";
+import { Confirm } from "@/components/ui/confirm";
+import { toast } from "@/components/ui/notifications";
+import { readingCopy } from '../lib/curriculum.mjs'
+import { Pressable } from "@/components/ui/button";
 import { useEffect, useState, useRef } from 'react'
 import {
   ArrowUpRight,
@@ -7,110 +14,30 @@ import {
   Check,
   Copy,
   ShieldCheck,
-  Plus,
+  Eye,
+  EyeOff,
   ArrowRight,
-} from 'lucide-react'
-import { Bar, Status, date, api, download } from './shared'
-import { states, colors, criteria, passed, score, telemetry, diagram } from '../lib/model.mjs'
+} from '@/components/icons'
+import { Bar, Status, useStudyClock, useLearningRequest, download } from './shared'
+import { criteria, attemptLabel, attemptGroup, score, telemetry, diagram } from '../lib/model.mjs'
+import { LineTrend, RadarComparison } from '@/components/charts/Charts'
 import { skills } from '../lib/skills.mjs'
-export function Tree({ roots, graph, pick, filter, visible }) {
-  const [expanded, setExpanded] = useState(false)
-  function item(n) {
-    if (visible && !visible.has(n.id)) return null
-    if (!n.children.length && filter !== null && filter !== n.level) return null
-    const row = (
-      <button
-        className="treeRow"
-        onClick={(e) => {
-          e.preventDefault()
-          pick(n)
-        }}
-      >
-        <span>
-          <small>{n.type}</small>
-          <span>{n.title}</span>
-        </span>
-        <Status n={n} />
-        <b>{n.progress}%</b>
-      </button>
-    )
-    if (!n.children.some((child) => !visible || visible.has(child.id)))
-      return (
-        <div className="leaf" key={n.id}>
-          {row}
-        </div>
-      )
-    return (
-      <details
-        key={n.id}
-        open={expanded || n.type === 'field' || n.type === 'phase' || filter !== null}
-      >
-        <summary>
-          <ChevronRight />
-          {row}
-        </summary>
-        <div className="indent">{n.children.map(item)}</div>
-      </details>
-    )
-  }
-  return (
-    <div className="scroll tree">
-      <button className="outline" onClick={() => setExpanded(!expanded)}>
-        {expanded ? 'Collapse' : 'Expand'} all
-      </button>
-      {roots.map(item)}
-    </div>
-  )
-}
-export function Curricula({ graph, go, create, pick }) {
-  return (
-    <div className="scroll">
-      <div className="cards">
-        {graph.fields.map((f) => (
-          <article key={f.id}>
-            <button className="textLink" onClick={() => go(0, f.id, 1)}>
-              <h2>{f.title}</h2>
-              <ArrowUpRight />
-            </button>
-            <p>{f.context}</p>
-            <div className="split">
-              <span>{f.children.length} phases</span>
-              <b>
-                {f.complete} / {f.leaves.length} mastered
-              </b>
-            </div>
-            <Bar n={f} />
-            {f.children.map((n, i) => (
-              <button className="row" key={n.id} onClick={() => pick(n)}>
-                0{i + 1}　{n.title}
-                <Status n={n} />
-              </button>
-            ))}
-          </article>
-        ))}
-        <button className="outline add" onClick={create}>
-          <Plus />
-          New curriculum
-        </button>
-      </div>
-    </div>
-  )
-}
-function Attempt({ a, open = false }) {
+export function Attempt({ a, open = false }) {
+  const { date } = useStudyClock()
   return (
     <details className="attempt" open={open}>
-      <summary>
+      <DisclosureTitle>
         <span>
           {date(a.at)} · {a.method}
         </span>
         <b>
-          {a.review === 'reject' ? 'Excluded' : passed(a) ? 'Passed' : 'Not passed'} ·{' '}
+          {attemptLabel(a)} ·{' '}
           {score(a)}%
         </b>
-      </summary>
-      <h4>{a.task}</h4>
+      </DisclosureTitle>
+      <p className="attempt-task">{a.task}</p>
       <p>
-        {a.support} · {a.transfer ? 'Transfer' : 'Standard'} · {a.actor}
+        {a.support} · {a.transfer ? 'New application' : 'Standard task'} · {a.actor}
       </p>
       <blockquote>{a.evidence}</blockquote>
       {criteria.map((k) => (
@@ -122,13 +49,17 @@ function Attempt({ a, open = false }) {
       <p>{a.feedback}</p>
       {a.review && (
         <p>
-          Owner decision · {a.review} {a.comment}
+          {a.review === 'reject' ? 'Excluded from results' : 'Accepted'} · {a.comment}
         </p>
       )}
     </details>
   )
 }
-export function Inspector({ graph, n, pick, user, show, go, historical, attempt, trace }) {
+export function Inspector({ graph, n, pick, user, show, go, read, historical, attempt, trace }) {
+  const { date } = useStudyClock()
+  const copy = readingCopy(n, graph.index.get(n.path[0]), historical)
+  const selected = attempt && n.attempts.find(a => a.id === attempt)
+  const canReview = user && !historical && n.rubric
   return (
     <section className="inspector scroll">
       <header>
@@ -136,33 +67,42 @@ export function Inspector({ graph, n, pick, user, show, go, historical, attempt,
       </header>
       <div className="trail" role="navigation" aria-label="Curriculum path">
         {n.path.slice(0, -1).map((k) => (
-          <button key={k} onClick={() => pick(graph.index.get(k))}>
+          <Pressable key={k} onClick={() => pick(graph.index.get(k))}>
             {graph.index.get(k).title}
             <ChevronRight />
-          </button>
+          </Pressable>
         ))}
       </div>
       <h2 tabIndex={-1}>{n.title}</h2>
-      <Status n={n} />
+      <div className="iq-inspect-status">
+        <Status n={n} />
+        <Pressable className="primary iq-open-page" onClick={() => read(n)}>
+          Read page <ArrowUpRight />
+        </Pressable>
+      </div>
       {n.phaseResult && <h3>{n.phaseResult}</h3>}
-      <p className="context">{n.context}</p>
-      {attempt &&
-        n.attempts
-          .filter((a) => a.id === attempt)
-          .map((a) => <Attempt a={a} open key={a.id} />)}
-      <button className="line" onClick={trace}>
+      <p className="context">{copy.context}</p>
+      {selected && <>
+        <Attempt a={selected} open key={selected.id} />
+        {canReview && !selected.review && (
+          <Pressable className="primary" onClick={() => show('review', selected.id)}>
+            Review this attempt
+          </Pressable>
+        )}
+      </>}
+      <Pressable className="line" onClick={trace}>
         Focus connections <ArrowUpRight />
-      </button>
+      </Pressable>
       {user && !historical && (
-        <button className="outline" onClick={() => show('edit')}>
+        <Pressable className="outline" onClick={() => show('edit')}>
           <Pencil />
-          Edit context
-        </button>
+          Edit page
+        </Pressable>
       )}
       {n.rubric && (
         <>
           <h3>Pass criteria</h3>
-          <p>{n.rubric}</p>
+          <p>{copy.rubric}</p>
         </>
       )}
       <h3>
@@ -170,10 +110,10 @@ export function Inspector({ graph, n, pick, user, show, go, historical, attempt,
       </h3>
       <Bar n={n} />
       {n.children.map((c) => (
-        <button className="row" key={c.id} onClick={() => pick(c)}>
+        <Pressable className="row" key={c.id} onClick={() => pick(c)}>
           {c.title}
           <Status n={c} />
-        </button>
+        </Pressable>
       ))}
       {['needs', 'related'].map(
         (k) =>
@@ -181,24 +121,24 @@ export function Inspector({ graph, n, pick, user, show, go, historical, attempt,
             <div key={k}>
               <h3>{k === 'needs' ? 'Prerequisites' : 'Related concepts'}</h3>
               {n[k].map((id) => (
-                <button className="row" key={id} onClick={() => pick(graph.index.get(id))}>
+                <Pressable className="row" key={id} onClick={() => pick(graph.index.get(id))}>
                   {graph.index.get(id).title}
                   <ArrowRight />
-                </button>
+                </Pressable>
               ))}
             </div>
           ),
       )}
       {n.due && <p>Review due {date(n.due)}</p>}
       <h3>Evidence · {n.attempts.length}</h3>
-      {n.pending && <p>Transfer evidence awaits owner review.</p>}
-      {user && !historical && n.rubric && n.attempts.some((a) => !a.review) && (
-        <button className="primary" onClick={() => show('review')}>
-          Review evidence
-        </button>
+      {n.pending && <p>Review the new evidence to confirm demonstrated mastery.</p>}
+      {canReview && (!selected || selected.review) && n.attempts.some((a) => !a.review) && (
+        <Pressable className="primary" onClick={() => show('review')}>
+          {selected ? 'Review other attempts' : 'Review evidence'}
+        </Pressable>
       )}
       {!n.attempts.length && (
-        <p>No assessments yet. Ask your connected agent to examine this objective.</p>
+        <p>{user && !historical ? 'Open the page to save your first attempt.' : 'No attempts yet.'}</p>
       )}
       {n.attempts
         .toReversed()
@@ -207,21 +147,23 @@ export function Inspector({ graph, n, pick, user, show, go, historical, attempt,
         .map((a) => (
           <Attempt a={a} key={a.id} />
         ))}
-      <button className="outline" onClick={() => go(2, n.path[0])}>
-        Field analytics <ArrowUpRight />
-      </button>
-      <button className="outline" onClick={() => go(0, n.path[0], 1)}>
-        Open curriculum
-      </button>
-      {user && <CopyText text={n.id} label="Copy node ID" />}
+      <Pressable className="outline" onClick={() => go(2, n.path[0])}>
+        View mastery <ArrowUpRight />
+      </Pressable>
+
+      {user && <CopyText text={n.id} label="Copy page ID" />}
     </section>
   )
 }
 export function Analytics({ state, root, roots, graph, pick, user, run, busy }) {
-  const data = telemetry(root?.attempts || state.attempts),
+  const { date, dayAt, zone } = useStudyClock()
+  const api = useLearningRequest()
+  const data = telemetry(root?.attempts || state.attempts, dayAt),
     [sync, setSync] = useState(null)
   const within = (n) => !root || n.path.includes(root.id)
   const leaves = graph.leaves.filter(within)
+  const waiting = leaves.filter(n => n.blocked.length).length
+  const upcoming = graph.queue.filter(within).slice(0, 6)
   return (
     <div className="scroll analytics">
       <div className="metrics">
@@ -241,7 +183,7 @@ export function Analytics({ state, root, roots, graph, pick, user, run, busy }) 
         <article>
           <h2>{root ? 'Phase' : 'Field'} mastery</h2>
           {(root ? root.children : roots).map((n) => (
-            <button className="barRow" key={n.id} onClick={() => pick(n)}>
+            <Pressable className="barRow" key={n.id} onClick={() => pick(n)}>
               <div className="split">
                 {n.title}
                 <b>
@@ -249,26 +191,26 @@ export function Analytics({ state, root, roots, graph, pick, user, run, busy }) 
                 </b>
               </div>
               <Bar n={n} />
-            </button>
+            </Pressable>
           ))}
-          <p>Mastered and demonstrated objectives count toward completion.</p>
+          <p>Includes every objective with a current independent pass.</p>
         </article>
         <article>
           <h2>Weekly pass rate</h2>
           {data.weeks.length ? (
-            <div className="plot">
-              {data.weeks.slice(-8).map((w) => (
-                <div key={w.week} title={w.passes + ' of ' + w.attempts + ' passed'}>
-                  <small>{w.passRate}%</small>
-                  <div style={{ height: Math.max(1, w.passRate * 1.3) }} />
-                  <small>{w.week.slice(5)}</small>
-                </div>
-              ))}
-            </div>
+            <LineTrend
+              title="Weekly pass rate"
+              data={data.weeks.slice(-12).map(w => ({ ...w, date: w.week, label: w.week.slice(5) }))}
+              series={[{ key:'passRate', name:'Pass rate' }]}
+              domain={[0,100]} suffix="%" height={185}
+              detail={point => <div className="px-3 py-2 text-xs">
+                {point.week} · {point.passes} of {point.attempts} passed
+              </div>}
+            />
           ) : (
-            <p>No assessments yet</p>
+            <p>Save an attempt to see your weekly pass rate.</p>
           )}
-          <p>Weeks starting Monday, UTC. Excludes rejected evidence.</p>
+          <p>Weeks start on Monday in {zone.replaceAll('_', ' ')}. Excluded attempts don’t count.</p>
         </article>
         <article>
           <h2>Assessment method</h2>
@@ -278,58 +220,48 @@ export function Analytics({ state, root, roots, graph, pick, user, run, busy }) 
               <b>{m.attempts ? m.passes + ' / ' + m.attempts + ' passed' : '—'}</b>
             </div>
           ))}
-          <p>Different tasks and levels of assistance can affect these comparisons.</p>
+          <p>Only independent work can pass. The total includes guided and prompted practice.</p>
         </article>
         <article>
           <h2>Reasoning profile</h2>
-          {criteria.map((k) => (
-            <div key={k} className="barRow">
-              <div className="split">
-                {k}
-                <b>{data.attempts ? data.rubric[k] + '%' : '—'}</b>
-              </div>
-              <div className="bar">
-                <span style={{ width: data.rubric[k] + '%', background: '#c7c7c9' }} />
-              </div>
-            </div>
-          ))}
-          <p>Mean share of the available rubric points.</p>
+          {!!data.attempts && <RadarComparison title="Reasoning profile" metric="skill"
+            series={[{ key:'points', name:'Score' }]} height={246}
+            data={criteria.map(k => ({ skill:k, points:data.rubric[k] }))} />}
+          {criteria.map(k => <div className="split" key={k}>
+            {k}<b>{data.attempts ? data.rubric[k] + '%' : '—'}</b>
+          </div>)}
+          <p>Average score for each criterion as a percentage of its four points.</p>
         </article>
         <article>
-          <h2>Ready for review</h2>
-          {graph.queue
-            .filter(within)
-            .slice(0, 6)
-            .map((n) => (
-              <button key={n.id} className="row" onClick={() => pick(n)}>
+          <h2>Ready to study</h2>
+          {!upcoming.length && <p>No new objectives or reviews due.</p>}
+          {upcoming.map((n) => (
+              <Pressable key={n.id} className="row" onClick={() => pick(n)}>
                 {n.title}
                 <small>{n.due ? date(n.due) : 'New'}</small>
-              </button>
+              </Pressable>
             ))}
-          <p>
-            {leaves.filter((n) => n.blocked.length).length} objectives have unmet
-            prerequisites.
-          </p>
+          {waiting > 0 && <p>{waiting} {waiting === 1 ? 'objective needs' : 'objectives need'} a prerequisite.</p>}
         </article>
         <article>
-          <h2>Learning transitions</h2>
+          <h2>After a missed attempt</h2>
           <p>
-            Across all fields, which methods followed an unsuccessful attempt on the same
-            objective?
+            See which study methods you tried next across all curricula and how often you passed.
           </p>
           {user ? (
             <>
-              <button
+              <Pressable
                 className="outline"
                 disabled={busy}
                 onClick={() => run(async () => setSync(await api('/api/graph', {})))}
               >
-                Sync and analyze in Neo4j
-              </button>
+                {busy ? 'Updating…' : 'Update analysis'}
+              </Pressable>
               {sync && (
                 <>
                   <p>
-                    Revision {sync.revision} · {sync.patterns.length} patterns
+                    {sync.patterns.length ? sync.patterns.length + (sync.patterns.length === 1 ? ' pattern' : ' patterns')
+                      : 'Try an objective again to compare methods.'}
                   </p>
                   {sync.patterns.map(([a, b, total, wins]) => (
                     <div className="row" key={a + b}>
@@ -343,40 +275,82 @@ export function Analytics({ state, root, roots, graph, pick, user, run, busy }) 
               )}
             </>
           ) : (
-            <p>Available with your personal account.</p>
+            <p>Sign in to analyze your own attempts.</p>
           )}
         </article>
       </div>
     </div>
   )
 }
-export function Ledger({ root, state, user, graph, pick }) {
+const changes = {
+  assess: 'Attempt recorded', review: 'Evidence reviewed', add: 'Pages added',
+  edit: 'Page edited', link: 'Pages linked', profile: 'Preferences saved',
+}
+
+const reviewFilters = ['All', 'Passed', 'Needs work', 'Practice', 'Pending', 'Excluded']
+  .map(value => ({ value, label: value }))
+
+export function Ledger({ root, state, user, graph, pick, historical, go, create }) {
+  const { date } = useStudyClock()
   const [filter, set] = useState('All')
+  const [limit, show] = useState(12)
+  const record = useRef(null)
+  const [search, find] = useState('')
+  const match = search.trim().toLowerCase()
   const list = (root?.attempts || state.attempts)
     .toReversed()
-    .filter(
-      (a) =>
-        filter === 'All' ||
-        (filter === 'Excluded'
-          ? a.review === 'reject'
-          : a.review !== 'reject' &&
-            (filter === 'Passed' ? passed(a) : filter === 'Pending' ? !a.review : !passed(a))),
-    )
+    .filter(a => !match || [graph.index.get(a.node)?.title, a.task, a.evidence, a.feedback, a.comment]
+      .some(text => text?.toLowerCase().includes(match)))
+    .filter(a => filter === 'All' || (filter === 'Pending' ? !a.review : attemptGroup(a) === filter))
   return (
     <div className="scroll ledger">
+      <div className="iq-ledger-head">
+        <h2><span role="status">{list.length} {list.length === 1 ? 'attempt' : 'attempts'}</span></h2>
+        {user && <Pressable onClick={() => record.current?.focus()}><ShieldCheck /> Signed record</Pressable>}
+      </div>
+      <Input type="search" className="field" aria-label="Search evidence"
+        placeholder="Topic, answer or feedback" value={search}
+        onChange={event => { find(event.target.value); show(12) }} />
+      <Segments label="Filter evidence" value={filter} options={reviewFilters}
+        onChange={key => { set(key); show(12) }} />
+      {!list.length && (filter !== 'All' || match ? <div className="iq-table-empty">
+        No matching attempts
+        <Pressable className="outline" onClick={() => { find(''); set('All'); show(12) }}>Clear filters</Pressable>
+      </div> : user && !historical ? (
+        <div className="iq-table-empty">
+          <p>Save an answer and its scores to start your learning record.</p>
+          {graph.fields.length ? (
+            <Pressable className="outline" onClick={() => go(1)}>Choose a lesson <ArrowRight /></Pressable>
+          ) : <Pressable className="outline" onClick={create}>New curriculum</Pressable>}
+        </div>
+      ) : <p>No attempts in this version.</p>)}
+      {list.slice(0, limit).map((a) => (
+        <article key={a.id}>
+          <h3>
+            <Pressable className="textLink" onClick={() => pick(graph.index.get(a.node), a.id)}>
+              {graph.index.get(a.node).title}
+              <ArrowUpRight />
+            </Pressable>
+          </h3>
+          <Attempt a={a} />
+        </article>
+      ))}
+      {limit < list.length && <Pressable className="outline" onClick={() => show(n => n + 12)}>
+        Show {Math.min(12, list.length - limit)} more
+      </Pressable>}
       {user && (
-        <article>
-          <h2>
+        <article className="iq-evidence-record">
+          <h2 ref={record} tabIndex={-1}>
             <ShieldCheck /> Signed record · revision {state.revision}
           </h2>
-          <p>
-            The server checks signatures on every read. Keep the public key and latest head
-            separately to detect changes or missing entries.
-          </p>
-          <CopyText text={user.record.publicKey} label="Copy public key" />
-          {user.record.head && <CopyText text={user.record.head} label="Copy head" />}
           <details>
-            <summary>Phase results</summary>
+            <DisclosureTitle>Verify a record</DisclosureTitle>
+            <p>Keep the public key and the latest record hash separately from your JSON export. They help check whether entries changed or disappeared.</p>
+            <CopyText text={user.record.publicKey} label="Copy public key" />
+            {user.record.head && <CopyText text={user.record.head} label="Copy latest hash" />}
+          </details>
+          <details>
+            <DisclosureTitle>Phase results</DisclosureTitle>
             {user.record.events
               .at(-1)
               ?.phases?.filter((p) => !root || graph.index.get(p.id).path.includes(root.id))
@@ -390,7 +364,7 @@ export function Ledger({ root, state, user, graph, pick }) {
               ))}
           </details>
           <details>
-            <summary>Curriculum history</summary>
+            <DisclosureTitle>Curriculum history</DisclosureTitle>
             {user.record.events
               .filter(
                 (e) =>
@@ -406,7 +380,7 @@ export function Ledger({ root, state, user, graph, pick }) {
               .toReversed()
               .map((e) => (
                 <div className="row" key={e.id}>
-                  #{e.seq} {e.kind} ·{' '}
+                  #{e.seq} {changes[e.kind] || e.kind} ·{' '}
                   {e.data.nodes?.[0]?.title || e.data.changes?.title || e.actor}
                   <small>{date(e.at)}</small>
                 </div>
@@ -414,30 +388,13 @@ export function Ledger({ root, state, user, graph, pick }) {
           </details>
         </article>
       )}
-      <div className="switch">
-        {['All', 'Passed', 'Not passed', 'Pending', 'Excluded'].map((t) => (
-          <button key={t} aria-pressed={filter === t} onClick={() => set(t)}>
-            {t}
-          </button>
-        ))}
-      </div>
-      {!list.length && <p>No attempts in this view.</p>}
-      {list.map((a) => (
-        <article key={a.id}>
-          <button className="textLink" onClick={() => pick(graph.index.get(a.node))}>
-            {graph.index.get(a.node).title}
-            <ArrowUpRight />
-          </button>
-          <Attempt a={a} />
-        </article>
-      ))}
     </div>
   )
 }
 function CopyText({ text, label }) {
   const [ok, set] = useState(false)
   return (
-    <button
+    <Pressable
       className="outline"
       onClick={async () => {
         try {
@@ -445,51 +402,71 @@ function CopyText({ text, label }) {
           set(true)
           setTimeout(() => set(false), 1800)
         } catch {
-          window.prompt('Copy this value', text)
+          toast.error('Couldn’t copy. Allow clipboard access and try again.')
         }
       }}
     >
       {ok ? <Check /> : <Copy />}
       {ok ? 'Copied' : label}
-    </button>
+    </Pressable>
   )
 }
-export function Agents({ user, show, run, refresh, busy, reports }) {
+const tutorTasks = {
+  import_space: 'Import selected pages',
+  map_field: 'Plan a curriculum',
+  examine: 'Assess my understanding',
+  plan_review: 'Plan my next review',
+  make_cards: 'Make recall cards',
+}
+export function Agents({ user, show, run, refresh, busy, learningOrigin }) {
+  const { date } = useStudyClock()
+  const api = useLearningRequest()
   const [token, setToken] = useState('')
-  const [url, set] = useState('')
-  useEffect(() => set(reports ? 'https://applied-iq.vercel.app' : location.origin), [])
+  const [visible, reveal] = useState(false)
+  const url = learningOrigin
   return (
     <div className="scroll agents">
       <article>
-        <h2>Connect over MCP</h2>
-        {reports && (
-          <>
-            <p>
-              Connect an agent to daily reports, trackers, your study log and Applied IQ. You
-              choose the permissions for each area.
-            </p>
-            <a className="primary" href="/agents">
-              Open agent connections
-            </a>
-            <h3>Curriculum only</h3>
-            <p>Use the server and keys below for Applied IQ alone.</p>
-          </>
-        )}
-        <p>
-          Use Streamable HTTP with a bearer token. For desktop clients using stdio, run node
-          cli.mjs mcp with EDUCATE_URL and EDUCATE_TOKEN in the client environment.
-        </p>
-        <pre>{url}/mcp</pre>
-        <CopyText text={url + '/mcp'} label="Copy URL" />
-        <p>Authorization header</p>
-        <pre>Bearer &lt;your token&gt;</pre>
+        <h2>Connect an assistant</h2>
+        <p>Choose which reports, trackers and learning records your assistant can use.</p>
+        <a className="primary" href="/agents">Open agent connections</a>
+      </article>
+      {user && !!user.keys.length && <article className="iq-keys">
+        <h2>Applied IQ keys</h2>
+        {user.keys.map(k => (
+          <div key={k.id} className="iq-key-row">
+            <div>
+              <strong>{k.label}</strong>
+              <p>{({read:"Read",assess:"Read and assess",manage:"Read, assess and edit"})[k.scope] || k.scope} · Expires {date(k.expires)}</p>
+            </div>
+            <Confirm title={'Revoke access for ' + k.label + '?'}
+              detail="This key will lose curriculum access immediately. Any connected Reports token keeps its other permissions."
+              action="Revoke key" disabled={busy} className="outline" onConfirm={async () => {
+                await api('/api/keys', { revoke: k.id })
+                setToken('')
+                toast.success('Curriculum access revoked.')
+                await run(refresh)
+              }}>Revoke</Confirm>
+          </div>
+        ))}
+      </article>}
+      <article>
+        <details>
+        <DisclosureTitle>Create a curriculum-only key</DisclosureTitle>
+        <p>This key works only with the Applied IQ server. It can’t open reports, trackers or your study log.</p>
+        {user && <>
+          <p>Use Streamable HTTP and enter the key as a bearer token.</p>
+          <pre>{url}/mcp</pre>
+          <CopyText text={url + '/mcp'} label="Copy URL" />
+        </>}
         {user ? (
           <>
-            <form
+            {!token && <Form
               onSubmit={(e) => {
                 e.preventDefault()
                 const data = Object.fromEntries(new FormData(e.currentTarget))
                 run(async () => {
+                  reveal(false)
                   setToken((await api('/api/keys', data)).token)
                   await refresh()
                 })
@@ -497,69 +474,46 @@ export function Agents({ user, show, run, refresh, busy, reports }) {
             >
               <label>
                 Agent name
-                <input name="label" maxLength={100} required placeholder="Personal tutor" />
+                <Input name="label" maxLength={100} required placeholder="Personal tutor" />
               </label>
               <label>
                 Access
-                <select name="scope">
+                <Picker name="scope">
                   <option value="read">Read curriculum and evidence</option>
                   <option value="assess">Read and assess</option>
                   <option value="manage">Read, assess and edit curriculum</option>
-                </select>
+                </Picker>
               </label>
-              <button disabled={busy} className="primary">
+              <Pressable type="submit" disabled={busy} className="primary">
                 Issue 90-day token
-              </button>
-            </form>
+              </Pressable>
+            </Form>}
             {token && (
               <>
-                <p>Save this token now. It is shown once.</p>
-                <pre>{token}</pre>
-                <CopyText text={token} label="Copy token" />
-                <button className="outline" onClick={() => setToken('')}>
-                  Hide
-                </button>
+                <p role="status">Copy the key now. You can’t see it again after you close this page.</p>
+                {visible && <pre>{token}</pre>}
+                <div className="row iq-key-actions">
+                  <CopyText text={token} label="Copy token" />
+                  <Pressable className="outline" onClick={() => reveal(!visible)}>
+                    {visible ? <><EyeOff /> Hide token</> : <><Eye /> Reveal token</>}
+                  </Pressable>
+                  <Pressable className="primary" onClick={() => setToken('')}>Done</Pressable>
+                </div>
               </>
             )}
-            {user.keys.map((k) => (
-              <div key={k.id} className="row">
-                {k.label} · {k.scope} · expires {date(k.expires)}
-                <button
-                  onClick={() =>
-                    run(async () => {
-                      await api('/api/keys', { revoke: k.id })
-                      setToken('')
-                      await refresh()
-                    })
-                  }
-                >
-                  Revoke
-                </button>
-              </div>
-            ))}
           </>
         ) : (
-          <button className="primary" onClick={() => show('login')}>
+          <Pressable className="primary" onClick={() => show('login')}>
             Sign in to issue a token
-          </button>
+          </Pressable>
         )}
+        </details>
       </article>
       <article>
-        <h2>Command line</h2>
-        <p>
-          In the repository, install dependencies with npm ci. Set EDUCATE_TOKEN through your
-          secret manager.
-        </p>
-        <pre>
-          export EDUCATE_URL="{url}"{'\n'}node cli.mjs get_workspace{'\n'}node cli.mjs schema
-          create_curriculum{'\n'}node cli.mjs create_curriculum field.json
-        </pre>
-      </article>
-      <article>
-        <h2>Agent skills</h2>
+        <h2>Instructions for your tutor</h2>
         {Object.entries(skills).map(([name, text]) => (
           <details key={name}>
-            <summary>{name}</summary>
+            <DisclosureTitle>{tutorTasks[name] || name}</DisclosureTitle>
             <p>{text}</p>
             <CopyText text={text} label="Copy instructions" />
           </details>
@@ -573,14 +527,13 @@ export function Mermaid({ roots, graph }) {
     [scale, zoom] = useState(1),
     [fitted, autoFit] = useState(true),
     [fit, setFit] = useState(1),
-    [err, error] = useState('')
+    [failedSource, fail] = useState(null)
   const options = roots.flatMap((n) => [n, ...n.children])
   const node = options.find((n) => n.id === id) || roots[0]
   const code = diagram(graph, node.id)
   const ref = useRef()
   useEffect(() => {
     let alive = true
-    error('')
     const host = ref.current
     const viewport = host.parentElement
     host.replaceChildren()
@@ -623,14 +576,12 @@ export function Mermaid({ roots, graph }) {
         })
         const { svg } = await m.render('tree' + crypto.randomUUID().replaceAll('-', ''), code)
         if (alive) {
+          fail(null)
           host.innerHTML = svg
           measure()
         }
       })
-      .catch(
-        () =>
-          alive && error('Diagram too large or unavailable. Export the Mermaid source below.'),
-      )
+      .catch(() => { if (alive) fail(code) })
     return () => {
       alive = false
       observer.disconnect()
@@ -640,7 +591,7 @@ export function Mermaid({ roots, graph }) {
   return (
     <div className="scroll diagram">
       <div className="toolbar">
-        <select
+        <Picker
           aria-label="Diagram field"
           value={node.id}
           onChange={(e) => {
@@ -654,17 +605,17 @@ export function Mermaid({ roots, graph }) {
               {n.title}
             </option>
           ))}
-        </select>
-        <button className="outline" onClick={() => download('curriculum.mmd', code)}>
+        </Picker>
+        <Pressable className="outline" onClick={() => download('curriculum.mmd', code)}>
           <Download />
           Mermaid
-        </button>
+        </Pressable>
       </div>
-      {err && <p role="alert">{err}</p>}
+      {failedSource === code && <p role="alert">Couldn’t display the diagram. Download the Mermaid file to view it in another editor.</p>}
       <div className="zoomControls">
         <label>
           Scale · {Math.round(factor * 100)}%
-          <input
+          <Input
             type="range"
             aria-label="Diagram scale"
             min=".01"
@@ -677,10 +628,10 @@ export function Mermaid({ roots, graph }) {
             }}
           />
         </label>
-        <button aria-pressed={fitted} onClick={() => autoFit(true)}>
+        <Pressable aria-pressed={fitted} onClick={() => autoFit(true)}>
           Fit diagram
-        </button>
-        <button
+        </Pressable>
+        <Pressable
           aria-pressed={!fitted && scale === 1}
           onClick={() => {
             autoFit(false)
@@ -688,13 +639,13 @@ export function Mermaid({ roots, graph }) {
           }}
         >
           100%
-        </button>
+        </Pressable>
       </div>
       <div className="mermaid">
         <div style={{ zoom: factor }} ref={ref} />
       </div>
       <details>
-        <summary>Mermaid source</summary>
+        <DisclosureTitle>Mermaid source</DisclosureTitle>
         <pre>{code}</pre>
       </details>
     </div>

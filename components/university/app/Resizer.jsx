@@ -25,7 +25,7 @@ export default function Resizer({ size, setSize, defaultSize = 264, min = 240, m
       reset()
       window.removeEventListener('keydown', stop)
     }
-  }, [])
+  }, [setSize])
   return (
     <div
       className="resize"

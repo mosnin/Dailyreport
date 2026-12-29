@@ -32,6 +32,7 @@ with sync_playwright() as p:
         path = "/sign-up" if signup else "/sign-in"
         page.wait_for_url(origin + path + "**")
         page.locator("input[type=email]").first.wait_for()
+        expect(page).to_have_title("Create your account · Reports" if signup else "Sign in · Reports")
         expect(page.locator(".accountCard h1").first).to_have_text("Create your account" if signup else "Sign in")
         if destination:
             target = parse_qs(urlsplit(page.url).query)["redirect_url"][0]
@@ -75,7 +76,35 @@ with sync_playwright() as p:
     expect(switch).to_have_attribute("href", "/sign-up?redirect_url=%2Flearn%3Flayout%3DRadial%23agents")
     switch.click()
     form(True, "/learn?layout=Radial#agents", "learning-return")
+    page.goto(origin + "/learn#review", wait_until="domcontentloaded")
+    expect(switch).to_have_attribute("href", "/sign-up?redirect_url=%2Flearn%23review")
     page.goto(origin + "/signup", wait_until="domcontentloaded")
     form(True, None, "phone-registration")
+    if engine == "chromium":
+        # Hold the graphics adapter until after the preference changes. The
+        # form and static frame must be ready even if WebGPU never responds.
+        page.set_viewport_size({"width": 1300, "height": 850})
+        page.add_init_script("""{
+            window.devices = 0;
+            Object.defineProperty(navigator, "gpu", {configurable: true, value: {
+              requestAdapter: () => new Promise(resolve => {
+                window.releaseAdapter = () => resolve({
+                  requestDevice() { window.devices++; throw Error("Stale request"); },
+                });
+              }),
+            }});
+        }""")
+        page.emulate_media(reduced_motion="no-preference")
+        page.goto(origin + "/sign-in", wait_until="domcontentloaded")
+        page.wait_for_function("!!window.releaseAdapter")
+        expect(page.locator("input[type=email]").first).to_be_editable()
+        page.emulate_media(reduced_motion="reduce")
+        expect(page.locator(".rq-field").first).to_have_attribute("data-field", "still", timeout=15000)
+        assert page.evaluate("""async () => {
+            window.releaseAdapter();
+            await new Promise(requestAnimationFrame);
+            return window.devices;
+        }""") == 0
+        print("Reduced motion takes priority over a late adapter", flush=True)
     assert not errors, errors
     browser.close()

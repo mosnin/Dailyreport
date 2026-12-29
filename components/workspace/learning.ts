@@ -2,7 +2,7 @@ import type { Item } from "./Workspace";
 
 export type FieldSummary = { id: string; title: string; level: number; complete: number; total: number };
 const levels = ["Unassessed", "Partial", "Covered", "Mastered", "Demonstrated mastery"];
-const colors = ["#afb7c5", "#ffc56c", "#76aeff", "#c2a1fc", "#67e0bf"];
+const colors = ["#898989", "#aaaba8", "#cececa", "#e4e5de", "#f9ffe5"];
 
 export function learningItems(fields: FieldSummary[] | null | undefined, demo = false): Item[] {
   const url = demo ? "/explore/learn" : "/learn";
@@ -10,18 +10,18 @@ export function learningItems(fields: FieldSummary[] | null | undefined, demo = 
     return [
       {
         id: "learn",
-        label: "Learn",
+        label: "Applied IQ",
         group: "Curriculum",
         status: fields === null ? "Offline" : fields ? "Ready" : "Loading",
         score: null,
         samples: [],
-        color: "#a997fe",
+        color: "#dbdbdb",
         href: url,
-        action: "Open Learn",
+        action: "Open library",
         description:
           fields === null
-            ? "Your curriculum summary is unavailable. Open Learn to reconnect."
-            : "Start with a field. Map systems and objectives, then attach evidence with your agent.",
+            ? "Your curriculum summary is unavailable. Open Applied IQ to reconnect."
+            : "Start a curriculum to keep your notes, objectives and evidence together.",
       },
     ];
   }
@@ -39,6 +39,6 @@ export function learningItems(fields: FieldSummary[] | null | undefined, demo = 
       f.complete +
       " of " +
       f.total +
-      " objectives mastered. Your curriculum is scored separately from daily trackers.",
+      (f.total === 1 ? " objective mastered." : " objectives mastered."),
   }));
 }

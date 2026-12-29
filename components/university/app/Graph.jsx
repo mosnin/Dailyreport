@@ -1,12 +1,14 @@
 'use client'
+import { hasOpenModal } from "@/hooks/useWorkspaceDialog";
+import { Pressable } from "@/components/ui/button";
 import NodeAvatar from './NodeAvatar'
 import { aggregate, bend, identity, location3, wave, flight } from '../lib/lab/spatial'
 import { band, cameraFor } from '../lib/explore/navigation'
 
 import { cue } from '../lib/lab/cue'
 import { gpuRenderer } from '../lib/lab/gpu'
-import { Play, Square } from 'lucide-react'
-import { useRef, useEffect, useState } from 'react'
+import { Play, Square } from '@/components/icons'
+import { useRef, useEffect, useEffectEvent, useImperativeHandle, useState } from 'react'
 import { forceSimulation, forceLink, forceCollide, forceX, forceY, forceZ } from 'd3-force-3d'
 import {
   pinchFactor,
@@ -17,15 +19,9 @@ import {
   decay,
   rubber,
 } from '../lib/craft/canvas-navigation'
-function reducedMotion() {
-  try {
-    return localStorage.getItem('reports-quest:still-background') === '1'
-  } catch {
-    return false
-  }
-}
+import { motionOff, observeMotion } from '@/lib/motion-preference'
 const compact = (n) => n.toLocaleString('en-US')
-import { Scan, Minus, Plus, Orbit, Hand, Box, CircleHelp, RotateCcw } from 'lucide-react'
+import { Scan, Minus, Plus, Orbit, Hand, Box, CircleHelp, RotateCcw } from '@/components/icons'
 const anchors = [
   [0.37, 0.41, 38],
   [0.22, 0.22, -54],
@@ -40,7 +36,7 @@ const anchors = [
 ]
 const clamp = (v, l, h) => Math.max(l, Math.min(h, v)),
   dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y)
-function place(net, w, h, opt) {
+export function place(net, w, h, opt) {
   let seed = 2411
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647
   const { nodes, hubs, links, level } = net,
@@ -231,8 +227,8 @@ function mount(el, net, opt, pick, zoom, tip, panMode, previous, onSlice, initia
   const before = new Map(previous.current),
     began = performance.now()
   const { nodes, links, hubs } = net,
-    g = el.getContext('2d'),
-    reduced = matchMedia('(prefers-reduced-motion: reduce)').matches || reducedMotion()
+    g = el.getContext('2d')
+  let reduced = motionOff()
   el.dataset.finish = 'Flat'
   let hardware = null,
     center,
@@ -729,7 +725,7 @@ function mount(el, net, opt, pick, zoom, tip, panMode, previous, onSlice, initia
     if (dir === 'fly') {
       cancel()
       const path = flight(net, hover || focus || priority[0])
-      tone = opt.sound ? cue() : null
+      tone = opt.sound && !reduced ? cue() : null
       function step() {
         const a = path.shift()
         if (!a || document.hidden || dead) {
@@ -926,7 +922,7 @@ function mount(el, net, opt, pick, zoom, tip, panMode, previous, onSlice, initia
   })
   on(window, 'keydown', (e) => {
     if (
-      document.querySelector('dialog[open], [role=dialog]') ||
+      hasOpenModal() ||
       e.target.closest('input,select,textarea,[contenteditable]') ||
       e.ctrlKey ||
       e.metaKey
@@ -983,6 +979,16 @@ function mount(el, net, opt, pick, zoom, tip, panMode, previous, onSlice, initia
     const chosen = lensState ? [...lensState.nodes] : focus ? [focus] : []
     if (chosen.length) smooth(cameraFor(chosen, cam, w, h))
   }
+  // Keep the lens and camera intact when the system setting changes.
+  const unsubscribe = observeMotion(() => {
+    if (motionOff() === reduced) return
+    reduced = !reduced
+    if (reduced) {
+      cancel()
+      sim?.stop()
+    }
+    schedule()
+  })
   const ro = new ResizeObserver(resize)
   ro.observe(el)
   zoom(Math.round(cam.z * 100))
@@ -1019,6 +1025,7 @@ function mount(el, net, opt, pick, zoom, tip, panMode, previous, onSlice, initia
       halt()
       dead = true
       sim?.stop()
+      unsubscribe()
       ro.disconnect()
       cancel()
       cancelAnimationFrame(raf)
@@ -1028,7 +1035,7 @@ function mount(el, net, opt, pick, zoom, tip, panMode, previous, onSlice, initia
 }
 export function Btn({ title, children, onClick, active, ...attrs }) {
   return (
-    <button
+    <Pressable
       type="button"
       className={'icon' + (active ? ' active' : '')}
       title={title}
@@ -1037,7 +1044,7 @@ export function Btn({ title, children, onClick, active, ...attrs }) {
       {...attrs}
     >
       {children}
-    </button>
+    </Pressable>
   )
 }
 export default function Graph({
@@ -1054,32 +1061,37 @@ export default function Graph({
   const el = useRef(),
     engine = useRef(),
     previous = useRef(new Map()),
-    pan = useRef(false),
-    cb = useRef()
-  cb.current = onPick
+    pan = useRef(false)
+  const pick = useEffectEvent((...args) => onPick(...args))
+  const slice = useEffectEvent((position) => onSlice?.(position))
+  useImperativeHandle(control, () => ({
+    act: (event) => engine.current?.act(event),
+    snapshot: () => engine.current?.snapshot(),
+    frame: () => engine.current?.frame(),
+  }), [])
   const lastFrame = useRef(frameId)
   const [zoom, setZoom] = useState(100),
     [tip, setTip] = useState(),
     [hand, setHand] = useState(false)
   useEffect(() => {
-    let m = (engine.current = mount(
+    const m = mount(
       el.current,
       net,
       opt,
-      (...args) => cb.current(...args),
+      (...args) => pick(...args),
       setZoom,
       setTip,
       pan,
       previous,
-      onSlice,
+      (position) => slice(position),
       initialCamera,
-    ))
-    if (control) control.current = m
+    )
+    engine.current = m
     return () => {
-      if (control) control.current = null
+      engine.current = undefined
       m.dispose()
     }
-  }, [net, opt])
+  }, [net, opt, initialCamera])
   useEffect(() => {
     const reframe = frameId !== lastFrame.current
     lastFrame.current = frameId
@@ -1120,7 +1132,7 @@ export default function Graph({
       <footer>
         <div className="stats">
           <Box />
-          {compact(net.nodes.length)} nodes <span>{compact(net.links.length)} links</span>
+          {compact(net.nodes.length)} {net.nodes.length === 1 ? 'node' : 'nodes'} <span>{compact(net.links.length)} {net.links.length === 1 ? 'link' : 'links'}</span>
         </div>
         <div className="row tools">
           {net.lab && (
@@ -1161,9 +1173,9 @@ export default function Graph({
           <Btn title="Zoom out" onClick={() => act(-1)}>
             <Minus />
           </Btn>
-          <button className="percentage" onClick={() => act(0)} title="Actual size">
+          <Pressable className="percentage" onClick={() => act(0)} title="Actual size">
             {zoom}%
-          </button>
+          </Pressable>
           <Btn title="Zoom in" onClick={() => act(1)}>
             <Plus />
           </Btn>

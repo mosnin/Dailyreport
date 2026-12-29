@@ -1,9 +1,14 @@
 "use client";
 
-import { useEffect, useState, useRef, useSyncExternalStore, type ReactNode } from "react";
+import { DisclosureTitle } from "@/components/ui/disclosure";
+import { ModalPanel } from "@/components/ui/dialog";
+import { Input, Picker } from "@/components/ui/fields";
+import { Pressable } from "@/components/ui/button";
+import { useState, useRef, useSyncExternalStore, type ReactNode } from "react";
+import { LineSparkline, BarSparkline } from "@/components/charts/sparkline";
 import { BentoCard } from "@/components/bento/BentoCard";
 import { useWorkspaceDialog } from "@/hooks/useWorkspaceDialog";
-import { setStillBackground, useStillBackground } from "@/hooks/useBackdropMotion";
+import { setStillMotion, useStillSetting } from "@/hooks/useInterfaceMotion";
 import {
   boardItems,
   defaults,
@@ -12,11 +17,17 @@ import {
   type Item,
   type Options,
 } from "@/lib/desk";
+import { Segments } from "@/components/ui/segments";
+import { format, parseISO } from "date-fns";
+import { Overview } from "./Overview";
 import { MapPlot } from "./Map";
-import { SlidersHorizontal, X, ArrowUp, ArrowDown } from "lucide-react";
+import { SlidersHorizontal, X, ArrowUp, ArrowDown, LayoutGrid, Network, ListChecks, ArrowUpRight } from "@/components/icons";
 
 export type { Item } from "@/lib/desk";
+import type { Progress } from "@/lib/progress";
+
 export type DeskProps = {
+  progress?: Progress | null;
   name: string;
   storage: string;
   items: Item[];
@@ -32,54 +43,15 @@ function reportCount(item: Item) {
   return count + (count === 1 ? " report" : " reports") + " in the last 7 days";
 }
 function Spark({ item }: { item: Item }) {
+  const common = { width: 100, height: 34, interactive: false, color: "var(--chart-1)" };
   if (item.group === "Report" && item.samples.length) {
-    return (
-      <div className="q-report-history" aria-label={reportCount(item)}>
-        {item.samples.map((s, k) => (
-          <span
-            key={k}
-            title={
-              (k === 6 ? "Today" : 6 - k + (k === 5 ? " day ago" : " days ago")) +
-              (s === null ? " · No report" : " · Submitted")
-            }
-            data-logged={s !== null}
-          />
-        ))}
-      </div>
-    );
+    return <BarSparkline {...common} data={item.samples} dataKey={n => n === null ? 0 : 1}
+      barGap={4} barRadius={2} yDomain={[0, 1]} accessibility={{ label: reportCount(item) }} />;
   }
-  if (!item.samples.some((s) => s !== null)) return null;
-  const pts = item.samples.map((v, i) =>
-    v === null ? null : [(i * 94) / Math.max(1, item.samples.length - 1) + 3, 30 - v * 0.27],
-  );
-  return (
-    <svg
-      viewBox="0 0 100 34"
-      width="100"
-      height="34"
-      role="img"
-      aria-label={item.group === "Curriculum" ? "Mastered objectives" : "Recent scores"}
-    >
-      {pts.map(
-        (p, i) =>
-          p && (
-            <g key={i}>
-              {pts[i - 1] && (
-                <line
-                  x1={pts[i - 1]![0]}
-                  y1={pts[i - 1]![1]}
-                  x2={p[0]}
-                  y2={p[1]}
-                  stroke={item.color}
-                  strokeWidth={2}
-                />
-              )}
-              <circle cx={p[0]} cy={p[1]} r={i === pts.length - 1 ? 2.6 : 1.6} fill={item.color} />
-            </g>
-          ),
-      )}
-    </svg>
-  );
+  if (!item.samples.some(s => s !== null)) return null;
+  return <LineSparkline {...common} data={item.samples} dataKey={n => n ?? NaN}
+    strokeWidth={1.8} endDot yDomain={[0, 100]}
+    accessibility={{ label: item.group === "Curriculum" ? "Mastered objectives" : "Recent scores" }} />;
 }
 function Editor({
   initial,
@@ -92,49 +64,36 @@ function Editor({
   close: () => void;
   items: Item[];
 }) {
-  const ref = useRef<HTMLDialogElement>(null);
   const [o, set] = useState(initial);
-  const still = useStillBackground();
+  const still = useStillSetting();
   const [pause, setPause] = useState(still);
   const choices = items.filter((t) => individuallySelectable(t) && !o.hidden.includes(t.group));
   const board = boardItems(items, o);
-  useEffect(() => {
-    const d = ref.current!;
-    d.showModal();
-    return () => d.close();
-  }, []);
   function move(i: number, offset: number) {
     const order = [...o.order];
     order.splice(i + offset, 0, ...order.splice(i, 1));
     set({ ...o, order });
   }
   return (
-    <dialog
-      className="quest-editor"
-      ref={ref}
-      aria-label="Customize workspace"
-      onCancel={close}
-      onClick={(e) => {
-        if (e.target === ref.current) close();
-      }}
-    >
+    <ModalPanel className="quest-editor" title="Customize workspace" close={close}>
       <section>
         <div className="q-between">
           <h2>Customize workspace</h2>
-          <button onClick={close} aria-label="Close">
+          <Pressable onClick={close} aria-label="Close">
             <X size={18} />
-          </button>
+          </Pressable>
         </div>
         <label>
           Default view
-          <select value={o.view} onChange={(e) => set({ ...o, view: e.target.value })}>
+          <Picker value={o.view} onChange={(e) => set({ ...o, view: e.target.value })}>
+            <option>Overview</option>
             <option>Graph</option>
             <option>List</option>
-          </select>
+          </Picker>
         </label>
         <label>
           Start with
-          <select
+          <Picker
             value={board.some((i) => i.id === o.focus) ? o.focus : ""}
             onChange={(e) => set({ ...o, focus: e.target.value })}
           >
@@ -144,13 +103,13 @@ function Editor({
                 {t.label}
               </option>
             ))}
-          </select>
+          </Picker>
         </label>
         <h3>Sections</h3>
         {o.order.map((g, i) => (
           <div className="quest-setting" key={g}>
             <label>
-              <input
+              <Input
                 type="checkbox"
                 checked={!o.hidden.includes(g)}
                 disabled={o.hidden.length === 3 && !o.hidden.includes(g)}
@@ -160,30 +119,30 @@ function Editor({
               />
               {g === "Tracker" ? "Trackers" : g === "Curriculum" ? "Learning" : g}
             </label>
-            <button disabled={!i} onClick={() => move(i, -1)} aria-label={"Move " + g + " up"}>
+            <Pressable disabled={!i} onClick={() => move(i, -1)} aria-label={"Move " + g + " up"}>
               <ArrowUp size={15} />
-            </button>
-            <button
+            </Pressable>
+            <Pressable
               disabled={i === o.order.length - 1}
               onClick={() => move(i, 1)}
               aria-label={"Move " + g + " down"}
             >
               <ArrowDown size={15} />
-            </button>
+            </Pressable>
           </div>
         ))}
         {choices.length > 0 && (
           <details className="q-items">
-            <summary>
-              Graph and list items{" "}
+            <DisclosureTitle>
+              Visible items{" "}
               <span>
                 {choices.filter((i) => !o.omitted.includes(i.id)).length} of {choices.length}
               </span>
-            </summary>
-            <p>Hidden items still count toward totals.</p>
+            </DisclosureTitle>
+            <p>Hidden items still count in your totals.</p>
             {choices.map((item) => (
               <label key={item.id}>
-                <input
+                <Input
                   type="checkbox"
                   aria-label={item.label + (item.group === "Tracker" ? " Tracker" : " Field")}
                   checked={!o.omitted.includes(item.id)}
@@ -203,37 +162,37 @@ function Editor({
           </details>
         )}
         <label>
-          <input type="checkbox" checked={o.dense} onChange={(e) => set({ ...o, dense: e.target.checked })} />
+          <Input type="checkbox" checked={o.dense} onChange={(e) => set({ ...o, dense: e.target.checked })} />
           Compact rows
         </label>
         <label>
-          <input
+          <Input
             type="checkbox"
             checked={o.insights}
             onChange={(e) => set({ ...o, insights: e.target.checked })}
           />
-          Show brief and insights
+          Show the morning brief and insights
         </label>
         <label>
-          <input type="checkbox" checked={pause} onChange={(e) => setPause(e.target.checked)} />
-          Reduce interface motion
+          <Input type="checkbox" checked={pause} onChange={(e) => setPause(e.target.checked)} />
+          Reduce motion
         </label>
-        {!board.length && <p role="status">Select an item to show on Today.</p>}
+        {!board.length && <p role="status">Keep at least one item visible on Today.</p>}
         <footer className="q-between">
-          <button
+          <Pressable
             onClick={() => {
               set(defaults);
               setPause(false);
             }}
           >
             Reset
-          </button>
-          <button className="q-action" disabled={!board.length} onClick={() => change(o, pause)}>
+          </Pressable>
+          <Pressable className="q-action" disabled={!board.length} onClick={() => change(o, pause)}>
             Save layout
-          </button>
+          </Pressable>
         </footer>
       </section>
-    </dialog>
+    </ModalPanel>
   );
 }
 
@@ -267,6 +226,7 @@ export function Workspace({
   reportDone,
   streak,
   credit,
+  progress,
   children,
   demo = false,
 }: DeskProps) {
@@ -284,7 +244,7 @@ export function Workspace({
   const [saved, save] = useState(true);
   const [filter, filterBy] = useState("All");
   function update(next: Options, still: boolean) {
-    const persisted = setStillBackground(still);
+    const persisted = setStillMotion(still);
     next = validOptions(next);
     if (items.some((i) => i.id === next.focus && next.hidden.includes(i.group))) next.focus = "";
     try {
@@ -316,7 +276,7 @@ export function Workspace({
   const due = trackers.filter((t) => t.status === "Due" || t.status === "Logged").length;
   const learning = items.filter((t) => t.group === "Curriculum" && t.id.startsWith("field-"));
   const fieldCount =
-    learning.length === 1 ? "1 field" : learning.length ? learning.length + " fields" : "Open Learn";
+    learning.length === 1 ? "1 field" : learning.length ? learning.length + " fields" : "Open library";
   function choose(id: string) {
     select(id);
     // Stacked layouts have a single detail card below the list or graph.
@@ -325,27 +285,40 @@ export function Workspace({
     }
   }
   return (
-    <div className={"quest " + (opts.dense ? "dense" : "")}>
+    <div className={"quest " + (opts.dense ? "dense" : "")} data-view={view}>
       <header className="q-between">
         <div>
-          <div className="q-label">{date}</div>
+          <div className="q-label">{format(parseISO(date), "EEEE, MMMM d")}</div>
           <h1>Today</h1>
         </div>
         <div className="q-actions">
-          <button className="q-layout" onClick={() => openEditor(true)} aria-label="Customize workspace">
+          <Pressable className="q-layout" onClick={() => openEditor(true)} aria-label="Customize workspace">
             <SlidersHorizontal size={15} />
             <span>Customize</span>
-          </button>
-          <a className="q-action" href={demo ? "#example-report" : "/reports/daily"}>
+          </Pressable>
+          {view !== "Overview" && <a className="q-action" href={demo ? "#example-report" : "/reports/daily"}>
             {reportDone ? "Review report" : "Write report"}
-          </a>
+          </a>}
         </div>
       </header>
-      {!saved && <p role="status">This browser blocks saved preferences. Changes last until you reload.</p>}
+      {!saved && <p role="status">This browser couldn’t save your layout. Changes last until you reload.</p>}
+      <div className="rq-board-tools">
+        <Segments label="Workspace view" value={view} options={[
+          { value:"Overview", label:"Overview", icon:LayoutGrid },
+          { value:"List", label:"List", icon:ListChecks },
+          { value:"Graph", label:"Graph", icon:Network },
+        ]} onChange={v => {
+          setView(v);
+          if (v === "Graph") turn(Math.max(0,Math.floor(scope.findIndex(t => t.id === active)/7)));
+        }} />
+        {!demo && <a className="rq-text-link" href="/reports/weekly">Weekly review<ArrowUpRight /></a>}
+      </div>
+      {view === "Overview" ? <Overview day={date} progress={progress} items={visible} areas={categories.filter(g => !items.some(i => i.group === g) || visible.some(i => i.group === g))} demo={demo} done={done}
+        due={due} credit={credit} focus={active} streak={streak} reportDone={reportDone} /> : (
       <section className="q-overview">
         <BentoCard className="!p-0 q-map-card">
           <div className="q-between q-map-head">
-            <select
+            <Picker
               aria-label="Filter workspace"
               value={currentFilter}
               onChange={(e) => {
@@ -360,21 +333,8 @@ export function Workspace({
                   {g === "Tracker" ? "Trackers" : g === "Curriculum" ? "Learning" : g}
                 </option>
               ))}
-            </select>
-            <div className="q-switch">
-              <button
-                aria-pressed={view === "Graph"}
-                onClick={() => {
-                  setView("Graph");
-                  turn(Math.max(0, Math.floor(scope.findIndex((t) => t.id === active) / 7)));
-                }}
-              >
-                Graph
-              </button>
-              <button aria-pressed={view === "List"} onClick={() => setView("List")}>
-                List
-              </button>
-            </div>
+            </Picker>
+            <span className="q-label">{scope.length} {scope.length === 1 ? "item" : "items"}</span>
           </div>
           {rows.length ? (
             view === "Graph" ? (
@@ -382,7 +342,7 @@ export function Workspace({
             ) : (
               <div className="quest-list">
                 {rows.map((t) => (
-                  <button
+                  <Pressable
                     className="q-between"
                     aria-pressed={selected?.id === t.id}
                     key={t.id}
@@ -396,51 +356,30 @@ export function Workspace({
                       {t.samples.length > 0 && <Spark item={t} />}
                       <span>{t.score === null ? t.status : t.score + "%"}</span>
                     </div>
-                  </button>
+                  </Pressable>
                 ))}
               </div>
             )
           ) : (
             <div className="q-blank">
               <p>No items in this view.</p>
-              <button
+              <Pressable
                 onClick={() => {
                   filterBy("All");
                   openEditor(true);
                 }}
               >
                 Choose sections
-              </button>
+              </Pressable>
             </div>
           )}
-          <div className="q-between q-caption">
-            <span>
-              {scope.length} {scope.length === 1 ? "item" : "items"}
-            </span>
-            {pages > 1 && view === "Graph" ? (
-              <div>
-                <button
-                  onClick={() => {
-                    turn(at - 1);
-                    select("");
-                  }}
-                  disabled={at === 0}
-                >
-                  Previous
-                </button>{" "}
-                {at + 1} / {pages}{" "}
-                <button
-                  disabled={at === pages - 1}
-                  onClick={() => {
-                    turn(at + 1);
-                    select("");
-                  }}
-                >
-                  Next
-                </button>
-              </div>
-            ) : null}
-          </div>
+          {view === "Graph" && pages > 1 && (
+            <div className="q-between q-caption">
+              <Pressable disabled={at === 0} onClick={() => { turn(at - 1); select(""); }}>Previous</Pressable>
+              <span>{at + 1} / {pages}</span>
+              <Pressable disabled={at === pages - 1} onClick={() => { turn(at + 1); select(""); }}>Next</Pressable>
+            </div>
+          )}
         </BentoCard>
         <div className="q-right">
           {selected && (
@@ -505,8 +444,8 @@ export function Workspace({
             )}
           </BentoCard>
         </div>
-      </section>
-      {(categories.includes("Tracker") || demo) && trackers.length > 0 && (
+      </section>)}
+      {(demo || (view !== "Overview" && categories.includes("Tracker"))) && trackers.length > 0 && (
         <section className={categories.includes("Tracker") ? undefined : "q-hidden-trackers"}>
           <BentoCard className="q-tracker-table" delay={0.1}>
             <div className="q-between" id="trackers">

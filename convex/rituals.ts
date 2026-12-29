@@ -1,3 +1,5 @@
+import { titleField } from "../lib/practice";
+import { isDay } from "../lib/progress";
 import { requireOwner } from "./ownership";
 import type { Id } from "./_generated/dataModel";
 import type { QueryCtx } from "./_generated/server";
@@ -33,33 +35,50 @@ export const add = mutation({
       .collect();
     return ctx.db.insert("rituals", {
       userId,
-      title: title.trim(),
-      order: existing.length,
+      title: titleField(title),
+      order: Math.max(-1, ...existing.map((r) => r.order)) + 1,
       createdAt: Date.now(),
     });
   },
 });
 
 export const update = mutation({
-  args: { ritualId: v.id("rituals"), title: v.string() },
-  handler: async (ctx, { ritualId, title }) => {
-    await ownRitual(ctx, ritualId);
-    await ctx.db.patch(ritualId, { title: title.trim() });
+  args: { ritualId: v.id("rituals"), title: v.string(), expectedTitle: v.optional(v.string()) },
+  handler: async (ctx, { ritualId, title, expectedTitle }) => {
+    const ritual = await ownRitual(ctx, ritualId);
+    if (expectedTitle !== undefined && expectedTitle !== ritual.title)
+      throw Error("This ritual changed in another tab.");
+    await ctx.db.patch(ritualId, { title: titleField(title) });
   },
 });
 
 export const remove = mutation({
-  args: { ritualId: v.id("rituals") },
-  handler: async (ctx, { ritualId }) => {
-    await ownRitual(ctx, ritualId);
+  args: { ritualId: v.id("rituals"), expectedTitle: v.optional(v.string()) },
+  handler: async (ctx, { ritualId, expectedTitle }) => {
+    const ritual = await ownRitual(ctx, ritualId);
+    if (expectedTitle !== undefined && expectedTitle !== ritual.title)
+      throw Error("This ritual changed in another tab.");
     await ctx.db.delete(ritualId);
   },
 });
 
 export const reorder = mutation({
-  args: { orderedIds: v.array(v.id("rituals")) },
-  handler: async (ctx, { orderedIds }) => {
-    await Promise.all(orderedIds.map(id => ownRitual(ctx, id)));
+  args: { orderedIds: v.array(v.id("rituals")), expectedOrder: v.optional(v.array(v.id("rituals"))) },
+  handler: async (ctx, { orderedIds, expectedOrder }) => {
+    if (!orderedIds.length) return;
+    const { userId } = await ownRitual(ctx, orderedIds[0]);
+    const own = await ctx.db
+      .query("rituals")
+      .withIndex("by_user", (q) => q.eq("userId", userId))
+      .collect();
+    const ids = own.sort((a, b) => a.order - b.order).map((r) => r._id);
+    if (
+      orderedIds.length !== ids.length ||
+      new Set(orderedIds).size !== ids.length ||
+      orderedIds.some((id) => !ids.includes(id)) ||
+      (expectedOrder && (expectedOrder.length !== ids.length || ids.some((id, i) => expectedOrder[i] !== id)))
+    )
+      throw Error("The list has changed. Check the order and try again.");
     await Promise.all(orderedIds.map((id, i) => ctx.db.patch(id, { order: i })));
   },
 });
@@ -76,8 +95,14 @@ export const getLog = query({
 });
 
 export const toggle = mutation({
-  args: { userId: v.id("users"), date: v.string(), ritualId: v.id("rituals") },
-  handler: async (ctx, { userId, date, ritualId }) => {
+  args: {
+    userId: v.id("users"),
+    date: v.string(),
+    ritualId: v.id("rituals"),
+    completed: v.optional(v.boolean()),
+  },
+  handler: async (ctx, { userId, date, ritualId, completed }) => {
+    if (!isDay(date)) throw Error("Choose a valid date.");
     const ritual = await ownRitual(ctx, ritualId);
     if (ritual.userId !== userId) throw new Error("Unauthorized");
     const log = await ctx.db
@@ -85,16 +110,21 @@ export const toggle = mutation({
       .withIndex("by_user_date", (q) => q.eq("userId", userId).eq("date", date))
       .unique();
 
-    if (!log) {
-      await ctx.db.insert("ritualLogs", { userId, date, completedIds: [ritualId] });
-    } else {
-      const has = log.completedIds.includes(ritualId);
-      await ctx.db.patch(log._id, {
-        completedIds: has
-          ? log.completedIds.filter((id) => id !== ritualId)
-          : [...log.completedIds, ritualId],
-      });
-    }
+    const ids = new Set(log?.completedIds ?? []);
+    if (completed === ids.has(ritualId)) return;
+    if (completed ?? !ids.has(ritualId)) ids.add(ritualId);
+    else ids.delete(ritualId);
+    const rows = await ctx.db
+      .query("rituals")
+      .withIndex("by_user", (q) => q.eq("userId", userId))
+      .collect();
+    const prior = log?.items ?? [];
+    const present = new Set<string>(rows.map((r) => r._id));
+    const items = rows.sort((a, b) => a.order - b.order).map((r) => ({ id: String(r._id), title: r.title }));
+    for (const previous of prior) if (!present.has(previous.id) && ids.has(previous.id)) items.push(previous);
+    const changes = { completedIds: [...ids], items };
+    if (log) await ctx.db.patch(log._id, changes);
+    else await ctx.db.insert("ritualLogs", { userId, date, ...changes });
   },
 });
 
@@ -107,7 +137,6 @@ export const getCalendarData = query({
       .withIndex("by_user", (q) => q.eq("userId", userId))
       .collect();
     const totalRituals = rituals.length;
-    if (totalRituals === 0) return {};
 
     const padded = String(month + 1).padStart(2, "0");
     const startDate = `${year}-${padded}-01`;
@@ -115,15 +144,28 @@ export const getCalendarData = query({
 
     const logs = await ctx.db
       .query("ritualLogs")
-      .withIndex("by_user_date", (q) =>
-        q.eq("userId", userId).gte("date", startDate).lt("date", nextMonth)
-      )
+      .withIndex("by_user_date", (q) => q.eq("userId", userId).gte("date", startDate).lt("date", nextMonth))
       .collect();
 
-    const result: Record<string, { total: number; completed: number }> = {};
+    const result: Record<string, { total: number; completed: number; practice?: boolean }> = {};
     for (const log of logs) {
-      result[log.date] = { total: totalRituals, completed: log.completedIds.length };
+      result[log.date] = {
+        total: log.items?.length ?? Math.max(totalRituals, log.completedIds.length),
+        completed: log.completedIds.length,
+      };
     }
+    const [rounds, scenes] = await Promise.all([
+      ctx.db.query("affirmationSessions").withIndex("by_user_date", q =>
+        q.eq("userId", userId).gte("date", startDate).lt("date", nextMonth)).collect(),
+      ctx.db.query("visualizations").withIndex("by_user_date", q =>
+        q.eq("userId", userId).gte("date", startDate).lt("date", nextMonth)).collect(),
+    ]);
+    const mark = (day: string) => {
+      const recorded = result[day] ?? {total: 0, completed: 0};
+      result[day] = {...recorded, practice: true};
+    };
+    for (const r of rounds) if (r.rounds > 0) mark(r.date);
+    for (const r of scenes) if (r.completedIndexes.length || r.rehearsals?.length) mark(r.date);
     return result;
   },
 });

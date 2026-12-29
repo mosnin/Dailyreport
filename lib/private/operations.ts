@@ -1,6 +1,9 @@
+import { findRecords, type Matches } from "../find";
 import { createHash } from "node:crypto";
-import { getFunctionName, type FunctionReference } from "convex/server";
+import { getFunctionName, type FunctionReference, type FunctionArgs, type FunctionReturnType } from "convex/server";
+import type { api } from "../../convex/_generated/api";
 import { after } from "next/server";
+import { readHistory, type ActivityPage } from "../progress";
 import { allowed, modules } from "./functions";
 import type { Identity } from "./identity";
 import { type Records, type Rule, mutate, query, valid } from "./records";
@@ -39,7 +42,7 @@ function resolve(name: string, kind: Kind, trusted = false) {
   return fn;
 }
 
-function invoke(
+async function invoke(
   records: Records,
   subject: string,
   call: Call,
@@ -61,6 +64,14 @@ function invoke(
   const args = JSON.parse(JSON.stringify(call.args));
   if (!valid(JSON.parse(fn.exportArgs()) as Rule, args, verify))
     throw Error("Invalid operation input");
+  if (call.name === "users:adminUpdateRole" && args.role === "admin") {
+    if (owner.role !== "admin") throw Error("Unauthorized");
+    const target = await db.get("users", args.targetUserId);
+    const { verifiedAccount } = await import("./identity");
+    if (typeof target?.authId !== "string" || typeof target.email !== "string" ||
+        !await verifiedAccount(target.authId, target.email))
+      throw Error("Verified account required");
+  }
   const auth = {
     getUserIdentity: async () => ({
       subject,
@@ -166,6 +177,20 @@ export function queries(subject: string, calls: Call[]) {
     ),
   );
 }
+// All windows share one consistent snapshot of this account. This operation
+// is server-only, so clients cannot select another user's progress by ID.
+export function activityHistory(subject: string, userId: string, today: string) {
+  return query(records => readHistory(today, async through => {
+    const args = { userId, through };
+    return await invoke(records, subject, { name: "analytics:activity", args }, "query", [], true) as ActivityPage;
+  }));
+}
+export function searchHistory(subject:string,userId:string,today:string,text:string) {
+  return query(records => findRecords(today, async(through,first) => {
+    const args={userId,text,through,first};
+    return await invoke(records,subject,{name:"reports:findEntries",args},"query",[],true) as Matches;
+  }));
+}
 export function write(
   subject: string,
   call: Call,
@@ -176,6 +201,17 @@ export function write(
 
 // These operations are used by authenticated server endpoints only. They
 // never appear on the general-purpose list exposed to the browser.
+type ToolAction = typeof api.integrations;
+
+export async function providerAction<K extends "begin" | "complete" | "projects">(
+  subject: string,
+  action: K,
+  args: FunctionArgs<ToolAction[K]>,
+) {
+  const name = "integrations:" + action;
+  return (await run(subject, { name, args }, "action", true)) as FunctionReturnType<ToolAction[K]>;
+}
+
 export async function connection<T>(
   subject: string,
   action: "issue" | "revoke",

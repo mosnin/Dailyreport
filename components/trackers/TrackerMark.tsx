@@ -3,11 +3,6 @@
 import { trackerColor, trackerInitial } from "@/lib/trackers";
 import { cn } from "@/lib/utils";
 
-/**
- * Tracker identity mark: a tinted glass chip with the tracker's initial in its
- * own color. Replaces emojis everywhere (no icons, no decoration - just the
- * letter and the color the tracker already owns).
- */
 export function TrackerMark({
   name,
   color,

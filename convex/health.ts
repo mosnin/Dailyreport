@@ -1,3 +1,5 @@
+import { checkInPatch } from "../lib/metrics";
+import { dayInZone, isDay, shiftDay } from "../lib/progress";
 import { requireOwner } from "./ownership";
 import { mutation, query } from "./_generated/server";
 import { v } from "convex/values";
@@ -18,19 +20,26 @@ const FIELDS = {
 };
 
 export const upsert = mutation({
-  args: { userId: v.id("users"), date: v.string(), ...FIELDS },
+  args: {
+    userId: v.id("users"),
+    date: v.string(),
+    ...FIELDS,
+    expected: v.optional(v.object(FIELDS)),
+    clear: v.optional(v.array(v.string())),
+  },
   handler: async (ctx, args) => {
     await requireOwner(ctx, args.userId);
-    const { userId, date, ...fields } = args;
+    const { userId, date, expected, clear, ...fields } = args;
     const existing = await ctx.db
       .query("healthLogs")
       .withIndex("by_user_date", (q) => q.eq("userId", userId).eq("date", date))
       .unique();
+    const patch = checkInPatch(date, FIELDS, existing, fields, clear, expected);
     if (existing) {
-      await ctx.db.patch(existing._id, { ...fields });
+      await ctx.db.patch(existing._id, patch);
       return existing._id;
     }
-    return ctx.db.insert("healthLogs", { userId, date, ...fields, createdAt: Date.now() });
+    return ctx.db.insert("healthLogs", { userId, date, ...patch, createdAt: Date.now() });
   },
 });
 
@@ -55,12 +64,13 @@ export const getRecent = query({
     if (!identity) return [];
     const user = await ctx.db.get(args.userId);
     if (!user || user.authId !== identity.subject) return [];
-    const days = Math.min(args.days ?? 60, 365);
-    const cutoff = new Date(Date.now() - days * 86400000).toISOString().split("T")[0];
+    const days = Math.max(1, Math.min(Math.floor(args.days ?? 60), 365));
+    const through = dayInZone(Date.now(), user.timezone ?? "UTC");
+    const cutoff = shiftDay(through, 1 - days);
     const rows = await ctx.db
       .query("healthLogs")
-      .withIndex("by_user_date", (q) => q.eq("userId", args.userId).gte("date", cutoff))
+      .withIndex("by_user_date", (q) => q.eq("userId", args.userId).gte("date", cutoff).lte("date", through))
       .collect();
-    return rows.sort((a, b) => a.date.localeCompare(b.date));
+    return rows.filter((r) => isDay(r.date)).sort((a, b) => a.date.localeCompare(b.date));
   },
 });

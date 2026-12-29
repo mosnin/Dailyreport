@@ -1,5 +1,8 @@
 "use client";
-import { useRef, useState, useEffect } from "react";
+import { ModalPanel } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/fields";
+import { Pressable } from "@/components/ui/button";
+import { useState } from "react";
 import { optionalIds, optionalLabels, type ReportOptions, defaultReport } from "@/lib/reflection";
 
 export function ReportSettings({
@@ -13,14 +16,8 @@ export function ReportSettings({
   close: () => void;
   preview?: boolean;
 }) {
-  const modal = useRef<HTMLDialogElement>(null);
   const [options, set] = useState(value);
   const [question, edit] = useState("");
-  useEffect(() => {
-    const ref = modal.current!;
-    ref.showModal();
-    return () => ref.close();
-  }, []);
   function add() {
     if (!question.trim()) return;
     set({
@@ -30,40 +27,32 @@ export function ReportSettings({
     edit("");
   }
   return (
-    <dialog
-      ref={modal}
-      className="quest-editor"
-      aria-label="Customize report"
-      onCancel={close}
-      onClick={(e) => {
-        if (e.target === modal.current) close();
-      }}
-    >
+    <ModalPanel className="quest-editor" title="Customize report" close={close}>
       <section>
         <div className="q-between">
           <h2>Customize report</h2>
-          <button type="button" onClick={close}>
+          <Pressable type="button" onClick={close}>
             Close
-          </button>
+          </Pressable>
         </div>
         <p>
           {preview
-            ? "Resets on refresh."
-            : "Layout saved on this device."}{" "}
-          Answered questions stay visible.
+            ? "Changes last until you reload."
+            : "These settings apply in this browser."}{" "}
+          Questions you’ve answered stay visible.
         </p>
         <div className="q-actions flex-wrap">
-          <button type="button" className="q-layout" onClick={() => set({ ...options, hidden: optionalIds })}>
+          <Pressable type="button" className="q-layout" onClick={() => set({ ...options, hidden: optionalIds })}>
             Essentials
-          </button>
-          <button type="button" className="q-layout" onClick={() => set({ ...options, hidden: [] })}>
-            All seven
-          </button>
+          </Pressable>
+          <Pressable type="button" className="q-layout" onClick={() => set({ ...options, hidden: [] })}>
+            All 7 questions
+          </Pressable>
         </div>
         <h3>Optional questions</h3>
         {optionalLabels.map((text, i) => (
           <label key={text}>
-            <input
+            <Input
               type="checkbox"
               checked={!options.hidden.includes(i + 2)}
               onChange={(e) =>
@@ -78,23 +67,24 @@ export function ReportSettings({
             {text}
           </label>
         ))}
-        <h3>Your own questions</h3>
+        <h3>Personal questions</h3>
         {options.questions.map((q) => (
           <div key={q.id} className="quest-setting">
             <span className="text-sm flex-1 wrap-anywhere">{q.title}</span>
-            <button
+            <Pressable
               type="button"
+              aria-label={`Remove question “${q.title}”`}
               className="text-primary text-sm"
               onClick={() =>
                 set({ ...options, questions: options.questions.filter((other) => other.id !== q.id) })
               }
             >
               Remove
-            </button>
+            </Pressable>
           </div>
         ))}
         <div className="flex gap-2 mt-3">
-          <input
+          <Input
             type="text"
             maxLength={240}
             value={question}
@@ -109,21 +99,21 @@ export function ReportSettings({
               }
             }}
           />
-          <button type="button" disabled={!question.trim()} className="q-layout" onClick={add}>
+          <Pressable type="button" disabled={!question.trim()} className="q-layout" onClick={add}>
             Add
-          </button>
+          </Pressable>
         </div>
         <footer className="q-between">
-          <button
+          <Pressable
             type="button"
             onClick={() => {
               set(defaultReport);
               edit("");
             }}
           >
-            Reset
-          </button>
-          <button
+            Reset layout
+          </Pressable>
+          <Pressable
             type="button"
             className="q-action"
             onClick={() =>
@@ -138,9 +128,9 @@ export function ReportSettings({
             }
           >
             Apply questions
-          </button>
+          </Pressable>
         </footer>
       </section>
-    </dialog>
+    </ModalPanel>
   );
 }

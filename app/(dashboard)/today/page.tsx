@@ -1,26 +1,28 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { DisclosureTitle } from "@/components/ui/disclosure";
+import { Pressable } from "@/components/ui/button";
+import { useState } from "react";
 import { useQuery, useMutation, useAction } from "@/lib/report-hooks";
 import { api } from "@/convex/_generated/api";
 import { useConvexUser } from "@/hooks/useConvexUser";
 import { format, subDays } from "date-fns";
-import { useTodayStatus } from "@/hooks/useTodayStatus";
 import { Skeleton } from "@/components/ui/skeleton";
-import { cn, todayString } from "@/lib/utils";
+import { cn } from "@/lib/utils";
+import { useToday } from "@/hooks/useReportCalendar";
 import { BentoCard } from "@/components/bento/BentoCard";
 import { Workspace, type Item } from "@/components/workspace/Workspace";
+import { useProgress } from "@/hooks/useProgress";
 import { useLearningFields } from "@/hooks/useLearningFields";
 import { learningItems } from "@/components/workspace/learning";
-import { TrackerCreator } from "@/components/trackers/TrackerCreator";
 import { trackerColor } from "@/lib/trackers";
-import { toast } from "sonner";
+import { toast } from "@/components/ui/notifications";
 import Link from "next/link";
 
 export default function TodayPage() {
   const { convexUserId, convexUser, account } = useConvexUser();
   const firstName = convexUser?.name?.split(" ")[0] ?? "";
-  const today = todayString();
+  const today = useToday();
 
   const overview = useQuery(api.trackers.getOverview, convexUserId ? { userId: convexUserId } : "skip");
   const day = new Date(today + "T12:00:00");
@@ -28,11 +30,10 @@ export default function TodayPage() {
     api.reports.getCalendarData,
     convexUserId ? { userId: convexUserId, year: day.getFullYear(), month: day.getMonth() } : "skip",
   );
-  const start = subDays(day,6);
-  const priorMonth=useQuery(api.reports.getCalendarData,
-    convexUserId && start.getMonth()!==day.getMonth()?{userId:convexUserId,year:start.getFullYear(),month:start.getMonth()}:"skip");
-  const recent = useQuery(api.trackers.getSeries, convexUserId ? { userId: convexUserId, days: 7 } : "skip");
-  const fields = useLearningFields(account?.id);
+  const recent = useQuery(api.trackers.getSeries, convexUserId ? { userId: convexUserId, days: 14 } : "skip");
+  const { progress, retry } = useProgress(account?.id);
+  const fallback = useLearningFields(progress === null ? account?.id : undefined);
+  const fields = progress ? (progress.learning?.fields ?? null) : fallback;
   const checklist = useQuery(
     api.trackers.getTodayChecklist,
     convexUserId ? { userId: convexUserId, date: today } : "skip",
@@ -46,7 +47,10 @@ export default function TodayPage() {
     convexUserId ? { userId: convexUserId, date: today } : "skip",
   );
   const runCoach = useAction(api.trackerAI.coach);
-  const todayStatus = useTodayStatus(convexUserId);
+  const fallbackStats = useQuery(
+    api.users.getStats,
+    convexUserId && progress === null ? { userId: convexUserId, clientDate: today } : "skip",
+  );
   const rituals = useQuery(api.rituals.list, convexUserId ? { userId: convexUserId } : "skip") ?? [];
   const ritualLog = useQuery(
     api.rituals.getLog,
@@ -54,16 +58,19 @@ export default function TodayPage() {
   );
   const toggleRitual = useMutation(api.rituals.toggle);
 
-  // Proactive coach: generate today's insight once if it's missing and there's
-  // at least one scored tracker to talk about.
-  const coachKicked = useRef(false);
-  useEffect(() => {
-    if (coachKicked.current) return;
-    if (!convexUserId || coach === undefined || coach !== null) return;
-    if (!overview?.hasScored) return;
-    coachKicked.current = true;
-    runCoach({ userId: convexUserId, date: today }).catch(() => {});
-  }, [convexUserId, coach, overview?.hasScored, runCoach, today]);
+  const [reviewing, review] = useState(false);
+  async function reviewScores() {
+    if (reviewing || !convexUserId) return;
+    review(true);
+    try {
+      const result = await runCoach({ userId: convexUserId, date: today });
+      if (!result) toast.info("AI review is unavailable. Your tracker history is in Trends.");
+    } catch {
+      toast.error("Couldn’t review scores. Try again later.");
+    } finally {
+      review(false);
+    }
+  }
 
   if (!convexUserId || overview === undefined || checklist === undefined) {
     return (
@@ -80,36 +87,35 @@ export default function TodayPage() {
 
   const trackers = overview?.trackers ?? [];
   const completedIds: string[] = ritualLog?.completedIds ?? [];
-  const { reportDone, streak } = todayStatus;
-  const entries = {...priorMonth?.daily,...week?.daily} as Record<string, boolean>;
+  const streak = progress?.reports.current ?? fallbackStats?.streak ?? 0;
+  const entries: Record<string, boolean> = progress
+    ? Object.fromEntries(progress.days.map((d) => [d.date, d.report]))
+    : (week?.daily ?? {});
+  const reportDone = !!entries[today];
   const items: Item[] = [
     {
       id: "report",
       label: "Daily report",
       group: "Report",
       score: null,
-      samples: week
-        ? Array.from({ length: 7 }, (_, idx) =>
-            entries[format(subDays(day, 6 - idx), "yyyy-MM-dd")] ? 100 : null,
-          )
-        : [],
-      color: "#96d0ff",
-      status: reportDone ? "Submitted" : "Due",
+      samples:
+        progress || week
+          ? Array.from({ length: 7 }, (_, idx) =>
+              entries[format(subDays(day, 6 - idx), "yyyy-MM-dd")] ? 100 : null,
+            )
+          : [],
+      color: "#f9ffe5",
+      status: reportDone ? "Saved" : "Due",
       href: "/reports/daily",
-      action: reportDone ? "Review report" : "Start reflection",
+      action: reportDone ? "Review report" : "Write report",
       description: "",
     },
     ...trackers.map((t): Item => {
-      const status =
-        t.cadence === "weekly"
-          ? "Weekly"
-          : checklist.some((i) => i._id === t._id && i.done)
-            ? "Logged"
-            : "Due";
+      const status = checklist.some((i) => i._id === t._id && i.done) ? "Logged" : "Due";
       const trend =
         t.needsData || !t.trend
           ? ""
-          : (t.trend > 0 ? " Up " : " Down ") + Math.abs(t.trend) + " points since the previous period.";
+          : (t.trend > 0 ? " Up " : " Down ") + Math.abs(t.trend) + (Math.abs(t.trend) === 1 ? " point" : " points") + " since the previous period.";
       return {
         id: t._id,
         group: "Tracker",
@@ -119,10 +125,16 @@ export default function TodayPage() {
         color: trackerColor(t.color),
         href: "/trackers/" + t._id,
         action: status === "Due" ? "Log entry" : "Open tracker",
-        samples: recent?.series.map(row => {
-          const sample = row[t._id];
-          return typeof sample === "number" ? sample : null;
-        }) ?? [],
+        samples:
+          recent?.series.slice(-7).map((row) => {
+            const sample = row[t._id];
+            return typeof sample === "number" ? sample : null;
+          }) ?? [],
+        prior:
+          recent?.series.slice(-14, -7).map((row) => {
+            const sample = row[t._id];
+            return typeof sample === "number" ? sample : null;
+          }) ?? [],
         description:
           (t.cadence === "weekly" ? "Weekly" : "Daily") +
           " tracker with " +
@@ -141,7 +153,7 @@ export default function TodayPage() {
         ? Math.round((100 * rituals.filter((r) => completedIds.includes(r._id)).length) / rituals.length)
         : null,
       samples: [],
-      color: "#ffb4a7",
+      color: "#ccc",
       status: rituals.length
         ? rituals.filter((r) => completedIds.includes(r._id)).length + " / " + rituals.length
         : "Set up",
@@ -156,28 +168,28 @@ export default function TodayPage() {
       name={firstName}
       storage={convexUserId}
       items={items}
-      date={new Intl.DateTimeFormat("en-US", { weekday: "long", month: "long", day: "numeric" }).format(
-        new Date(),
-      )}
+      date={today}
       credit={overview?.hasScored ? overview.credit : null}
       reportDone={reportDone}
+      progress={progress}
       streak={streak}
     >
-      <nav aria-label="Study and agent tools" className="flex flex-wrap items-center gap-x-6 gap-y-2 py-3">
-        <Link prefetch={false} href="/reports/education" className="q-link">Study log</Link>
-        <a href="/learn" className="q-link">Applied IQ</a>
-        <Link prefetch={false} href="/agents" className="q-link">Agent connections</Link>
-      </nav>
-      {!trackers.length && (
-        <section className="q-onboard">
-          <BentoCard>
-            <h3>Set up your first tracker</h3>
-            <TrackerCreator userId={convexUserId} />
-          </BentoCard>
-        </section>
-      )}
-      {(coach || brief?.content) && (
+      {(coach || brief?.content || (coach === null && overview?.hasScored)) && (
         <section className="q-insights">
+          {coach === null && overview?.hasScored && (
+            <details className="text-sm text-muted-foreground">
+              <DisclosureTitle className="w-fit py-2">Review tracker scores with AI</DisclosureTitle>
+              <p>Share tracker names, scores, trends and streaks with OpenAI for a suggestion.</p>
+              <Pressable
+                type="button"
+                className="rq-text-link py-3"
+                disabled={reviewing}
+                onClick={reviewScores}
+              >
+                {reviewing ? "Reviewing scores…" : "Review scores"}
+              </Pressable>
+            </details>
+          )}
           {coach && (
             <BentoCard>
               <div className="q-between">
@@ -213,23 +225,24 @@ export default function TodayPage() {
               {rituals.map((r) => {
                 const done = completedIds.includes(r._id);
                 return (
-                  <button
+                  <Pressable
                     key={r._id}
                     aria-pressed={done}
+                    disabled={ritualLog === undefined}
                     onClick={() =>
-                      toggleRitual({ userId: convexUserId, date: today, ritualId: r._id }).catch(() =>
-                        toast.error("Could not update that ritual."),
-                      )
+                      toggleRitual({ userId: convexUserId, date: today, ritualId: r._id, completed: !done })
+                        .then(retry)
+                        .catch(() => toast.error("Could not update that ritual."))
                     }
                     className={cn(
-                      "flex items-center gap-2 rounded-full px-3.5 py-1.5 text-sm font-medium border transition-colors",
+                      "flex items-center gap-2 rounded-full px-3.5 min-h-11 text-sm font-medium border transition-colors",
                       done
                         ? "border-transparent bg-primary/20 text-foreground"
                         : "border-border text-muted-foreground hover:text-foreground",
                     )}
                   >
                     {r.title}
-                  </button>
+                  </Pressable>
                 );
               })}
             </div>

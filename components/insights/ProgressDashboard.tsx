@@ -1,19 +1,15 @@
 "use client";
 
+import { Meter } from "@/components/charts/Meter";
+
 import { useQuery, useAction } from "@/lib/report-hooks";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
-import { useEffect, useRef } from "react";
-import {
-  LineChart,
-  Line,
-  XAxis,
-  YAxis,
-  Tooltip,
-  ResponsiveContainer,
-  ReferenceLine,
-} from "recharts";
-import { TrendingUp, TrendingDown, Minus } from "lucide-react";
+import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import Link from "next/link";
+import { LineTrend } from "@/components/charts/Charts";
+import { TrendingUp, TrendingDown, Minus } from "@/components/icons";
 import { cn } from "@/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
 
@@ -21,21 +17,21 @@ type Scores = { momentum: number; execution: number; wellbeing: number; growth: 
 type Insight = { weekStartDate: string; scores?: Scores; content?: string };
 
 function momentumLabel(v: number) {
-  if (v >= 30) return "Accelerating";
-  if (v >= 10) return "Improving";
+  if (v >= 30) return "Up";
+  if (v >= 10) return "Up slightly";
   if (v > -10) return "Steady";
-  if (v > -30) return "Slipping";
-  return "Declining";
+  if (v > -30) return "Down slightly";
+  return "Down";
 }
 
 function MomentumDisplay({ value }: { value: number }) {
-  const isUp = value > 10;
-  const isDown = value < -10;
+  const isUp = value >= 10;
+  const isDown = value <= -10;
   const Icon = isUp ? TrendingUp : isDown ? TrendingDown : Minus;
   const color = isUp
-    ? "text-emerald-500"
+    ? "text-primary"
     : isDown
-    ? "text-rose-500"
+    ? "text-neutral-300"
     : "text-muted-foreground";
 
   return (
@@ -58,12 +54,6 @@ function MomentumDisplay({ value }: { value: number }) {
 
 function ScoreBar({ label, value }: { label: string; value: number }) {
   const pct = Math.max(0, Math.min(100, value));
-  const color =
-    pct >= 70
-      ? "bg-emerald-500"
-      : pct >= 40
-      ? "bg-amber-500"
-      : "bg-red-500";
 
   return (
     <div className="space-y-1.5">
@@ -71,27 +61,7 @@ function ScoreBar({ label, value }: { label: string; value: number }) {
         <span className="text-muted-foreground">{label}</span>
         <span className="font-semibold tabular-nums text-foreground">{pct}</span>
       </div>
-      <div className="h-1.5 rounded-full bg-muted overflow-hidden">
-        <div
-          className={cn("h-full rounded-full transition-all duration-700", color)}
-          style={{ width: `${pct}%` }}
-        />
-      </div>
-    </div>
-  );
-}
-
-type TooltipPayload = { payload?: Array<{ value: number }> };
-
-function MomentumTooltip({ active, payload, label }: TooltipPayload & { active?: boolean; label?: string }) {
-  if (!active || !payload?.length) return null;
-  const v = payload[0].value;
-  return (
-    <div className="rounded-lg bg-background ring-1 ring-foreground/10 px-3 py-2 text-xs">
-      <p className="text-muted-foreground mb-0.5">Week of {label}</p>
-      <p className={cn("font-semibold", v > 0 ? "text-emerald-500" : v < 0 ? "text-rose-500" : "text-muted-foreground")}>
-        {v > 0 ? "+" : ""}{v} momentum
-      </p>
+      <Meter value={pct} label={label} />
     </div>
   );
 }
@@ -99,14 +69,20 @@ function MomentumTooltip({ active, payload, label }: TooltipPayload & { active?:
 export function ProgressDashboard({ userId }: { userId: Id<"users"> }) {
   const history = useQuery(api.aiInternal.getProgressHistory, { userId });
   const analyzeProgress = useAction(api.ai.analyzeProgress);
-  const analyzed = useRef(false);
-
-  useEffect(() => {
-    if (history === undefined) return;
-    if (analyzed.current) return;
-    analyzed.current = true;
-    analyzeProgress({ userId }).catch(() => {});
-  }, [history, userId, analyzeProgress]);
+  const [busy,setBusy] = useState(false);
+  const [message,notify] = useState("");
+  async function review() {
+    if (busy) return;
+    setBusy(true);
+    notify("");
+    try {
+      const result = await analyzeProgress({userId});
+      notify(result === "empty" ? "Save a daily report or weekly review to get your first scores." :
+        result === "current" ? "Your weekly scores are up to date." :
+        result === "updated" ? "Weekly scores updated." : "We couldn’t update your scores. Try again later.");
+    } catch { notify("We couldn’t update your scores. Try again later."); }
+    finally { setBusy(false); }
+  }
 
   if (history === undefined) {
     return (
@@ -123,19 +99,22 @@ export function ProgressDashboard({ userId }: { userId: Id<"users"> }) {
   }
 
   const scored = (history as Insight[]).filter((i) => i.scores);
-  if (scored.length === 0) {
-    return (
-      <div className="rounded-2xl border border-dashed border-border/50 bg-muted/10 px-5 py-8 text-center">
-        <p className="text-sm text-muted-foreground">
-          Progress scores will appear after your first weekly insight is generated.
-        </p>
-      </div>
-    );
-  }
+  const controls = <div className="space-y-3">
+    <div className="rq-review-choice">
+      <p>OpenAI uses up to 30 daily reports, 12 weekly reviews and previous scores to estimate your progress each week.</p>
+      <Button disabled={busy} onClick={review}>{busy ? "Reviewing…" : "Review with AI"}</Button>
+    </div>
+    {message && <p role="status" className="text-sm text-muted-foreground">{message}</p>}
+  </div>;
+  if (scored.length === 0) return <div className="space-y-4">
+    <Link href="/progress" className="rq-text-link min-h-11">View your activity and streaks</Link>
+    {controls}
+  </div>;
 
   const latest = scored[scored.length - 1].scores!;
   const chartData = scored.map((i) => ({
-    week: i.weekStartDate.slice(5), // "MM-DD"
+    date: i.weekStartDate,
+    week: i.weekStartDate.slice(5),
     momentum: i.scores!.momentum,
     execution: i.scores!.execution,
     wellbeing: i.scores!.wellbeing,
@@ -144,6 +123,7 @@ export function ProgressDashboard({ userId }: { userId: Id<"users"> }) {
 
   return (
     <div className="rounded-2xl border border-border/50 bg-card p-5 space-y-5">
+      {controls}
       {/* Headline metric */}
       <MomentumDisplay value={latest.momentum} />
 
@@ -158,24 +138,15 @@ export function ProgressDashboard({ userId }: { userId: Id<"users"> }) {
       {chartData.length >= 2 && (
         <div>
           <p className="text-[10px] font-semibold tracking-[0.15em] uppercase text-muted-foreground/50 mb-2">
-            Momentum - {chartData.length}-week trend
+            Momentum across {chartData.length} weeks
           </p>
-          <ResponsiveContainer width="100%" height={72}>
-            <LineChart data={chartData} margin={{ top: 4, right: 4, bottom: 4, left: 4 }}>
-              <XAxis dataKey="week" hide />
-              <YAxis domain={[-100, 100]} hide />
-              <ReferenceLine y={0} stroke="hsl(var(--border))" strokeDasharray="3 3" />
-              <Tooltip content={<MomentumTooltip />} />
-              <Line
-                type="monotone"
-                dataKey="momentum"
-                stroke="hsl(var(--primary))"
-                strokeWidth={2}
-                dot={{ r: 2.5, fill: "hsl(var(--primary))", strokeWidth: 0 }}
-                activeDot={{ r: 4 }}
-              />
-            </LineChart>
-          </ResponsiveContainer>
+          <LineTrend
+            data={chartData}
+            series={[{ name: "Momentum", key: "momentum" }]}
+            height={128}
+            xKey="week"
+            domain={[-100, 100]}
+          />
         </div>
       )}
     </div>

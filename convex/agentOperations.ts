@@ -1,17 +1,9 @@
+import { trackerValueValid } from "../lib/trackers";
 import type { Doc } from "./_generated/dataModel";
 import type { MutationCtx } from "./_generated/server";
 import type { ReportCall } from "../lib/agent-tools";
 import { saveDaily } from "./reports";
 import { saveTrackerEntry, trackerOverview } from "./trackers";
-
-function trackerValueValid(field: Doc<"trackers">["fields"][number], value: string | number | boolean) {
-  if (field.type === "text") return typeof value === "string";
-  if (field.type === "boolean") return typeof value === "boolean";
-  if (typeof value !== "number" || !Number.isFinite(value)) return false;
-  if (field.type === "scale")
-    return Number.isInteger(value) && value >= (field.min ?? 1) && value <= (field.max ?? 10);
-  return field.type !== "duration" || value >= 0;
-}
 
 // This module exports no client-callable functions. The userId is taken only
 // from the live grant in the transaction that performs the operation.

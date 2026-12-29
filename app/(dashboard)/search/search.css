@@ -1,0 +1,50 @@
+.rq-lookup {
+  width:min(100%,780px);
+  margin:0 auto;
+  display:flex;
+  flex-direction:column;
+  align-items:stretch;
+  gap:20px;
+}
+.rq-lookup .rq-find {
+  padding:4px 12px 4px 16px;
+  min-height:56px;
+  border-radius:12px;
+  gap:12px;
+}
+.rq-lookup .rq-find input { font-size:16px; min-height:44px; }
+.rq-lookup .rq-find input::-webkit-search-cancel-button { display:none; }
+.rq-lookup .rq-find button { display:grid; place-items:center; width:40px; height:40px; margin-right:-6px; }
+.rq-lookup .rq-find svg { flex:none; }
+.rq-lookup .rq-segments { align-self:flex-start; }
+.rq-lookup p { font-size:14px; line-height:1.55; color:#b5b5b3; }
+.rq-matches { margin:-10px 0 0; }
+.rq-matches li + li { border-top:1px solid #212121; }
+.rq-matches a, .rq-browse a {
+  display:flex; align-items:flex-start; gap:16px; padding:18px 12px;
+  margin-inline:-12px; border-radius:10px; color:var(--ivory); overflow-wrap:anywhere;
+}
+.rq-matches a:hover, .rq-browse a:hover { background:#0f0f0e; }
+.rq-matches small { font-size:12px; color:#b2b2ad; }
+.rq-matches h2 { font-weight:540; font-size:17px; line-height:1.3; margin:4px 0; letter-spacing:-.016em; }
+.rq-matches svg, .rq-browse svg { flex-shrink:0; }
+.rq-matches svg { margin-top:2px; }
+.rq-matches svg:last-child, .rq-browse svg:last-child { margin-left:auto; color:#929391; }
+.rq-browse a { padding-block:14px; font-size:15px; align-items:center; }
+.rq-by-meaning { border-top:1px solid #282828; padding-top:10px; }
+.rq-by-meaning summary { padding-block:14px; cursor:pointer; font-size:14px; color:#bfbfbb; }
+.rq-by-meaning summary:hover { color:white; }
+.rq-by-meaning form { display:flex; gap:12px; margin:14px 0 16px; flex-wrap:wrap; }
+.rq-by-meaning input { font-size:15px; padding:10px 14px; background:#0e0e0e; border:1px solid #2d2d2c; border-radius:8px; flex:1 1 280px; min-width:0; }
+@media(max-width:600px) {
+  .rq-lookup { gap:16px; }
+  .rq-lookup .rq-segments { width:100%; }
+  .rq-lookup .rq-segments button { padding-inline:6px; font-size:12px; min-height:40px; }
+  .rq-lookup .rq-find { padding-left:12px; gap:8px; }
+  .rq-by-meaning input { font-size:16px; }
+  .rq-matches a { gap:12px; }
+}
+@media(max-width:366px) {
+  .rq-lookup .rq-segments { display:grid; grid-template-columns:1fr 1fr; }
+  .rq-lookup .rq-find > svg { display:none; }
+}

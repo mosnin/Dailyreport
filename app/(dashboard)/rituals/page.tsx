@@ -1,291 +1,251 @@
 "use client";
 
 import { useState } from "react";
-import { useQuery, useMutation } from "@/lib/report-hooks";
-import type { Id } from "@/convex/_generated/dataModel";
-import { api } from "@/convex/_generated/api";
-import { useConvexUser } from "@/hooks/useConvexUser";
-import { Skeleton } from "@/components/ui/skeleton";
-import { motion, AnimatePresence } from "motion/react";
-import { fadeUp } from "@/lib/motion";
-import { cn } from "@/lib/utils";
-import { format } from "date-fns";
+import Link from "next/link";
+import { format, parseISO } from "date-fns";
 import { PageHeader } from "@/components/bento/PageHeader";
 import { BentoCard } from "@/components/bento/BentoCard";
-
-function todayIso(): string {
-  return new Date().toISOString().split("T")[0];
-}
+import { Meter } from "@/components/charts/Meter";
+import { Input, Form } from "@/components/ui/fields";
+import { Button, Pressable } from "@/components/ui/button";
+import { Confirm } from "@/components/ui/confirm";
+import { Skeleton } from "@/components/ui/skeleton";
+import { toast } from "@/components/ui/notifications";
+import { ArrowUp, ArrowDown, ArrowUpRight, Check, Pencil, Plus, Trash2 } from "@/components/icons";
+import { api } from "@/convex/_generated/api";
+import { useQuery, useMutation } from "@/lib/report-hooks";
+import { useConvexUser } from "@/hooks/useConvexUser";
+import { useToday } from "@/hooks/useReportCalendar";
 
 export default function RitualsPage() {
-  const { convexUserId, isLoading } = useConvexUser();
-  const today = todayIso();
-
-  const rituals = useQuery(
-    api.rituals.list,
-    convexUserId ? { userId: convexUserId } : "skip"
-  ) ?? [];
-
-  const log = useQuery(
-    api.rituals.getLog,
-    convexUserId ? { userId: convexUserId, date: today } : "skip"
-  );
-
-  const toggleRitual = useMutation(api.rituals.toggle);
-  const addRitual = useMutation(api.rituals.add);
-  const removeRitual = useMutation(api.rituals.remove);
-  const updateRitual = useMutation(api.rituals.update);
-
-  const [editing, setEditing] = useState(false);
-  const [newTitle, setNewTitle] = useState("");
-  const [adding, setAdding] = useState(false);
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [editingTitle, setEditingTitle] = useState("");
-
-  const completedIds = new Set(log?.completedIds ?? []);
-  const completedCount = rituals.filter((r) => completedIds.has(r._id)).length;
-  const totalCount = rituals.length;
-  const allDone = totalCount > 0 && completedCount === totalCount;
-  const progress = totalCount > 0 ? completedCount / totalCount : 0;
-
-  async function handleToggle(ritualId: Id<"rituals">) {
-    if (!convexUserId || editing) return;
-    await toggleRitual({ userId: convexUserId, date: today, ritualId });
+  const { convexUserId: userId } = useConvexUser();
+  const today = useToday();
+  const rituals = useQuery(api.rituals.list, userId ? { userId } : "skip");
+  const log = useQuery(api.rituals.getLog, userId ? { userId, date: today } : "skip");
+  const add = useMutation(api.rituals.add);
+  const toggle = useMutation(api.rituals.toggle);
+  const update = useMutation(api.rituals.update);
+  const remove = useMutation(api.rituals.remove);
+  const reorder = useMutation(api.rituals.reorder);
+  const [title, type] = useState("");
+  const [managing, manage] = useState(false);
+  const [edit, select] = useState<{ id: string; value: string; before: string } | null>(null);
+  const [pending, wait] = useState("");
+  const [problem, fail] = useState("");
+  const complete = new Set(log?.completedIds ?? []);
+  const count = rituals?.filter((r) => complete.has(r._id)).length ?? 0;
+  const size = rituals?.length ?? 0;
+  async function change(key: string, operation: () => Promise<unknown>, after?: () => void) {
+    if (pending) return;
+    wait(key);
+    fail("");
+    try {
+      await operation();
+      after?.();
+    } catch {
+      fail("We couldn’t confirm the change. Check your rituals before trying again.");
+    } finally {
+      wait("");
+    }
   }
-
-  async function handleAdd(e: React.FormEvent) {
-    e.preventDefault();
-    const title = newTitle.trim();
-    if (!title || !convexUserId) return;
-    await addRitual({ userId: convexUserId, title });
-    setNewTitle("");
+  function move(from: number, to: number) {
+    if (!rituals || from < 0 || to < 0 || to >= rituals.length) return;
+    const ids = rituals.map((r) => r._id);
+    const orderedIds = [...ids];
+    [orderedIds[to], orderedIds[from]] = [orderedIds[from], orderedIds[to]];
+    void change("order", () => reorder({ orderedIds, expectedOrder: ids }));
   }
-
-  async function handleUpdate(ritualId: Id<"rituals">) {
-    const title = editingTitle.trim();
-    if (!title) return;
-    await updateRitual({ ritualId, title });
-    setEditingId(null);
-  }
-
-  function exitEdit() {
-    setEditing(false);
-    setAdding(false);
-    setNewTitle("");
-    setEditingId(null);
-  }
-
-  if (isLoading || !convexUserId) {
-    return (
-      <div className="max-w-md space-y-5">
-        <Skeleton className="h-10 w-36" />
-        <Skeleton className="h-56 w-full rounded-[1.75rem]" />
-      </div>
-    );
-  }
-
   return (
-    <div className="max-w-md space-y-4 pb-8">
+    <div className="rq-reflect mx-auto max-w-2xl">
       <PageHeader
-        eyebrow={`Practice · ${format(new Date(), "EEEE, MMMM d")}`}
         title="Rituals"
+        eyebrow={format(parseISO(today), "EEEE, MMMM d")}
+        action={
+          <Link className="rq-text-link min-h-11" href={"/calendar?view=rituals&date=" + today}>
+            View history <ArrowUpRight />
+          </Link>
+        }
       />
-
-      <motion.div {...fadeUp(1)}>
-        <BentoCard className="overflow-hidden !p-0">
-
-          {/* Card header */}
-          <div className="flex items-center justify-between px-5 py-4 border-b border-border/50">
-            <AnimatePresence mode="wait">
-              {allDone ? (
-                <motion.span
-                  key="done"
-                  initial={{ opacity: 0, y: 4 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -4 }}
-                  className="text-sm font-medium text-emerald-500"
+      {!userId || !rituals || log === undefined ? (
+        <Skeleton className="w-full h-52" />
+      ) : (
+        <BentoCard className="rq-rituals">
+          {size > 0 ? (
+            <div>
+              <div className="flex gap-4 items-center justify-between mb-3">
+                <h2 aria-live="polite">
+                  {count === size ? "All " + count + " complete" : count + " of " + size + " complete"}
+                </h2>
+                <Pressable
+                  className="rq-text-link min-h-11"
+                  disabled={!!pending}
+                  onClick={() => {
+                    manage(!managing);
+                    select(null);
+                    fail("");
+                  }}
                 >
-                  All done for today.
-                </motion.span>
-              ) : (
-                <motion.span
-                  key="count"
-                  initial={{ opacity: 0, y: 4 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -4 }}
-                  className="text-sm text-muted-foreground"
-                >
-                  {totalCount === 0
-                    ? "No rituals yet"
-                    : `${completedCount} of ${totalCount} today`}
-                </motion.span>
-              )}
-            </AnimatePresence>
-
-            <button
-              onClick={editing ? exitEdit : () => setEditing(true)}
-              className="text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors"
-            >
-              {editing ? "Done" : "Edit"}
-            </button>
-          </div>
-
-          {/* Progress bar */}
-          {totalCount > 0 && (
-            <div className="h-0.5 bg-border">
-              <motion.div
-                className={cn("h-full", allDone && "bg-emerald-500")}
-                style={allDone ? undefined : { background: "var(--execution)" }}
-                animate={{ width: `${progress * 100}%` }}
-                transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
-              />
-            </div>
-          )}
-
-          {/* Ritual rows */}
-          {totalCount === 0 && !editing ? (
-            <div className="px-5 py-10 text-center">
-              <p className="text-sm text-muted-foreground">
-                Tap <span className="font-semibold text-foreground">Edit</span> to add your first ritual.
-              </p>
-            </div>
-          ) : (
-            <div className="divide-y divide-border/60">
-              <AnimatePresence initial={false}>
-                {rituals.map((ritual) => {
-                  const done = completedIds.has(ritual._id);
-
-                  if (editing) {
-                    return (
-                      <motion.div
-                        key={ritual._id}
-                        layout
-                        initial={{ opacity: 0 }}
-                        animate={{ opacity: 1 }}
-                        exit={{ opacity: 0, height: 0 }}
-                        className="flex items-center gap-3 px-5 py-3.5 group"
-                      >
-                        {editingId === ritual._id ? (
-                          <form
-                            className="flex-1 flex items-center gap-2"
-                            onSubmit={(e) => { e.preventDefault(); void handleUpdate(ritual._id); }}
-                          >
-                            <input
-                              autoFocus
-                              value={editingTitle}
-                              onChange={(e) => setEditingTitle(e.target.value)}
-                              className="flex-1 text-sm bg-transparent focus:outline-none border-b border-primary pb-0.5"
-                            />
-                            <button type="submit" className="text-xs font-medium text-primary shrink-0">
-                              Save
-                            </button>
-                            <button type="button" onClick={() => setEditingId(null)} className="text-xs text-muted-foreground shrink-0">
-                              Cancel
-                            </button>
-                          </form>
-                        ) : (
-                          <>
-                            <span className="flex-1 text-sm">{ritual.title}</span>
-                            <button
-                              onClick={() => { setEditingId(ritual._id); setEditingTitle(ritual.title); }}
-                              className="opacity-0 group-hover:opacity-100 transition-opacity text-xs text-muted-foreground/50 hover:text-foreground p-1 shrink-0"
-                            >
-                              Edit
-                            </button>
-                            <button
-                              onClick={() => removeRitual({ ritualId: ritual._id })}
-                              className="opacity-0 group-hover:opacity-100 transition-opacity text-xs text-muted-foreground/50 hover:text-destructive p-1 shrink-0"
-                            >
-                              Delete
-                            </button>
-                          </>
-                        )}
-                      </motion.div>
-                    );
-                  }
-
+                  {managing ? "Done" : "Manage"}
+                </Pressable>
+              </div>
+              <Meter value={count} max={size} label="Rituals completed" height={6} />
+              <div className="mt-4 divide-y divide-border">
+                {rituals.map((r, i) => {
+                  const done = complete.has(r._id);
+                  const field = edit?.id === r._id ? edit : null;
                   return (
-                    <motion.button
-                      key={ritual._id}
-                      layout
-                      onClick={() => handleToggle(ritual._id)}
-                      whileTap={{ scale: 0.98 }}
-                      transition={{ duration: 0.12 }}
-                      className={cn(
-                        "w-full flex items-center gap-4 px-5 py-4 text-left transition-colors",
-                        done ? "bg-emerald-500/[0.05]" : "hover:bg-muted/20"
+                    <div key={r._id}>
+                      {!managing ? (
+                        <Pressable
+                          type="button"
+                          className="rq-ritual"
+                          aria-pressed={done}
+                          disabled={!!pending}
+                          aria-busy={pending === r._id}
+                          onClick={() =>
+                            change(r._id, () =>
+                              toggle({ userId, date: today, ritualId: r._id, completed: !done }),
+                            )
+                          }
+                        >
+                          <span className="rq-ritual-check">{done && <Check size={16} />}</span>
+                          {r.title}
+                        </Pressable>
+                      ) : field ? (
+                        <Form
+                          className="rq-entry grid gap-2 py-3"
+                          onSubmit={(e) => {
+                            e.preventDefault();
+                            if (!field.value.trim()) return;
+                            void change(
+                              r._id,
+                              () =>
+                                update({ ritualId: r._id, title: field.value, expectedTitle: field.before }),
+                              () => select(null),
+                            );
+                          }}
+                        >
+                          <label>
+                            Ritual name
+                            <Input
+                              autoFocus
+                              required
+                              value={field.value}
+                              onChange={(e) => select({ ...field, value: e.target.value })}
+                            />
+                          </label>
+                          {field.before !== r.title && <p role="alert">Updated elsewhere · {r.title}</p>}
+                          <div className="flex gap-3 justify-end">
+                            <Button
+                              type="button"
+                              variant="secondary"
+                              disabled={!!pending}
+                              onClick={() => select(null)}
+                            >
+                              Cancel
+                            </Button>
+                            <Button
+                              type="submit"
+                              disabled={!!pending || !field.value.trim() || field.before !== r.title}
+                            >
+                              Save name
+                            </Button>
+                          </div>
+                        </Form>
+                      ) : (
+                        <div className="rq-ritual-manage">
+                          <span>{r.title}</span>
+                          <div className="flex items-center">
+                            <Pressable
+                              className="rq-icon"
+                              aria-label={"Move " + r.title + " up"}
+                              onClick={() => move(i, i - 1)}
+                              disabled={i === 0 || !!pending || !!edit}
+                            >
+                              <ArrowUp />
+                            </Pressable>
+                            <Pressable
+                              className="rq-icon"
+                              aria-label={"Move " + r.title + " down"}
+                              onClick={() => move(i, i + 1)}
+                              disabled={i === size - 1 || !!pending || !!edit}
+                            >
+                              <ArrowDown />
+                            </Pressable>
+                            <Pressable
+                              className="rq-icon"
+                              aria-label={"Rename " + r.title}
+                              disabled={!!pending || !!edit}
+                              onClick={() => select({ id: r._id, before: r.title, value: r.title })}
+                            >
+                              <Pencil />
+                            </Pressable>
+                            <Confirm
+                              title="Remove this ritual?"
+                              label={"Remove " + r.title}
+                              action="Remove ritual"
+                              className="rq-icon"
+                              disabled={!!pending || !!edit}
+                              detail={
+                                "“" +
+                                r.title +
+                                "” will be removed from your daily list. Past check-ins stay on your calendar."
+                              }
+                              onConfirm={async () => {
+                                await remove({ ritualId: r._id, expectedTitle: r.title });
+                                if (size === 1) manage(false);
+                                toast.success("Ritual removed.");
+                              }}
+                            >
+                              <Trash2 />
+                            </Confirm>
+                          </div>
+                        </div>
                       )}
-                    >
-                      <motion.div
-                        animate={{ scale: done ? [1, 1.18, 1] : 1 }}
-                        transition={{ duration: 0.25 }}
-                        className="shrink-0 text-xs font-medium w-10"
-                      >
-                        {done ? (
-                          <span className="text-emerald-500">Done</span>
-                        ) : (
-                          <span className="text-muted-foreground/40">Mark</span>
-                        )}
-                      </motion.div>
-                      <span
-                        className={cn(
-                          "text-sm font-medium flex-1 min-w-0 transition-colors",
-                          done ? "text-muted-foreground/60" : "text-foreground"
-                        )}
-                      >
-                        {ritual.title}
-                      </span>
-                    </motion.button>
+                    </div>
                   );
                 })}
-              </AnimatePresence>
-
-              {/* Add row - only in edit mode */}
-              {editing && (
-                <div className="border-t border-border/60">
-                  <AnimatePresence mode="wait">
-                    {adding ? (
-                      <motion.form
-                        key="input"
-                        initial={{ opacity: 0 }}
-                        animate={{ opacity: 1 }}
-                        exit={{ opacity: 0 }}
-                        onSubmit={handleAdd}
-                        className="flex items-center gap-3 px-5 py-3.5"
-                      >
-                        <input
-                          autoFocus
-                          value={newTitle}
-                          onChange={(e) => setNewTitle(e.target.value)}
-                          placeholder="What will you do every day?"
-                          className="flex-1 text-sm bg-transparent focus:outline-none placeholder:text-muted-foreground/35"
-                        />
-                        <button type="submit" disabled={!newTitle.trim()} className="text-xs font-medium text-primary disabled:opacity-30 shrink-0">
-                          Save
-                        </button>
-                        <button type="button" onClick={() => { setAdding(false); setNewTitle(""); }} className="text-xs text-muted-foreground shrink-0">
-                          Cancel
-                        </button>
-                      </motion.form>
-                    ) : (
-                      <motion.button
-                        key="btn"
-                        initial={{ opacity: 0 }}
-                        animate={{ opacity: 1 }}
-                        exit={{ opacity: 0 }}
-                        onClick={() => setAdding(true)}
-                        className="w-full flex items-center gap-3 px-5 py-3.5 text-sm text-muted-foreground hover:text-foreground transition-colors"
-                      >
-                        Add ritual
-                      </motion.button>
-                    )}
-                  </AnimatePresence>
-                </div>
-              )}
+              </div>
             </div>
+          ) : (
+            <h2>What would you like to do each day?</h2>
+          )}
+          <Form
+            className="rq-entry rq-practice-new"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!title.trim()) return;
+              void change(
+                "new",
+                () => add({ userId, title: title.trim() }),
+                () => {
+                  type("");
+                  toast.success("Ritual added.");
+                },
+              );
+            }}
+          >
+            <Input
+              required
+              disabled={pending === "new"}
+              value={title}
+              maxLength={240}
+              aria-label="New ritual"
+              onChange={(e) => type(e.target.value)}
+              placeholder="Read for 15 minutes"
+            />
+            <Button type="submit" disabled={!title.trim() || !!pending}>
+              <Plus size={16} />
+              {pending === "new" ? "Adding…" : "Add"}
+            </Button>
+          </Form>
+          {problem && (
+            <p role="alert" className="mt-3 text-sm">
+              {problem}
+            </p>
           )}
         </BentoCard>
-      </motion.div>
+      )}
     </div>
   );
 }

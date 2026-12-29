@@ -1,4 +1,6 @@
 "use client";
+import { DisclosureTitle } from "@/components/ui/disclosure";
+import { Pressable } from "@/components/ui/button";
 import { useState, useSyncExternalStore } from "react";
 import { TrackerEditor } from "@/components/trackers/TrackerEditor";
 import { TRACKER_TEMPLATES } from "@/lib/trackerTemplates";
@@ -27,7 +29,7 @@ export function Explore() {
       label: "Rituals",
       score: Math.round((done.filter(Boolean).length / 3) * 100),
       samples: [],
-      color: "#f999bb",
+      color: "#c0c1bd",
       status: done.filter(Boolean).length + " / 3",
       href: "#example-rituals",
       action: "Update rituals",
@@ -35,8 +37,7 @@ export function Explore() {
     },
   ];
   return (
-    <div className="reportsApp">
-      <ExampleBar />
+    <ExampleBar>
       <main className="mx-auto w-full max-w-6xl px-4 pb-16 md:px-8 pt-5">
         <fieldset id="example-report" className="q-reflection exampleEditor min-w-0"
           disabled={!ready} aria-label="Sample daily report" aria-busy={!ready}>
@@ -45,7 +46,7 @@ export function Explore() {
         <Workspace
           name="Alex"
           storage="demo"
-          date="Friday, October 16"
+          date="2026-10-16"
           items={items}
           streak={12}
           credit={762}
@@ -76,14 +77,14 @@ export function Explore() {
               <h3>Daily rituals</h3>
               <div className="flex gap-2 flex-wrap mt-3">
                 {rituals.map((r, i) => (
-                  <button
+                  <Pressable
                     key={r}
                     className="q-layout"
                     aria-pressed={done[i]}
                     onClick={() => change(done.map((v, k) => (k === i ? !v : v)))}
                   >
                     {r}
-                  </button>
+                  </Pressable>
                 ))}
               </div>
             </BentoCard>
@@ -94,15 +95,15 @@ export function Explore() {
               <h3>Tracker builder</h3>
               <div className="flex gap-2 flex-wrap my-4">
                 {TRACKER_TEMPLATES.map((t) => (
-                  <button className="q-layout" key={t.name} onClick={() => setDraft(t)}>
+                  <Pressable className="q-layout" key={t.name} onClick={() => setDraft(t)}>
                     {t.name}
-                  </button>
+                  </Pressable>
                 ))}
               </div>
               <details>
-                <summary className="cursor-pointer text-sm font-medium text-primary py-2">
+                <DisclosureTitle className="cursor-pointer text-sm font-medium text-primary py-2">
                   Edit fields for {draft.name || "new tracker"}
-                </summary>
+                </DisclosureTitle>
                 <TrackerEditor draft={draft} change={setDraft} />
               </details>
             </BentoCard>
@@ -120,6 +121,6 @@ export function Explore() {
           </Link>
         </Workspace>
       </main>
-    </div>
+          </ExampleBar>
   );
 }

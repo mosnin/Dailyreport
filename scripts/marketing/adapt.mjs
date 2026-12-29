@@ -1,7 +1,7 @@
 // Adapter for one pinned, owner-supplied release of the React Bits Pro site.
 // The theme is built separately. Its source and distribution stay out of Git.
-// Change the data and journal geometry only, keeping the original components,
-// responsive layout, effects, transitions and controls.
+// Keep the original components, layout, effects, transitions and controls.
+// Adapt copy, journal geometry, and the theme's system motion preference.
 import mark from "../../lib/reports-mark.json" with { type: "json" };
 import { parse } from "acorn";
 import { journal } from "./journal.mjs";
@@ -37,7 +37,7 @@ const copy = new Map([
   ["© 2026 Poggle. All rights reserved.", "© 2026 Reports."],
   [
     "Project history and verification for people who work with coding agents.",
-    "Daily reports, personal progress and learning in one place.",
+    "A daily record of your work, your goals and what you learn.",
   ],
   ["Documentation", "MCP guide"],
   ["Docs", "Connect MCP"],
@@ -58,14 +58,14 @@ const copy = new Map([
   ["View date evidence", "See the question"],
   ["Test passes", "I did it alone"],
   ["Test fails", "I needed help"],
-  ["Run the date test on revision 18.", "Try a route you haven’t practiced."],
+  ["Run the date test on revision 18.", "Give directions without a hint."],
   [
     "Fix the swapped day and month, then rerun the date test.",
-    "Review left and right, then try a new route.",
+    "Review left and right. Then try another route.",
   ],
   [
     "All three checks passed. Send revision 18 for release review.",
-    "Try giving the same directions again next week.",
+    "Try a different route next week.",
   ],
   [
     "The last passing date check belongs to that earlier build.",
@@ -87,19 +87,19 @@ const copy = new Map([
     "Revision 18 exported June 5 as 2026/05/06. The month and day are reversed.",
     "You needed a hint at the bridge. Practice the difference between gauche and droite.",
   ],
-  ["What carries over", "One day at a time."],
-  ["between agents", "One place to look back."],
-  ["Which changes", "Which entries"],
-  ["need a review?", "are worth a second look?"],
+  ["What carries over", "Start with today."],
+  ["between agents", "Look back on a week."],
+  ["Which changes", "Which days"],
+  ["need a review?", "do you want to revisit?"],
   ["Review changes over", "Review entries over"],
   [" lines", " words"],
   ["within policy", "other entries"],
   ["flagged for review", "to revisit"],
   ["Review any edit", "Review every entry"],
-  ["Change tools.", "Bring your assistant."],
-  ["Keep the context.", "Choose what it sees."],
+  ["Change tools.", "Connect an assistant."],
+  ["Keep the context.", "Choose what it can do."],
   ["Read the integration guide", "Connect with MCP"],
-  ["Reading a verification result", "What does a practice result tell you?"],
+  ["Reading a verification result", "What should you practice next?"],
   ["Example verdict", "Practice result"],
   ["Plans for your workspace", "Where do you want to start?"],
   ["Price comparison", "Choose a time frame"],
@@ -113,17 +113,17 @@ const copy = new Map([
     "For setup instructions, read the",
   ],
   ["documentation", "MCP guide"],
-  ["Give the next agent", "Make a note"],
-  ["a place to start.", "of today."],
+  ["Give the next agent", "What did you"],
+  ["a place to start.", "learn today?"],
   ["Read the docs", "Start a daily report"],
   ["Try the demo", "Open workspace"],
-  ["Adding this week's numbers", "Adding this week’s entries"],
+  ["Adding this week's numbers", "Collecting this week’s entries"],
   ["Sent to the team", "Ready to review"],
 ]);
 const starts = [
   [
     "Take over a sample review.",
-    "You hit your practice goal. Now try an unfamiliar route. Choose how it went to see what you could work on next.",
+    "You met your time goal. Give directions for an unfamiliar route, then choose how it went.",
   ],
   [
     "Sign in and column order",
@@ -131,23 +131,23 @@ const starts = [
   ],
   [
     "The next session starts with",
-    "See what you wrote, how much you practiced and which ideas you can use on your own.",
+    "Your report tells you where you got stuck. Your tracker shows how often you came back. Applied IQ gives you a problem to try next.",
   ],
   [
     "Try a sample policy",
-    "Try a weekly review with 2,400 fictional entries. Drag the line to select longer reports, or include entries with a breakthrough, a question or an obstacle.",
+    "Try sorting a set of fictional reports. Move the line to find longer entries, or pick a theme to include shorter ones.",
   ],
   [
     "Connect a coding agent",
-    "Use MCP to draft a report, compare two weeks or ask for a practice question. You decide which areas each connection can read or change.",
+    "Ask for a draft of today’s report, a comparison of two weeks or a question about a topic you studied. Set access for each assistant separately.",
   ],
   [
     "Compare the monthly price",
-    "Open today’s journal, follow a goal or look back on the week.",
+    "Pick a daily activity or switch to a weekly review.",
   ],
   [
     "See how to capture your first session",
-    "Write down what you worked on and give yourself a starting point for tomorrow.",
+    "Save one detail you want to remember and one thing to try tomorrow.",
   ],
 ];
 
@@ -210,8 +210,56 @@ export function adapt(source) {
         return true;
       }
     }
+    // The theme subscribes through useSyncExternalStore. Share the app
+    // preference, including cross-tab changes, with the original hook.
+    if (
+      fn === "l3" && node.type === "MemberExpression" && node.property.name === "matches" &&
+      node.object.arguments?.[0]?.value === "(prefers-reduced-motion: reduce)"
+    ) {
+      replace(node, "reportsMotion.motionOff()");
+      touched.add("introMotion");
+      return true;
+    }
+    // Mount the theme's renderer only when motion is enabled. Re-evaluate
+    // the effect as the app or system preference changes in either direction.
+    if (
+      fn === "wD" && node.type === "CallExpression" &&
+      node.arguments[1]?.type === "ArrayExpression" && !node.arguments[1].elements.length &&
+      source.slice(node.start, node.end).includes('getContext("webgl2"')
+    ) {
+      replace(node.arguments[1], "[a]");
+      touched.add("motionRefresh");
+    }
+    if (
+      fn === "wD" && node.type === "ConditionalExpression" &&
+      node.consequent?.callee?.name === "xD" && node.test.right?.callee?.property?.name === "getContext"
+    ) {
+      const text = (part) => source.slice(part.start, part.end);
+      const [canvas, options] = node.consequent.arguments;
+      replace(node, text(node.test.left) + "?reportsMotion.createJournal(" + text(canvas) + "," +
+        text(options) + "," + text(node.test.right.arguments[1]) + ",xD):null");
+      touched.add("heroMotion");
+      return true;
+    }
+    // The next section starts less than 160 px below the sticky scene.
+    // Stop its simulation when the last visible pixel has left the viewport.
+    if (fn === "xD" && node.type === "Property" && node.key.name === "rootMargin") {
+      replace(node.value, '"0px"');
+      touched.add("sceneBounds");
+      return true;
+    }
+    // Replace the closing background painter in its existing theme slot.
+    if (fn === "T2" && node.type === "CallExpression" &&
+        node.arguments[0]?.name === "fa" && node.arguments[1]?.type === "ObjectExpression" &&
+        prop(node.arguments[1], "painter")?.name === "n2") {
+      replace(node, '(0,Yi.jsx)("canvas",{className:"rq-field","aria-hidden":true})');
+      touched.add("closingField");
+      return true;
+    }
     if (node.type === "FunctionDeclaration") {
       const functions = {
+        NB: "function NB(update){return reportsMotion.observeMotion(update)}",
+        UB: "function UB(){return reportsMotion.motionOff()}",
         pD: "async function pD(){return (" + journal.toString() + ")()}",
         cv: "function cv(y,slot){return {height:Math.min(slot*.86,window.innerWidth*.68,550),centerY:y+slot*.5}}",
         Xk: logo,
@@ -308,6 +356,20 @@ export function adapt(source) {
       );
       return true;
     }
+    // Keep the theme's three-state interaction. The first two rows show a
+    // saved entry and a time goal. Only the third tests independent recall.
+    if (fn === "KD" && node.type === "Property" && node.key.name === "children" &&
+        node.value.type === "Identifier" && node.value.name === "c") {
+      replace(node.value, 'u===0?"Saved":u===1?"Met":c==="Pass"?"Alone":c==="Fail"?"Guided":"Up next"');
+      touched.add("practiceStatus");
+      return true;
+    }
+    if (fn === "KD" && node.type === "Property" && node.key.name === "children" &&
+        node.value.type === "Identifier" && node.value.name === "t") {
+      replace(node.value, 't==="Hold"?"Try it":t==="Pass"?"Independent":"With help"');
+      touched.add("practiceResult");
+      return true;
+    }
     if (node.type !== "Literal" || typeof node.value !== "string") return false;
     const value = node.value;
     let next =
@@ -332,6 +394,15 @@ export function adapt(source) {
     "Xk",
     "cv",
     "_3",
+    "closingField",
+    "practiceStatus",
+    "practiceResult",
+    "NB",
+    "UB",
+    "heroMotion",
+    "motionRefresh",
+    "sceneBounds",
+    "introMotion",
     "pageTone",
     "pageNormal",
     "ink",

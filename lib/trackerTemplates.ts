@@ -18,7 +18,7 @@ export const TRACKER_TEMPLATES: TrackerDraft[] = [
   {
     name: "Money",
     color: "amber",
-    description: "Spending discipline and saving.",
+    description: "Spending, savings and financial stress.",
     cadence: "daily",
     fields: [
       { key: "spending", label: "Spending", type: "number", unit: "$", target: 50, direction: "lower", max: 300, weight: 0.4 },
@@ -30,7 +30,7 @@ export const TRACKER_TEMPLATES: TrackerDraft[] = [
   {
     name: "Fitness",
     color: "orange",
-    description: "Training, protein and recovery.",
+    description: "Workouts, protein and daily steps.",
     cadence: "daily",
     fields: [
       { key: "workout", label: "Worked out", type: "boolean", direction: "boolean", weight: 0.4 },
@@ -54,7 +54,7 @@ export const TRACKER_TEMPLATES: TrackerDraft[] = [
   {
     name: "Learning",
     color: "sky",
-    description: "Studying and mastering a skill.",
+    description: "Study time, practice and confidence.",
     cadence: "daily",
     fields: [
       { key: "minutes", label: "Studied", type: "duration", unit: "min", target: 30, direction: "higher", weight: 0.5 },

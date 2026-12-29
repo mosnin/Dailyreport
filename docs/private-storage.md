@@ -14,6 +14,7 @@ Configure these on the Reports Vercel project in the **production** environment.
 | `REPORTS_STORE_SECRET` | Stable 32 random bytes in hexadecimal. Keep a protected backup. Losing this key makes the journal unreadable. |
 | `BETTER_AUTH_SECRET` | Separate stable random secret of at least 32 bytes. Keep a protected backup. |
 | `REPORTS_THEME_ORIGIN` | HTTPS origin and asset path for the [owner's pinned theme](../scripts/marketing/README.md). |
+| `REPORTS_ICON_DRAWINGS` | The [private icon release](ui.md) for this revision. Provide the same drawing map to production and preview builds. Keep the license key out of both. |
 | `APPLIED_ISSUER_KEY` and optional `APPLIED_URL` | Keep the current learning service and its matching signing key. See the [service configuration](release.md#configuration). |
 
 ## Sign-in and password transfer
@@ -51,3 +52,5 @@ The original Convex database is a historical backup. There is no automatic repli
 Run `npm run test:private` for the isolated import, account, concurrency and MCP tests. A local instance also accepts `node --env-file=.env.local --import=tsx scripts/private/import.ts --local-empty` with an empty protected local directory, independent test keys and a loopback URL. Build with the private backend and run `python tests/private/provider.py` for a returning account with a local password fixture. Neither check needs a real user's email.
 
 For touch controls, point `REPORTS_URL` at that disposable localhost server and run `BROWSER=webkit python tests/private/phone.py`. It registers a fictional user, saves a report without automatic coaching, opens the selected day, edits it, signs out and reopens the dated report after signing back in. Use a fresh store for each test run.
+
+Run `python tests/private/local_dates.py` on that same local configuration to cover a time zone change in a second tab, date rollover with an unsaved edit, the study log, search and the progress API. `python tests/private/course.py` also needs the [local curriculum service](../README.md#add-a-private-test-curriculum). It checks guided and independent practice, review decisions, draft recovery and transfer cases with a new account. Use `BROWSER=webkit` or `BROWSER=chromium` for either test.

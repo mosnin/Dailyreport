@@ -1,336 +1,197 @@
 "use client";
 
-import { useState, useMemo } from "react";
-import { useQuery, useMutation } from "@/lib/report-hooks";
+import Link from "next/link";
+import { useState } from "react";
+import type { FunctionReturnType } from "convex/server";
 import { api } from "@/convex/_generated/api";
-import type { Id } from "@/convex/_generated/dataModel";
+import { useMutation, useQuery } from "@/lib/report-hooks";
 import { useConvexUser } from "@/hooks/useConvexUser";
+import { PageHeader } from "@/components/bento/PageHeader";
+import { BentoCard } from "@/components/bento/BentoCard";
+import { Input } from "@/components/ui/fields";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { Segments } from "@/components/ui/segments";
 import { Skeleton } from "@/components/ui/skeleton";
-import { cn } from "@/lib/utils";
-import { toast } from "sonner";
-import { ShieldAlert, Search, Users, CreditCard, Crown, UserCheck } from "lucide-react";
+import { toast } from "@/components/ui/notifications";
+import { ArrowLeft, Search, ShieldCheck, UserCheck } from "@/components/icons";
 
-// ── Types ─────────────────────────────────────────────────────────────────
+type Member = NonNullable<FunctionReturnType<typeof api.users.listAll>>[number];
+type Change = { user: Member; field: "plan" | "role" };
 
-type Plan = "free" | "pro" | "unlimited";
-type Role = "user" | "admin";
-
-type UserRow = {
-  _id: Id<"users">;
-  name: string;
-  email: string;
-  plan?: Plan;
-  role?: Role;
-  createdAt: number;
-  creemSubscriptionId?: string;
-};
-
-// ── Plan badge ────────────────────────────────────────────────────────────
-
-function PlanBadge({ plan }: { plan?: Plan }) {
-  const p = plan ?? "free";
-  return (
-    <span
-      className={cn(
-        "inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold",
-        p === "unlimited"
-          ? "bg-violet-100 dark:bg-violet-950/50 text-violet-700 dark:text-violet-300"
-          : p === "pro"
-          ? "bg-amber-100 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300"
-          : "bg-muted text-muted-foreground"
-      )}
-    >
-      {p === "unlimited" && <Crown className="w-3 h-3" />}
-      {p === "pro" && <CreditCard className="w-3 h-3" />}
-      {p.charAt(0).toUpperCase() + p.slice(1)}
-    </span>
-  );
-}
-
-function RoleBadge({ role }: { role?: Role }) {
-  if (!role || role === "user") return null;
-  return (
-    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-100 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300">
-      <ShieldAlert className="w-3 h-3" />
-      Admin
-    </span>
-  );
-}
-
-// ── Plan selector ─────────────────────────────────────────────────────────
-
-const PLAN_OPTIONS: { value: Plan; label: string }[] = [
+const plans = [
   { value: "free", label: "Free" },
   { value: "pro", label: "Pro" },
   { value: "unlimited", label: "Unlimited" },
-];
+] as const;
 
-function PlanSelect({
-  userId,
-  current,
-}: {
-  userId: Id<"users">;
-  current?: Plan;
+function planLabel(plan: Member["plan"]) {
+  return plans.find(option => option.value === plan)?.label;
+}
+
+// Keep the person and previous value from the instant the dialog opened.
+// A background refresh must never swap the action under someone's pointer.
+function ReviewChange({ change, current, close }: {
+  change: Change; current?: Member; close: () => void;
 }) {
-  const adminUpdatePlan = useMutation(api.users.adminUpdatePlan);
-  const [loading, setLoading] = useState(false);
+  const { field, user } = change;
+  const [plan, setPlan] = useState(user.plan);
+  const [pending, setPending] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const updateRole = useMutation(api.users.adminUpdateRole);
+  const updatePlan = useMutation(api.users.adminUpdatePlan);
+  const grant = user.role !== "admin";
+  const roleLabel = grant ? "Grant admin access" : "Remove admin access";
+  const changed = current?.[field] !== user[field] || current?.email !== user.email;
+  const blocked = pending || changed || (field === "plan" && plan === user.plan);
 
-  async function handleChange(plan: Plan) {
-    if (plan === (current ?? "free")) return;
-    setLoading(true);
+  async function apply() {
+    if (blocked) return;
+    const targetUserId = user._id;
+    setFailed(false);
+    setPending(true);
     try {
-      await adminUpdatePlan({ targetUserId: userId, plan });
-      toast.success(`Plan updated to ${plan}`);
+      if (field === "plan") {
+        await updatePlan({ targetUserId, plan, expected: user.plan });
+        toast.success(user.name + " now has the " + planLabel(plan) + " plan.");
+      } else {
+        await updateRole({ targetUserId, role: grant ? "admin" : "user", expected: user.role });
+        toast.success(grant ? "Admin access granted." : "Admin access removed.");
+      }
+      close();
     } catch {
-      toast.error("Failed to update plan");
+      setFailed(true);
     } finally {
-      setLoading(false);
+      setPending(false);
     }
   }
 
   return (
-    <div className="flex items-center gap-1">
-      {PLAN_OPTIONS.map((opt) => (
-        <button
-          key={opt.value}
-          disabled={loading}
-          onClick={() => handleChange(opt.value)}
-          className={cn(
-            "px-2 py-1 rounded-lg text-[11px] font-medium transition-colors disabled:opacity-50",
-            (current ?? "free") === opt.value
-              ? opt.value === "unlimited"
-                ? "bg-violet-100 dark:bg-violet-950/60 text-violet-700 dark:text-violet-300"
-                : opt.value === "pro"
-                ? "bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300"
-                : "bg-muted text-foreground"
-              : "text-muted-foreground hover:text-foreground hover:bg-muted"
-          )}
-        >
-          {opt.label}
-        </button>
-      ))}
-    </div>
+    <Dialog open onOpenChange={open => { if (!open && !pending) close(); }}>
+      <DialogContent showCloseButton={false}>
+        <DialogTitle className="text-lg font-medium">
+          {field === "plan" ? "Change plan" : roleLabel + "?"}
+        </DialogTitle>
+        <DialogDescription className="text-sm text-muted-foreground [overflow-wrap:anywhere]">
+          <strong className="block text-foreground">{user.name}</strong>
+          {user.email}
+        </DialogDescription>
+        {field === "plan" ? (
+          <>
+            <p>Changing from {planLabel(user.plan)} affects access only. Billing stays the same.</p>
+            <fieldset disabled={pending || changed} className="min-w-0">
+              <Segments label="New plan" value={plan} onChange={setPlan} options={plans}
+                className="w-full [&_button]:min-h-11 [&_button]:min-w-0 [&_button]:px-1" />
+            </fieldset>
+          </>
+        ) : (
+          <p>{grant
+            ? "Admins can see account names and email addresses, change plans and manage admin access. A verified email is required."
+            : "They’ll lose access to account management. Their reports and learning history stay intact."}</p>
+        )}
+        {changed && !pending ? (
+          <p role="alert">This account changed while you were reviewing it. Close this window and check the latest details.</p>
+        ) : failed && (
+          <p role="alert">{field === "role" && grant
+            ? "Couldn’t grant access. Check the email verification and try again."
+            : "Couldn’t confirm the change. Check your connection and try again."}</p>
+        )}
+        <div className="flex flex-wrap justify-end gap-2">
+          <Button variant="secondary" disabled={pending} onClick={close}>{changed ? "Close" : "Cancel"}</Button>
+          <Button disabled={blocked} onClick={apply}>{pending ? "Saving…" : field === "plan" ? "Change plan" : roleLabel}</Button>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }
-
-// ── Admin toggle ──────────────────────────────────────────────────────────
-
-function AdminToggle({
-  userId,
-  currentRole,
-  selfId,
-}: {
-  userId: Id<"users">;
-  currentRole?: Role;
-  selfId: Id<"users">;
-}) {
-  const adminUpdateRole = useMutation(api.users.adminUpdateRole);
-  const [loading, setLoading] = useState(false);
-  const isAdmin = currentRole === "admin";
-  const isSelf = userId === selfId;
-
-  async function toggle() {
-    if (isSelf) {
-      toast.error("You cannot change your own admin status");
-      return;
-    }
-    setLoading(true);
-    try {
-      await adminUpdateRole({ targetUserId: userId, role: isAdmin ? "user" : "admin" });
-      toast.success(isAdmin ? "Admin removed" : "Admin granted");
-    } catch {
-      toast.error("Failed to update role");
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  return (
-    <button
-      onClick={toggle}
-      disabled={loading || isSelf}
-      title={isSelf ? "Cannot change your own admin status" : isAdmin ? "Remove admin" : "Make admin"}
-      className={cn(
-        "p-1.5 rounded-lg transition-colors disabled:opacity-40",
-        isAdmin
-          ? "bg-rose-100 dark:bg-rose-950/50 text-rose-600 hover:bg-rose-200 dark:hover:bg-rose-900/50"
-          : "text-muted-foreground hover:text-foreground hover:bg-muted"
-      )}
-    >
-      <UserCheck className="w-4 h-4" />
-    </button>
-  );
-}
-
-// ── Stat tile ─────────────────────────────────────────────────────────────
-
-function StatTile({ label, value, accent }: { label: string; value: number; accent?: string }) {
-  return (
-    <div className="rounded-2xl border border-border bg-card px-5 py-4 space-y-1">
-      <p className="text-xs text-muted-foreground">{label}</p>
-      <p className={cn("text-3xl font-bold tabular-nums", accent)}>{value}</p>
-    </div>
-  );
-}
-
-// ── Main page ─────────────────────────────────────────────────────────────
 
 export default function AdminPage() {
   const { convexUserId, isLoading } = useConvexUser();
   const users = useQuery(api.users.listAll);
   const [search, setSearch] = useState("");
+  const [change, setChange] = useState<Change | null>(null);
 
-  const filtered = useMemo(() => {
-    if (!users) return [];
-    const q = search.trim().toLowerCase();
-    if (!q) return users as UserRow[];
-    return (users as UserRow[]).filter(
-      (u) =>
-        u.name.toLowerCase().includes(q) ||
-        u.email.toLowerCase().includes(q)
-    );
-  }, [users, search]);
-
-  const stats = useMemo(() => {
-    if (!users) return { total: 0, pro: 0, unlimited: 0, admins: 0 };
-    const u = users as UserRow[];
-    return {
-      total: u.length,
-      pro: u.filter((x) => x.plan === "pro").length,
-      unlimited: u.filter((x) => x.plan === "unlimited").length,
-      admins: u.filter((x) => x.role === "admin").length,
-    };
-  }, [users]);
-
-  if (isLoading) {
+  if (isLoading || users === undefined || (users && !convexUserId)) {
     return (
-      <div className="max-w-4xl space-y-6">
-        <Skeleton className="h-8 w-40" />
-        <Skeleton className="h-48 w-full" />
+      <div className="space-y-5" role="status" aria-label="Loading accounts">
+        <Skeleton className="h-9 w-40" />
+        <Skeleton className="h-52 w-full" />
       </div>
     );
   }
 
-  // users === null means Convex returned null → not admin (or not loaded yet)
-  if (users === null) {
-    return (
-      <div className="max-w-4xl">
-        <div className="rounded-2xl border border-border bg-card p-12 text-center space-y-3">
-          <ShieldAlert className="w-10 h-10 text-muted-foreground mx-auto" />
-          <p className="font-semibold">Access denied</p>
-          <p className="text-sm text-muted-foreground">
-            This page is only accessible to administrators.
-          </p>
-        </div>
-      </div>
-    );
-  }
+  if (!users) return (
+    <section className="max-w-xl">
+      <PageHeader title="Administration" subtitle="Only admins can manage accounts." />
+      <Link className="inline-flex gap-2 items-center min-h-11" href="/today">
+        <ArrowLeft size={17} /> Back to Today
+      </Link>
+    </section>
+  );
 
-  // Still loading (undefined = not yet resolved)
-  if (users === undefined) {
-    return (
-      <div className="max-w-4xl space-y-6">
-        <Skeleton className="h-8 w-40" />
-        <Skeleton className="h-12 w-full" />
-        <Skeleton className="h-80 w-full" />
-      </div>
-    );
-  }
+  const term = search.trim().toLowerCase();
+  const results = term ? users.filter(user =>
+    user.name.toLowerCase().includes(term) || user.email.toLowerCase().includes(term)) : users;
+  const totals = [
+    ["Accounts", users.length],
+    ["Pro", users.filter(user => user.plan === "pro").length],
+    ["Unlimited", users.filter(user => user.plan === "unlimited").length],
+    ["Admins", users.filter(user => user.role === "admin").length],
+  ] as const;
 
   return (
-    <div className="max-w-4xl space-y-8">
-      {/* Header */}
-      <div>
-        <h1 className="font-heading text-[1.9rem] font-semibold tracking-tight leading-tight">Admin</h1>
-        <p className="text-sm text-muted-foreground mt-1">
-          Manage users, plans, and access levels.
-        </p>
-      </div>
-
-      {/* Stats */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <StatTile label="Total users" value={stats.total} />
-        <StatTile label="Pro" value={stats.pro} accent="text-amber-600 dark:text-amber-400" />
-        <StatTile label="Unlimited" value={stats.unlimited} accent="text-violet-600 dark:text-violet-400" />
-        <StatTile label="Admins" value={stats.admins} accent="text-rose-600 dark:text-rose-400" />
-      </div>
-
-      {/* Search */}
-      <div className="relative">
-        <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-        <input
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search by name or email…"
-          className="w-full rounded-xl border border-border bg-background pl-10 pr-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/50"
-        />
-      </div>
-
-      {/* User list */}
-      <div className="rounded-2xl border border-border overflow-hidden">
-        {/* Table header */}
-        <div className="hidden sm:grid grid-cols-[1fr_auto_auto_auto] gap-4 px-5 py-3 bg-muted/40 border-b border-border text-xs font-medium text-muted-foreground uppercase tracking-wide">
-          <span>User</span>
-          <span className="text-right">Plan</span>
-          <span className="text-right">Role</span>
-          <span className="text-right">Actions</span>
-        </div>
-
-        {filtered.length === 0 && (
-          <div className="py-12 text-center text-sm text-muted-foreground">
-            {search ? "No users match your search." : "No users yet."}
-          </div>
-        )}
-
-        {filtered.map((user, i) => (
-          <div
-            key={user._id}
-            className={cn(
-              "flex flex-col sm:grid sm:grid-cols-[1fr_auto_auto_auto] sm:items-center gap-3 sm:gap-4 px-5 py-4",
-              i !== 0 && "border-t border-border"
-            )}
-          >
-            {/* Identity */}
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="w-8 h-8 rounded-full bg-primary/10 text-primary text-xs font-bold flex items-center justify-center shrink-0">
-                {user.name.charAt(0).toUpperCase()}
+    <div className="max-w-4xl space-y-5 rq-accounts">
+      <PageHeader eyebrow="Administration" title="Accounts" />
+      <BentoCard>
+        <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+          {totals.map(([label, value]) => (
+            <div key={label}>
+              <dt className="text-muted-foreground text-sm">{label}</dt>
+              <dd className="text-2xl tabular-nums">{value}</dd>
+            </div>
+          ))}
+        </dl>
+      </BentoCard>
+      <label className="flex items-center gap-3 border border-border rounded-lg px-3 focus-within:border-foreground">
+        <Search size={17} />
+        <Input type="search" aria-label="Search by name or email" placeholder="Search by name or email"
+          className="w-full min-w-0 h-12 bg-transparent !outline-none" value={search}
+          onChange={event => setSearch(event.target.value)} />
+      </label>
+      <p className="text-sm text-muted-foreground" role="status">
+        {!results.length ? "No matching accounts. Try part of a name or email address." : results.length + (results.length === 1 ? " account" : " accounts")}
+      </p>
+      <ul className="divide-y divide-border border-y border-border">
+        {results.map(user => {
+          const admin = user.role === "admin";
+          const self = convexUserId === user._id;
+          const Icon = admin ? ShieldCheck : UserCheck;
+          return (
+            <li key={user._id} className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 py-4">
+              <div className="min-w-0 flex-[1_1_16rem] [overflow-wrap:anywhere]">
+                <p className="font-medium">{user.name}{self && " (you)"}</p>
+                <p className="text-sm text-muted-foreground">{user.email}</p>
+                <p className="mt-1 flex items-center gap-1.5 text-sm">
+                  <Icon size={15} /> {admin ? "Admin" : "Member"} · {planLabel(user.plan)}
+                </p>
               </div>
-              <div className="min-w-0">
-                <p className="text-sm font-medium truncate">{user.name}</p>
-                <p className="text-xs text-muted-foreground truncate">{user.email}</p>
+              <div className="flex flex-wrap gap-2">
+                <Button variant="secondary" className="min-h-11" aria-haspopup="dialog"
+                  aria-label={"Change plan for " + user.email}
+                  onClick={() => setChange({ user, field: "plan" })}>Change plan</Button>
+                {!self && (
+                  <Button variant="secondary" className="min-h-11" aria-haspopup="dialog"
+                    aria-label={(admin ? "Remove admin" : "Make admin") + " — " + user.email}
+                    onClick={() => setChange({ user, field: "role" })}>{admin ? "Remove admin" : "Make admin"}</Button>
+                )}
               </div>
-            </div>
-
-            {/* Plan */}
-            <div className="flex sm:justify-end">
-              <PlanBadge plan={user.plan} />
-            </div>
-
-            {/* Role */}
-            <div className="flex sm:justify-end min-w-[48px]">
-              <RoleBadge role={user.role} />
-            </div>
-
-            {/* Actions */}
-            <div className="flex items-center gap-3 sm:justify-end">
-              <PlanSelect userId={user._id} current={user.plan} />
-              {convexUserId && (
-                <AdminToggle
-                  userId={user._id}
-                  currentRole={user.role}
-                  selfId={convexUserId}
-                />
-              )}
-            </div>
-          </div>
-        ))}
-      </div>
-
-      {filtered.length > 0 && (
-        <p className="text-xs text-muted-foreground text-center">
-          {filtered.length} {filtered.length === 1 ? "user" : "users"} shown
-          {search ? ` matching "${search}"` : ""}
-        </p>
+            </li>
+          );
+        })}
+      </ul>
+      {change && (
+        <ReviewChange change={change} current={users.find(user => user._id === change.user._id)}
+          close={() => setChange(null)} />
       )}
     </div>
   );

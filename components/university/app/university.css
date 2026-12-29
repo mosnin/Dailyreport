@@ -23,7 +23,7 @@
   color: var(--white);
   &,
   .stage,
-  aside {
+  :where(.surface) > aside {
     display: flex;
     flex-direction: column;
     min-width: 0;
@@ -126,12 +126,12 @@
   svg {
     flex-shrink: 0;
   }
-  svg.lucide {
+  svg[data-jiggicon] {
     width: 16px;
     height: 16px;
     stroke-width: 1.65;
   }
-  a svg.lucide {
+  a svg[data-jiggicon] {
     width: 12px;
     height: 12px;
   }
@@ -250,7 +250,7 @@
     gap: 7px;
     letter-spacing: -0.028em;
   }
-  .workspace svg.lucide {
+  .workspace svg[data-jiggicon] {
     width: 14px;
     color: var(--dim);
   }
@@ -264,7 +264,7 @@
     gap: 7px;
     height: 100%;
   }
-  nav button svg.lucide {
+  nav button svg[data-jiggicon] {
     width: 15px;
     height: 15px;
   }
@@ -299,12 +299,13 @@
     scrollbar-width: none;
   }
   .crumbs button {
+    min-height: 36px;
     flex-shrink: 0;
   }
   .crumbs button:last-child {
     color: var(--white);
   }
-  .crumbs svg.lucide {
+  .crumbs svg[data-jiggicon] {
     width: 13px;
   }
   .graph {
@@ -341,7 +342,7 @@
   .stats span {
     margin-left: 6px;
   }
-  .stats svg.lucide {
+  .stats svg[data-jiggicon] {
     width: 15px;
   }
   .tools {
@@ -390,7 +391,7 @@
     overscroll-behavior: contain;
     min-height: 0;
   }
-  aside {
+  :where(.surface) > aside {
     width: var(--width);
     background: #000;
     border-left: 1px solid #181818;
@@ -453,18 +454,6 @@
   summary::-webkit-details-marker {
     display: none;
   }
-  summary:after {
-    content: '';
-    margin: 0 5px 0 auto;
-    width: 5.5px;
-    height: 5.5px;
-    box-shadow: 1.25px 1.25px 0 currentColor;
-    transform: rotate(-45deg);
-    transition: transform 0.2s;
-  }
-  details[open] > summary:after {
-    transform: rotate(45deg) translate(-2px, -2px);
-  }
   .catrow,
   .toggle,
   .selector,
@@ -516,7 +505,7 @@
   .off {
     color: var(--quiet);
   }
-  .off > button svg.lucide {
+  .off > button svg[data-jiggicon] {
     width: 10px;
   }
   .selector {
@@ -528,7 +517,7 @@
     max-width: 65%;
     font-size: 12px;
   }
-  .selector svg.lucide {
+  .selector svg[data-jiggicon] {
     position: absolute;
     right: 0;
     pointer-events: none;
@@ -553,7 +542,7 @@
     background: #252528;
     border-radius: 3px;
   }
-  .toggle i svg.lucide {
+  .toggle i svg[data-jiggicon] {
     width: 12px;
     height: 12px;
     stroke-width: 2.1;
@@ -607,14 +596,14 @@
     background: #000;
   }
   .surface,
-  aside {
+  :where(.surface) > aside {
     min-width: 0;
     overflow: visible;
   }
   .stage {
     overflow: hidden;
   }
-  aside {
+  :where(.surface) > aside {
     overflow: visible;
   }
   .sidebottom {
@@ -651,7 +640,7 @@
     padding: 0 18px 0 0;
     border-right: 1px solid #292929;
   }
-  .journal svg.lucide {
+  .journal svg[data-jiggicon] {
     width: 14px;
     height: 14px;
     opacity: 1;
@@ -683,7 +672,7 @@
     opacity: 0;
     background: var(--hover);
   }
-  .eye svg.lucide {
+  .eye svg[data-jiggicon] {
     width: 14px;
     height: 14px;
   }
@@ -705,7 +694,7 @@
     position: relative;
   }
   .mast .viewChoice > button[aria-expanded] {
-    width: 20px;
+    width: 32px;
     height: 36px;
   }
   .mast .viewChoice > button[aria-expanded] svg {
@@ -780,7 +769,7 @@
     text-align: left;
     color: #ccc;
   }
-  .line svg.lucide {
+  .line svg[data-jiggicon] {
     width: 15px;
     height: 15px;
     color: #aaa;
@@ -886,6 +875,7 @@
   .replay input {
     flex: 1;
   }
+  .deskFields h2 { margin:16px 0 8px; font-size:16px; line-height:1.4; }
   .deskFields {
     display: grid;
     gap: 10px;
@@ -1025,9 +1015,22 @@
   .pageTabs {
     border-bottom: 1px solid #1a1a1a;
   }
+  .tableTools {
+    padding-block: 3px;
+    flex: none;
+  }
+  .tableTools input, .tableTools select {
+    min-height: 44px;
+    border-radius: 7px;
+  }
   .tableTools input {
     flex: 1;
     color: #fff;
+    padding-inline: 5px;
+  }
+  .tableTools input:focus-visible, .grip:focus-visible {
+    outline: 1px solid var(--ivory);
+    outline-offset: -1px;
   }
   .tableTools select {
     appearance: auto;
@@ -1038,6 +1041,7 @@
   .tb-scroll {
     flex: 1;
     margin: 0 18px;
+    scroll-padding-block: 48px 8px;
   }
   table.register {
     border-collapse: separate;
@@ -1051,9 +1055,10 @@
   .register td {
     padding: 0 11px;
     border-bottom: 1px solid #1c1c1c;
-    line-height: 38px;
-    height: 38px;
-    font-size: 12.5px;
+    line-height: 1.4;
+    height: 44px;
+    overflow-wrap: anywhere;
+    font-size: 13px;
     color: #c9c9c9;
     font-weight: 400;
   }
@@ -1072,6 +1077,8 @@
     justify-content: flex-start;
     width: 100%;
   }
+  .register th button, .register td > button { min-height: 44px; }
+  .register[data-compare=false] th { padding-right: 24px; }
   .register td > button span {
     overflow: hidden;
     text-overflow: ellipsis;
@@ -1082,15 +1089,15 @@
     right: 0;
     top: 0;
     height: 100%;
-    width: 8px;
+    width: 24px;
     touch-action: none;
     cursor: ew-resize;
   }
   .grip:after {
     position: absolute;
     content: '';
-    top: 10px;
-    right: 3px;
+    top: 14px;
+    right: 8px;
     width: 1px;
     height: 16px;
     background: #282828;
@@ -1102,7 +1109,7 @@
     background: #0e0e0e;
     cursor: pointer;
   }
-  .register td:nth-child(3) {
+  .register td[data-metric='type'] {
     text-transform: capitalize;
   }
   .blank {
@@ -1240,7 +1247,7 @@
     display: inline-flex;
     gap: 1px;
   }
-  .trail svg.lucide {
+  .trail svg[data-jiggicon] {
     width: 12px;
   }
   .context,
@@ -1396,7 +1403,8 @@
   }
   .ledger .textLink {
     display: flex;
-    margin: 10px 0;
+    min-height: 44px;
+    margin-top: 6px;
   }
   .ledger .attempt {
     border: 0;
@@ -1479,7 +1487,7 @@
   input.field,
   dialog input:not([type='checkbox']),
   textarea,
-  select:not(.selector select, .tableTools select) {
+  select:not(.selector select, .tableTools select, .iq-compare select) {
     padding: 8px 10px;
     border: 1px solid #2b2b2b;
     font-size: 13px;
@@ -1619,16 +1627,26 @@
   }
   .notice {
     position: fixed;
-    bottom: 24px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    bottom: calc(16px + var(--rq-tabs-space, 0px));
     left: 50%;
     transform: translateX(-50%);
     width: max-content;
-    max-width: 90%;
-    font-size: 13px;
-    background: #111;
-    border: 1px solid #333;
-    padding: 10px 15px;
+    max-width: min(30em, 90%);
+    font-size: 14px;
+    color: #fff;
+    background: #171717;
+    border: 1px solid #393939;
+    border-radius: 10px;
+    padding: 6px 6px 6px 16px;
     z-index: 22;
+  }
+  .notice button {
+    width: 44px;
+    height: 44px;
+    flex-shrink: 0;
   }
   .formError {
     color: #eee;
@@ -1689,7 +1707,7 @@
     .journal span {
       display: none;
     }
-    .journal svg.lucide {
+    .journal svg[data-jiggicon] {
       width: 17px;
       height: 17px;
     }
@@ -1725,7 +1743,7 @@
     .demoFlag {
       display: none;
     }
-    aside {
+    :where(.surface) > aside {
       position: absolute;
       right: 0;
       top: 0;
@@ -1824,6 +1842,9 @@
     .tableTools {
       padding: 12px 15px;
     }
+    .tableTools { padding: 2px 12px; }
+    .tableTools input { font-size: 16px; }
+    .tableTools input::placeholder { font-size: 13px; }
     .tb-scroll {
       margin: 0 6px;
     }

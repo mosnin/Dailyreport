@@ -1,15 +1,14 @@
+import { learnOrigin } from "@/lib/applied";
+import { ExampleBar } from "./layout/ReportBar";
 import Workspace from "./university/app/Workspace";
-import { AccountBoundary } from "./AccountBoundary";
 import "./university/app/university.css";
+import "./university/app/library.css";
+import "./university/app/study.css";
 
 export function ExampleUniversity() {
-  return <Workspace reports preview />;
+  return <ExampleBar learning><Workspace preview /></ExampleBar>;
 }
 
-export function University({ account }: { account: string }) {
-  return (
-    <AccountBoundary account={account}>
-      <Workspace reports />
-    </AccountBoundary>
-  );
+export function University() {
+  return <Workspace learningOrigin={learnOrigin} />;
 }

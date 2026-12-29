@@ -1,27 +1,29 @@
+import { cache } from "react";
 import { ReportsProvider } from "@/components/ReportsProvider";
 import { AccountBoundary } from "@/components/AccountBoundary";
+import { dayInZone, reportZone } from "@/lib/progress";
 import { requireAccount } from "@/lib/auth-server";
 import { ReportBar } from "@/components/layout/ReportBar";
 import { OnboardingGate } from "@/components/onboarding/OnboardingGate";
 import { CommandPalette } from "@/components/CommandPalette";
 import { KeyboardNavMount } from "@/components/layout/KeyboardNavMount";
-import { PWAInstallBanner } from "@/components/PWAInstallBanner";
+
+// One React title in the workspace follows both routes and Applied IQ hash views.
+export const metadata = { title: null, robots: { index: false, follow: false } };
+
+// Keep the initial calendar date stable across server render retries.
+const requestTime = cache(() => Date.now());
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
-  const { authId, token } = await requireAccount();
+  const { authId, token, user } = await requireAccount();
+  const initialDay = dayInZone(requestTime(), reportZone(user.timezone));
   return (
     <AccountBoundary account={authId}>
       <ReportsProvider token={token} account={authId}>
-        <OnboardingGate>
-          <div className="reportsApp">
-            <ReportBar />
-            <main className="px-4 pb-14 md:px-8 pt-4 md:pt-7">
-              <div className="mx-auto w-full max-w-6xl">{children}</div>
-            </main>
-          </div>
+        <OnboardingGate initialZone={user.timezone} initialDay={initialDay}>
+          <ReportBar>{children}</ReportBar>
           <CommandPalette />
           <KeyboardNavMount />
-          <PWAInstallBanner />
         </OnboardingGate>
       </ReportsProvider>
     </AccountBoundary>

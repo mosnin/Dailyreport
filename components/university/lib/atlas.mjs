@@ -1,6 +1,6 @@
 // Project a reviewed curriculum onto Orbit's library and Graph lab layouts.
 // Nodes here are disposable copies. D3 mutates them, never the signed source.
-import { colors, states, passed } from './model.mjs'
+import { colors, states, passed, attemptLabel } from './model.mjs'
 import { embed } from './lab/terrain.js'
 export const layouts = [
   'Clusters',
@@ -14,7 +14,7 @@ export const layouts = [
 ]
 export const descriptions = {
   Clusters:
-    'Fields form clusters. Smaller points show systems, objectives and their evidence.',
+    'Each cluster is a field of study. Smaller points show its topics, objectives and evidence.',
   Force: 'Connected subjects pull together. Drag empty space to rotate in three dimensions.',
   Matrix:
     'Read left to right in curriculum order. Each field starts a new branch of phases, objectives and evidence.',
@@ -27,19 +27,11 @@ export const descriptions = {
   Timeline:
     'Earlier assessments appear above later ones. Undated objectives are in the middle.',
   Geographic:
-    'Only case locations in curriculum context are mapped. Add a line such as “Geo: 42.36, -71.09”. No device location is used.',
+    'The map uses coordinates in page text. Add a line like “Geo: 42.36, -71.09” to place a page. Your device location stays private.',
 }
 export const swatches = [
-  '#a7c9ff',
-  '#c9afff',
-  '#ffb898',
-  '#99e3d4',
-  '#f7dd8f',
-  '#abdfaa',
-  '#efadcc',
-  '#a7adef',
-  '#89d4ec',
-  '#e5c4a5',
+  '#f9ffe5', '#bdbfb8', '#e5e6df', '#a4a89e', '#f0f4e7',
+  '#d3d5cb', '#999d95', '#ffffff', '#c2c9b3', '#dbded6',
 ]
 export const types = ['field', 'phase', 'system', 'subsystem', 'objective', 'evidence']
 export const defaults = {
@@ -91,8 +83,9 @@ function attemptLevel(a, n) {
 function color(opt, group, level) {
   return opt.tint === 'Mastery' ? colors[level] : opt.tint === 'Monochrome' ? '#c7c7ca' : group
 }
-const nameForDay = (at) => (at ? new Date(at).toISOString().slice(0, 10) : '')
-export function atlas(graph, state, root, opt = defaults) {
+const utcDay = (at) => new Date(at).toISOString().slice(0, 10)
+export function atlas(graph, state, root, opt = defaults, dayAt = utcDay) {
+  const nameForDay = (at) => (at ? dayAt(at) : '')
   const { layout, hidden, status, depth, relation } = opt
   const lab = layout !== 'Clusters'
   const sources = root ? [root] : graph.fields.filter((f) => !hidden.includes(f.id))
@@ -116,13 +109,7 @@ export function atlas(graph, state, root, opt = defaults) {
     const owner = n.path[0]
     const group = fieldColor(graph, owner)
     const grade = attempt ? attemptLevel(attempt, n) : n.level
-    const result = attempt
-      ? attempt.review === 'reject'
-        ? 'Excluded'
-        : passed(attempt)
-          ? 'Passed'
-          : 'Not passed'
-      : undefined
+    const result = attempt ? attemptLabel(attempt) : undefined
     const parent = byId.get(attempt ? n.id : n.parent)
     const geo = position(n.context) || parent?.geo
     const node = {

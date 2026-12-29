@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { blankTracker, newField, nextKey, normalizeDraft, validationIssue } from "../lib/trackerDesign.ts";
 import { TRACKER_TEMPLATES } from "../lib/trackerTemplates.ts";
-import { scoreField } from "../lib/trackers.ts";
+import { lifeScore, scoreWindow, weightLabel, scoreField } from "../lib/trackers.ts";
 import { readReportOptions, mergeQuestions, customResponses } from "../lib/reflection.ts";
 import { learningItems } from "../components/workspace/learning.ts";
 
@@ -88,10 +88,18 @@ test("graph and list selection leaves trackers and summary totals unchanged", ()
   const custom = validOptions({ ...defaults, omitted: ["movement", "field-3"] });
   assert.deepEqual(
     boardItems(items, custom).map((t) => t.id),
-    ["report", "sleep", "field-5"],
+    ["report", "field-5", "sleep"],
   );
   assert.deepEqual(
     boardItems(items, defaults).map((t) => t.id),
+    ["report", "field-3", "field-5", "movement", "sleep"],
+  );
+  assert.equal(defaults.view, "Overview");
+  const saved = validOptions({ view: "Graph", order: ["Report", "Tracker", "Curriculum", "Practice"], hidden: [] });
+  assert.equal(saved.view, "Graph");
+  assert.equal(validOptions({ ...saved, view: "List" }).view, "List");
+  assert.deepEqual(
+    boardItems(items, saved).map((t) => t.id),
     ["report", "movement", "sleep", "field-3", "field-5"],
   );
   assert.equal(items[0].score, 82);
@@ -99,4 +107,14 @@ test("graph and list selection leaves trackers and summary totals unchanged", ()
     boardItems(items, { ...custom, hidden: ["Tracker"] }).map((t) => t.id),
     ["report", "field-5"],
   );
+});
+
+test("life score labels and history match the headline without treating missing days as zero", () => {
+  assert.deepEqual([0, 1, 50, 100, null, undefined, NaN, "50"].map(lifeScore),
+    [300, 306, 575, 850, null, null, null, null]);
+  assert.equal(scoreWindow("weekly"), "8-week average");
+  assert.equal(scoreWindow("daily"), "14-day average");
+  assert.equal(weightLabel(0), "Note only");
+  assert.equal(weightLabel(0.002), "<1% weight");
+  assert.equal(weightLabel(0.5), "50% weight");
 });

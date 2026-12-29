@@ -121,6 +121,15 @@ export async function inspectAccounts(buffer: Buffer) {
   ).result;
 }
 
+// Grants must use the verified Better Auth identity attached to this row.
+// A new, password-only workspace does not establish control of that inbox.
+export async function verifiedAccount(id: string, email: string) {
+  const { bytes } = await required("identity");
+  return (await database(bytes, async db => !!db
+    .prepare("SELECT 1 FROM user WHERE id = ? AND email = ? AND emailVerified = 1")
+    .get(id, email.trim().toLowerCase()))).result;
+}
+
 async function identity<T>(
   op: (auth: Instance) => Promise<T>,
   sender?: Sender,

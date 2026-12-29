@@ -21,14 +21,14 @@ export function curriculumTools(scope: Permissions["curriculum"]) {
   if (scope === "off") return tools;
   tools.get_workspace = ["Read Applied IQ field IDs, revision, mastery and assessment counts.", z.strictObject({})];
   tools.get_profile = ["Read learning goals and preferences.", z.strictObject({})];
-  tools.get_curriculum = ["Read a field or subtree, rubrics, prerequisites and Mermaid diagram.", z.strictObject({ node })];
+  tools.get_curriculum = ["Read a curriculum page, its descendants, pass criteria, prerequisites and Mermaid diagram.", z.strictObject({ node })];
   tools.get_telemetry = ["Find gaps, due objectives and weekly learning trends.", z.strictObject({ node: node.optional() })];
   tools.get_evidence = ["Read attempts and reviews in a subtree.", z.strictObject({ node })];
-  tools.get_transitions = ["Read aggregate transitions following unsuccessful attempts.", z.strictObject({})];
-  tools.get_record = ["Export the signed curriculum event log.", z.strictObject({})];
+  tools.get_transitions = ["Compare study methods used after unsuccessful attempts across all curricula.", z.strictObject({})];
+  tools.get_record = ["Export the full signed learning record, including earlier versions and assessment evidence.", z.strictObject({})];
   if (scope === "read") return tools;
   tools.record_assessment = [
-    "Append an observed attempt to a single objective with permission. Score actual work only. The server determines mastery.",
+    "With the learner’s approval, record one observed attempt on an objective. Score only the work provided. Mark transfer only for a new situation. The server calculates mastery.",
     z.strictObject({
       revision, node, task: context, evidence: context, feedback: context, method: z.enum(methods),
       support: z.enum(["Independent", "Prompted", "Guided"]),
@@ -41,7 +41,7 @@ export function curriculumTools(scope: Permissions["curriculum"]) {
   tools.extend_curriculum = ["Append one child subtree to a curriculum node.", z.strictObject({
     revision, parent: node, child: z.union([phase, system, subsystem, objective]),
   })];
-  tools.edit_context = ["Update context and unassessed titles. Existing rubrics stay fixed.", z.strictObject({ revision, node, ...base })];
+  tools.edit_context = ["Edit page text. A title can change only before the first recorded attempt. Pass criteria stay fixed.", z.strictObject({ revision, node, ...base })];
   tools.connect_nodes = ["Link related nodes or declare prerequisite objectives.", z.strictObject({
     revision, from: node, to: node, type: z.enum(["requires", "related"]),
   })];

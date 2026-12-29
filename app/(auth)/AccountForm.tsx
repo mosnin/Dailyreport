@@ -1,5 +1,7 @@
 "use client";
 
+import { Input, Form } from "@/components/ui/fields";
+import { Pressable } from "@/components/ui/button";
 import {
   useEffect,
   useState,
@@ -7,8 +9,9 @@ import {
   type FormEvent,
 } from "react";
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight } from "@/components/icons";
 import { authClient, signOut } from "@/lib/auth-client";
+import { installed, signedIn } from "@/lib/app-launch";
 import { PasswordField } from "@/components/account/PasswordField";
 
 // A fragment on a protected curriculum link never reaches the server.
@@ -18,7 +21,7 @@ function listenForView(update: () => void) {
 }
 function curriculumView() {
   const hash = window.location.hash;
-  return /^#(table|pages|tree|mermaid|mastery|graph|curricula|analytics|evidence|agents)$/.test(
+  return /^#(table|pages|tree|mermaid|mastery|graph|curricula|analytics|evidence|review|agents)$/.test(
     hash,
   )
     ? hash
@@ -49,7 +52,8 @@ export function AccountForm({
   const [sent, setSent] = useState(false);
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [action, setAction] = useState<"send" | "submit" | null>(null);
+  const busy = action !== null;
   const [error, setError] = useState("");
   const [remaining, setRemaining] = useState(0);
   const password = method === "password" && !useCode;
@@ -61,7 +65,7 @@ export function AccountForm({
 
   async function send() {
     if (busy || remaining) return;
-    setBusy(true);
+    setAction("send");
     setError("");
     try {
       const result = await authClient.emailOtp.sendVerificationOtp({
@@ -74,7 +78,7 @@ export function AccountForm({
             ? "Wait a minute and try again."
             : method === "password"
               ? "Use your password to sign in."
-              : "Couldn’t send a code. Try again.",
+              : "We couldn’t send the code. Check your email address and try again.",
         );
         return;
       }
@@ -83,7 +87,7 @@ export function AccountForm({
     } catch {
       setError("Couldn’t reach Reports. Try again.");
     } finally {
-      setBusy(false);
+      setAction(null);
     }
   }
 
@@ -97,7 +101,10 @@ export function AccountForm({
       .toLowerCase();
     const display = signup && !sent ? String(form.get("name")).trim() : name;
     if (signup && !display.trim()) return setError("Enter your name.");
-    setBusy(true);
+    const unavailable = signup
+      ? "We couldn’t confirm your account. Try signing in before you register again."
+      : "We couldn’t sign you in. Try again in a moment.";
+    setAction("submit");
     setError("");
     try {
       const credentials = {
@@ -119,49 +126,57 @@ export function AccountForm({
           status === 429
             ? "Too many attempts. Wait a minute and try again."
             : status === 409 || (status && status >= 500)
-              ? "Couldn’t complete that request. Try again."
+              ? unavailable
               : !password
-                ? "That code is incorrect or expired."
+                ? "That code is incorrect or expired. Check the latest email or request a new code."
                 : signup
                   ? status === 422
-                    ? "This email already has an account. Sign in instead."
-                    : "Check your email and password."
+                    ? "If you already have an account, sign in with this email."
+                    : "Check your email address and use at least 8 characters for your password."
                   : "Incorrect email or password.",
         );
-        setBusy(false);
+        setAction(null);
         return;
       }
+      signedIn();
       window.location.replace(target);
     } catch {
-      setError("Couldn’t reach Reports. Try again.");
-      setBusy(false);
+      setError(unavailable);
+      setAction(null);
     }
+  }
+
+  function submitLabel() {
+    if (action === "send" && !sent) return "Sending code…";
+    if (action === "submit") return sent ? "Checking code…" : signup ? "Creating account…" : "Signing in…";
+    if (!password && !sent) return remaining ? "Send code in " + remaining + "s" : "Send code";
+    return signup ? "Create account" : "Sign in";
   }
 
   if (pending)
     return (
       <section className="accountCard">
-        <h1>Account linking pending</h1>
-        <button
+        <h1>We couldn’t open your account</h1>
+        <Pressable
           className="accountContinue"
           onClick={async () => {
-            if (await signOut()) window.location.replace("/");
+            if (await signOut()) window.location.replace(installed() ? "/sign-in" : "/");
           }}
         >
           Sign out
-        </button>
+        </Pressable>
       </section>
     );
   if (method === "unavailable")
     return (
       <section className="accountCard">
-        <h1>Sign-in is unavailable</h1>
-        <button
+        <h1>Sign-in is temporarily unavailable</h1>
+        <Pressable
           className="accountContinue"
           onClick={() => window.location.reload()}
         >
-          Retry
-        </button>
+          Try again
+        </Pressable>
       </section>
     );
 
@@ -175,12 +190,12 @@ export function AccountForm({
           Enter the 6-digit code sent to <strong>{email.trim()}</strong>.
         </p>
       )}
-      <form method="post" onSubmit={submit}>
+      <Form method="post" onSubmit={submit}>
         <fieldset disabled={busy || view === null}>
           {sent ? (
             <label>
               Sign-in code
-              <input
+              <Input
                 key="code"
                 name="code"
                 autoFocus
@@ -196,7 +211,7 @@ export function AccountForm({
               {signup && (
                 <label>
                   Name
-                  <input
+                  <Input
                     type="text"
                     name="name"
                     autoComplete="name"
@@ -209,7 +224,7 @@ export function AccountForm({
               )}
               <label>
                 Email address
-                <input
+                <Input
                   type="email"
                   name="email"
                   autoComplete={password ? "username" : "email"}
@@ -225,29 +240,19 @@ export function AccountForm({
             </>
           )}
           {error && <p role="alert">{error}</p>}
-          <button
+          <Pressable
             className="accountContinue"
             type="submit"
             disabled={!password && !sent && remaining > 0}
           >
-            {busy
-              ? "Please wait…"
-              : password
-                ? signup
-                  ? "Create account"
-                  : "Sign in"
-                : sent
-                  ? "Continue"
-                  : remaining
-                    ? "Send code in " + remaining + "s"
-                    : "Send code"}
+            {submitLabel()}
             <ArrowRight size={17} aria-hidden="true" />
-          </button>
+          </Pressable>
         </fieldset>
-      </form>
+      </Form>
       {sent ? (
         <footer>
-          <button
+          <Pressable
             disabled={busy}
             onClick={() => {
               setSent(false);
@@ -256,15 +261,15 @@ export function AccountForm({
             }}
           >
             Change email
-          </button>
-          <button disabled={busy || remaining > 0} onClick={send}>
-            {remaining ? "Resend in " + remaining + "s" : "Resend code"}
-          </button>
+          </Pressable>
+          <Pressable disabled={busy || remaining > 0} onClick={send}>
+            {action === "send" ? "Sending…" : remaining ? "Resend in " + remaining + "s" : "Resend code"}
+          </Pressable>
         </footer>
       ) : (
         <footer>
           {codes && !signup && method === "password" && (
-            <button
+            <Pressable
               className="w-full"
               disabled={busy}
               onClick={() => {
@@ -273,7 +278,7 @@ export function AccountForm({
               }}
             >
               {useCode ? "Use password" : "Use email code"}
-            </button>
+            </Pressable>
           )}
           {signup ? "Already have an account?" : "New to Reports?"}
           <Link

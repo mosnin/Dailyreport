@@ -1,3 +1,4 @@
+import { isDay } from "../lib/progress";
 import { requireOwner } from "./ownership";
 import { mutation, query, internalQuery, internalMutation } from "./_generated/server";
 import { v } from "convex/values";
@@ -6,12 +7,8 @@ import { v } from "convex/values";
 
 export const getAllProblems = query({
   args: { userId: v.id("users") },
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  handler: async (ctx, args): Promise<any[]> => {
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity) return [];
-    const user = await ctx.db.get(args.userId);
-    if (!user || user.authId !== identity.subject) return [];
+  handler: async (ctx, args) => {
+    await requireOwner(ctx, args.userId);
 
     const reports = await ctx.db
       .query("dailyReports")
@@ -31,25 +28,26 @@ export const getAllProblems = query({
 
     for (const report of reports) {
       const responses = report.responses as Record<string, unknown>;
-      if (!Array.isArray(responses?.problemsToSolve)) continue;
+      if (!isDay(report.date) || !Array.isArray(responses?.problemsToSolve)) continue;
 
       for (const p of responses.problemsToSolve as Array<{ title: string; solutions: string }>) {
-        if (!p.title?.trim()) continue;
+        if (typeof p?.title !== "string" || !p.title.trim()) continue;
+        const solution = typeof p.solutions === "string" ? p.solutions.trim() : "";
         const key = p.title.trim().toLowerCase();
 
         if (problemMap.has(key)) {
           const existing = problemMap.get(key)!;
           existing.lastSeen = report.date;
           existing.occurrences++;
-          if (p.solutions?.trim() && !existing.solutions.includes(p.solutions.trim())) {
-            existing.solutions.push(p.solutions.trim());
+          if (solution && !existing.solutions.includes(solution)) {
+            existing.solutions.push(solution);
           }
         } else {
           problemMap.set(key, {
             title: p.title.trim(),
             firstSeen: report.date,
             lastSeen: report.date,
-            solutions: p.solutions?.trim() ? [p.solutions.trim()] : [],
+            solutions: solution ? [solution] : [],
             occurrences: 1,
           });
         }
@@ -58,13 +56,13 @@ export const getAllProblems = query({
 
     const statuses = await ctx.db
       .query("problemStatuses")
-      .withIndex("by_user", (q: any) => q.eq("userId", args.userId))
+      .withIndex("by_user", (q) => q.eq("userId", args.userId))
       .collect();
 
-    const statusMap = new Map(statuses.map((s: any) => [s.problemTitle, s]));
+    const statusMap = new Map(statuses.map((s) => [s.problemTitle, s]));
 
     return Array.from(problemMap.values()).map((p) => {
-      const status = statusMap.get(p.title.toLowerCase()) as any;
+      const status = statusMap.get(p.title.toLowerCase());
       return {
         ...p,
         solvedManually: status?.solvedManually ?? null,
@@ -80,8 +78,7 @@ export const getAllProblems = query({
 
 export const getReportsForAnalysis = internalQuery({
   args: { userId: v.id("users") },
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  handler: async (ctx, args): Promise<any[]> => {
+  handler: async (ctx, args) => {
     const reports = await ctx.db
       .query("dailyReports")
       .withIndex("by_user_date", (q) => q.eq("userId", args.userId))
@@ -105,7 +102,7 @@ export const saveAnalysisResults = internalMutation({
         problemTitle: v.string(),
         aiResolved: v.boolean(),
         aiEvidence: v.string(),
-      })
+      }),
     ),
   },
   handler: async (ctx, args) => {
@@ -113,9 +110,7 @@ export const saveAnalysisResults = internalMutation({
       const key = result.problemTitle.trim().toLowerCase();
       const existing = await ctx.db
         .query("problemStatuses")
-        .withIndex("by_user_title", (q) =>
-          q.eq("userId", args.userId).eq("problemTitle", key)
-        )
+        .withIndex("by_user_title", (q) => q.eq("userId", args.userId).eq("problemTitle", key))
         .unique();
 
       if (existing) {
@@ -151,9 +146,7 @@ export const setProblemStatus = mutation({
     const key = args.problemTitle.trim().toLowerCase();
     const existing = await ctx.db
       .query("problemStatuses")
-      .withIndex("by_user_title", (q) =>
-        q.eq("userId", args.userId).eq("problemTitle", key)
-      )
+      .withIndex("by_user_title", (q) => q.eq("userId", args.userId).eq("problemTitle", key))
       .unique();
 
     if (existing) {
@@ -169,5 +162,24 @@ export const setProblemStatus = mutation({
         updatedAt: Date.now(),
       });
     }
+  },
+});
+
+export const solvedNotes = query({
+  args: { userId: v.id("users") },
+  handler: async (ctx, { userId }) => {
+    await requireOwner(ctx, userId);
+    const reports = await ctx.db
+      .query("dailyReports")
+      .withIndex("by_user_date", (q) => q.eq("userId", userId))
+      .order("desc")
+      .take(60);
+    return reports.flatMap((r) => {
+      const raw: unknown = r.responses?.problemsSolvedToday;
+      const notes = Array.isArray(raw)
+        ? raw.filter((t): t is string => typeof t === "string" && !!t.trim())
+        : [];
+      return isDay(r.date) && notes.length ? [{ date: r.date, notes }] : [];
+    });
   },
 });
