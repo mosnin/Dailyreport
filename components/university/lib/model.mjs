@@ -13,6 +13,19 @@ export const day = 86400000
 export const percent = (part, total) => (total ? Math.round((100 * part) / total) : 0)
 export const passed = (a) =>
   a.support === 'Independent' && criteria.every((k) => a.scores[k] >= 3)
+// A supported attempt records practice even with a perfect score. The
+// independent rubric and review rules still determine the mastery level.
+export function attemptGroup(a) {
+  if (a.review === 'reject') return 'Excluded'
+  if (a.support !== 'Independent') return 'Practice'
+  return passed(a) ? 'Passed' : 'Needs work'
+}
+export function attemptLabel(a) {
+  const group = attemptGroup(a)
+  if (group === 'Passed') return 'Independent pass'
+  if (group === 'Practice') return a.support === 'Guided' ? 'Guided practice' : 'Prompted practice'
+  return group
+}
 export const score = (a) =>
   Math.round((criteria.reduce((t, k) => t + a.scores[k], 0) * 100) / 16)
 export const defaultProfile = {

@@ -74,6 +74,33 @@ const sections = [
   ['Learning agents', Plug],
   ['Study queue', Clock],
 ]
+const firstSteps = {
+  curricula: ['What do you want to learn?', 'Choose a subject, build your own course or bring in a curriculum you’ve already started.'],
+  graph: ['Map your first subject', 'Start a curriculum to see how its topics connect. Select a point to open the lesson.'],
+  pages: ['Start your library', 'Each topic gets a page for reading, practice and your own notes. Choose a subject to begin.'],
+  table: ['Compare topics', 'Add a curriculum to compare mastery, attempts and assessment dates side by side.'],
+  analytics: ['See what you’ve mastered', 'Start a curriculum and score your first answer to see how you did on each criterion.'],
+  review: ['Nothing to review yet', 'Start a curriculum to get your first objective. As you practice, upcoming reviews appear here.'],
+}
+function FirstSubject({ page, mode, historical, latest, create, connect }) {
+  const [title, body] = firstSteps[page ? destinations[page] : modes[mode]]
+  const Icon = historical ? History : page ? sections[page][1] : tabs[mode][1]
+  return (
+    <div className="intro iq-first">
+      <span className="iq-mark"><Icon /></span>
+      <h2>{historical ? 'No curriculum at this revision' : title}</h2>
+      <p>{historical ? 'Choose a later version to see your work.' : body}</p>
+      {historical ? (
+        <Pressable className="outline" onClick={latest}>Return to latest</Pressable>
+      ) : (
+        <div className="row">
+          <Pressable className="primary" onClick={create}><Plus /> New curriculum</Pressable>
+          {page === 1 && <Pressable className="outline" onClick={connect}>Connect an agent</Pressable>}
+        </div>
+      )}
+    </div>
+  )
+}
 const headings = {
   create: 'New curriculum',
   review: 'Review evidence',
@@ -519,7 +546,7 @@ export default function Workspace({ preview = false, learningOrigin = '' }) {
     .filter(n => matchesReading(n, graph, query, historical))
     .slice(0, 60)
   const indexOnly = page === 0
-  const menuTitle = page ? sections[page][0] : root?.title || 'All fields'
+  const menuTitle = page ? sections[page][0] : root?.title || (graph.fields.length ? 'All fields' : mode ? tabs[mode][0] : 'Knowledge graph')
   const bottom = () => {
     setSelected('')
     setPanel(compact() || page ? '' : 'filters')
@@ -573,7 +600,7 @@ export default function Workspace({ preview = false, learningOrigin = '' }) {
     <div className="studio university" data-account="reports">
       <div role="region" aria-label="Learning tools" className={'mast' + (indexOnly ? '' : ' iq-toolbar')}>
         <div className="row headleft" data-picker="">
-          {indexOnly ? <Pressable className="workspace" aria-expanded={pop === 'fields'}
+          {indexOnly && !noData ? <Pressable className="workspace" aria-expanded={pop === 'fields'}
             aria-label={menuTitle + ', select a field'} onClick={() => toggle('fields')}>
             <span>{menuTitle}</span><ChevronDown />
           </Pressable> : <h1>{menuTitle}</h1>}
@@ -604,7 +631,7 @@ export default function Workspace({ preview = false, learningOrigin = '' }) {
                 <span>{name}</span>
               </Pressable>
             )
-            return i ? (
+            return i || noData ? (
               button
             ) : (
               <div className="viewChoice" data-picker="" key={name}>
@@ -718,35 +745,8 @@ export default function Workspace({ preview = false, learningOrigin = '' }) {
             </div>
           )}
           {noData && page !== 4 && page !== 3 ? (
-            <div className="intro iq-first">
-              <span className="iq-mark"><Library /></span>
-              <h1>{historical ? 'No curriculum at this revision' : 'What do you want to learn?'}</h1>
-              <p>
-                {historical
-                  ? 'Choose a later version to see your work.'
-                  : 'Choose a subject, build your own course or bring in a curriculum you’ve already started.'}
-              </p>
-              {historical ? (
-                <Pressable className="outline" onClick={() => historyAt(history.length)}>
-                  Return to latest
-                </Pressable>
-              ) : (
-                <>
-                  <div className="row">
-                    <Pressable className="primary" onClick={create}>
-                      <Plus />
-                      New curriculum
-                    </Pressable>
-                    <Pressable className="outline" onClick={() => go(4)}>
-                      Connect an agent
-                    </Pressable>
-                  </div>
-                  <a href="/explore#curricula">
-                    Explore a sample graph <SquareArrowOutUpRight />
-                  </a>
-                </>
-              )}
-            </div>
+            <FirstSubject page={page} mode={mode} historical={historical} create={create}
+              latest={() => historyAt(history.length)} connect={() => go(4)} />
           ) : (
             <>
               {page === 0 &&

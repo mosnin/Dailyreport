@@ -4,8 +4,22 @@ import { studyCase } from "../components/university/lib/studies.mjs";
 import { availablePrerequisite, studyDestinations, studyPlan } from "../components/university/lib/schedule.mjs";
 import { template as original, sample } from "../components/university/lib/examples.mjs";
 import { subjects, template, readingCopy } from "../components/university/lib/curriculum.mjs";
-import { analyze, day, replay } from "../components/university/lib/model.mjs";
+import { analyze, attemptGroup, attemptLabel, day, replay } from "../components/university/lib/model.mjs";
 import { finishStudy, reserveStudy, clearStudyDrafts, readStudy, saveStudy, studyKey } from "../lib/study-draft.ts";
+
+test("assisted practice stays separate from missed independent attempts throughout the workspace", () => {
+  const scores = { mechanism: 4, reasoning: 4, application: 4, limits: 4 };
+  for (const support of ["Guided", "Prompted"]) {
+    assert.equal(attemptGroup({ scores, support }), "Practice");
+    assert.equal(attemptLabel({ scores, support }), support + " practice");
+    assert.equal(attemptLabel({ scores, support, review: "reject" }), "Excluded");
+  }
+  const answer = { support: "Independent", scores };
+  assert.equal(attemptGroup(answer), "Passed");
+  assert.equal(attemptLabel(answer), "Independent pass");
+  assert.equal(attemptLabel({ ...answer, review: "reject" }), "Excluded");
+  assert.equal(attemptGroup({ ...answer, scores: { ...scores, limits: 2 } }), "Needs work");
+});
 
 test("every starter objective has a practice case, a checked reading, and its own task", () => {
   const tasks = new Set();

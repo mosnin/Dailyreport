@@ -19,7 +19,7 @@ import {
   ArrowRight,
 } from '@/components/icons'
 import { Bar, Status, useStudyClock, useLearningRequest, download } from './shared'
-import { criteria, passed, score, telemetry, diagram } from '../lib/model.mjs'
+import { criteria, attemptLabel, attemptGroup, score, telemetry, diagram } from '../lib/model.mjs'
 import { LineTrend, RadarComparison } from '@/components/charts/Charts'
 import { skills } from '../lib/skills.mjs'
 export function Attempt({ a, open = false }) {
@@ -31,11 +31,11 @@ export function Attempt({ a, open = false }) {
           {date(a.at)} · {a.method}
         </span>
         <b>
-          {a.review === 'reject' ? 'Excluded' : passed(a) ? 'Passed' : 'Not passed'} ·{' '}
+          {attemptLabel(a)} ·{' '}
           {score(a)}%
         </b>
       </DisclosureTitle>
-      <h4>{a.task}</h4>
+      <p className="attempt-task">{a.task}</p>
       <p>
         {a.support} · {a.transfer ? 'New application' : 'Standard task'} · {a.actor}
       </p>
@@ -220,7 +220,7 @@ export function Analytics({ state, root, roots, graph, pick, user, run, busy }) 
               <b>{m.attempts ? m.passes + ' / ' + m.attempts + ' passed' : '—'}</b>
             </div>
           ))}
-          <p>Passes require independent work. Guided attempts count toward the total.</p>
+          <p>Only independent work can pass. The total includes guided and prompted practice.</p>
         </article>
         <article>
           <h2>Reasoning profile</h2>
@@ -287,10 +287,10 @@ const changes = {
   edit: 'Page edited', link: 'Pages linked', profile: 'Preferences saved',
 }
 
-const reviewFilters = ['All', 'Passed', 'Not passed', 'Pending', 'Excluded']
+const reviewFilters = ['All', 'Passed', 'Needs work', 'Practice', 'Pending', 'Excluded']
   .map(value => ({ value, label: value }))
 
-export function Ledger({ root, state, user, graph, pick }) {
+export function Ledger({ root, state, user, graph, pick, historical, go, create }) {
   const { date } = useStudyClock()
   const [filter, set] = useState('All')
   const [limit, show] = useState(12)
@@ -301,14 +301,7 @@ export function Ledger({ root, state, user, graph, pick }) {
     .toReversed()
     .filter(a => !match || [graph.index.get(a.node)?.title, a.task, a.evidence, a.feedback, a.comment]
       .some(text => text?.toLowerCase().includes(match)))
-    .filter(
-      (a) =>
-        filter === 'All' ||
-        (filter === 'Excluded'
-          ? a.review === 'reject'
-          : a.review !== 'reject' &&
-            (filter === 'Passed' ? passed(a) : filter === 'Pending' ? !a.review : !passed(a))),
-    )
+    .filter(a => filter === 'All' || (filter === 'Pending' ? !a.review : attemptGroup(a) === filter))
   return (
     <div className="scroll ledger">
       <div className="iq-ledger-head">
@@ -316,20 +309,29 @@ export function Ledger({ root, state, user, graph, pick }) {
         {user && <Pressable onClick={() => record.current?.focus()}><ShieldCheck /> Signed record</Pressable>}
       </div>
       <Input type="search" className="field" aria-label="Search evidence"
-        placeholder="Search topics, answers or feedback" value={search}
+        placeholder="Topic, answer or feedback" value={search}
         onChange={event => { find(event.target.value); show(12) }} />
       <Segments label="Filter evidence" value={filter} options={reviewFilters}
         onChange={key => { set(key); show(12) }} />
       {!list.length && (filter !== 'All' || match ? <div className="iq-table-empty">
         No matching attempts
         <Pressable className="outline" onClick={() => { find(''); set('All'); show(12) }}>Clear filters</Pressable>
-      </div> : <p>{user ? 'Save an answer and its scores to start your learning record.' : 'No attempts in this version.'}</p>)}
+      </div> : user && !historical ? (
+        <div className="iq-table-empty">
+          <p>Save an answer and its scores to start your learning record.</p>
+          {graph.fields.length ? (
+            <Pressable className="outline" onClick={() => go(1)}>Choose a lesson <ArrowRight /></Pressable>
+          ) : <Pressable className="outline" onClick={create}>New curriculum</Pressable>}
+        </div>
+      ) : <p>No attempts in this version.</p>)}
       {list.slice(0, limit).map((a) => (
         <article key={a.id}>
-          <Pressable className="textLink" onClick={() => pick(graph.index.get(a.node), a.id)}>
-            {graph.index.get(a.node).title}
-            <ArrowUpRight />
-          </Pressable>
+          <h3>
+            <Pressable className="textLink" onClick={() => pick(graph.index.get(a.node), a.id)}>
+              {graph.index.get(a.node).title}
+              <ArrowUpRight />
+            </Pressable>
+          </h3>
           <Attempt a={a} />
         </article>
       ))}

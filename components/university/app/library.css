@@ -40,11 +40,9 @@
   }
   .iq-first .iq-mark { margin:0 auto 22px; width:56px; height:56px; }
   .iq-first .iq-mark svg { width:28px; height:28px; }
-  .iq-first.intro h1 { font-size:clamp(24px,2.2vw,30px); line-height:1.2; font-weight:540; letter-spacing:-.045em; }
+  .iq-first.intro :is(h1,h2) { font-size:clamp(24px,2.2vw,30px); line-height:1.2; font-weight:540; letter-spacing:-.045em; }
   .iq-first.intro p { font-size:14px; line-height:1.65; margin:14px auto 20px; color:var(--dim); }
   .iq-first.intro .row { flex-wrap:wrap; justify-content:center; }
-  .iq-first.intro a { margin:20px auto 0; color:var(--dim); }
-  .iq-first.intro a:hover { color:var(--paper); }
 
   .iq-library, .iq-reader {
     flex:1; min-height:0; min-width:0; padding:10px max(var(--gutter),calc((100% - var(--measure))/2)) 80px;

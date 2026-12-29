@@ -6,7 +6,7 @@ import { useStudyClock } from './shared'
 import { practiceKey } from './Practice'
 import { parsePage } from '../lib/import.mjs'
 import { subjects, template } from '../lib/curriculum.mjs'
-import { methods, criteria } from '../lib/model.mjs'
+import { methods, criteria, attemptLabel } from '../lib/model.mjs'
 const names = ['Field', 'Phase', 'System', 'Subsystem', 'Objective']
 const examples = ['Ecology', 'Energy in ecosystems', 'Food webs', 'Primary production', 'Explain the effect of lower light on biomass']
 const prompts = [
@@ -174,7 +174,6 @@ export function Assess({ n, busy, run, write, user, exercise }) {
     method:saved?.method || 'Retrieval', support:exercise.supported ? 'Guided' : saved?.support } : saved || {}
   const [preview, setPreview] = useState(() => seed)
   const scored = criteria.every(k => ratings[Number(preview[k])] && preview[k] !== '')
-  const pass = preview.support === 'Independent' && criteria.every(k => Number(preview[k]) >= 3)
 
   function remember(e) {
     const values = Object.fromEntries(new FormData(e.currentTarget))
@@ -229,8 +228,7 @@ export function Assess({ n, busy, run, write, user, exercise }) {
           {ratings.map((v,i) => <option key={i} value={i}>{i} · {v}</option>)}
         </Picker>
       </div>)}
-      {scored && preview.support && <p className="iq-score-preview" role="status">{pass ? 'Independent pass' :
-        preview.support === 'Independent' ? 'More practice needed' : 'Practice with support'} · {criteria.reduce((sum,k) => sum+Number(preview[k]),0)} / 16</p>}
+      {scored && preview.support && <p className="iq-score-preview" role="status">{attemptLabel({ support: preview.support, scores: preview })} · {criteria.reduce((sum,k) => sum+Number(preview[k]),0)} / 16</p>}
     </fieldset>
     <label>Did you apply the idea in a new situation?
       <Picker name="transfer" required defaultValue={seed.transfer || ''}><option disabled value="">Choose</option>

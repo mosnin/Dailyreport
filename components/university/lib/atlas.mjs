@@ -1,6 +1,6 @@
 // Project a reviewed curriculum onto Orbit's library and Graph lab layouts.
 // Nodes here are disposable copies. D3 mutates them, never the signed source.
-import { colors, states, passed } from './model.mjs'
+import { colors, states, passed, attemptLabel } from './model.mjs'
 import { embed } from './lab/terrain.js'
 export const layouts = [
   'Clusters',
@@ -109,13 +109,7 @@ export function atlas(graph, state, root, opt = defaults, dayAt = utcDay) {
     const owner = n.path[0]
     const group = fieldColor(graph, owner)
     const grade = attempt ? attemptLevel(attempt, n) : n.level
-    const result = attempt
-      ? attempt.review === 'reject'
-        ? 'Excluded'
-        : passed(attempt)
-          ? 'Passed'
-          : 'Not passed'
-      : undefined
+    const result = attempt ? attemptLabel(attempt) : undefined
     const parent = byId.get(attempt ? n.id : n.parent)
     const geo = position(n.context) || parent?.geo
     const node = {
