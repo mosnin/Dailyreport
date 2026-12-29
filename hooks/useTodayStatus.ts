@@ -3,6 +3,7 @@
 import { useQuery } from "@/lib/report-hooks";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
+import { hasReflection } from "@/lib/progress";
 import { todayString } from "@/lib/utils";
 
 const AFFIRMATION_GOAL = 5;
@@ -31,7 +32,7 @@ export function useTodayStatus(userId: Id<"users"> | null) {
   const vizCompleted = viz?.completedIndexes?.length ?? 0;
   const vizTotal = viz?.scenarios?.length ?? 0;
 
-  const reportDone = todayReport != null;
+  const reportDone = hasReflection(todayReport?.responses);
   const affirmDone = rounds >= AFFIRMATION_GOAL;
   const vizDone = vizCompleted > 0 && vizCompleted >= vizTotal;
   const totalDone = (reportDone ? 1 : 0) + (affirmDone ? 1 : 0) + (vizDone ? 1 : 0);

@@ -3,18 +3,21 @@
 import Link from "next/link";
 import { useState, type ReactElement } from "react";
 import { format, parseISO, subDays } from "date-fns";
+import type { Progress } from "@/lib/progress";
+import { Meter } from "@/components/charts/Meter";
 import { Picker } from "@/components/ui/fields";
 import { BentoCard } from "@/components/bento/BentoCard";
 import { ScoreRing } from "@/components/bento/ScoreRing";
 import { LineTrend } from "@/components/charts/Charts";
 import {
   ArrowRight, ArrowUpRight, BookOpen, CalendarDays, Check, CircleCheck, EditBook, Flag, Library,
-  LineChart, NotebookPen, PenLine, SlidersHorizontal,
+  LineChart, Medal, NotebookPen, PenLine, SlidersHorizontal,
 } from "@/components/icons";
 import type { Item } from "@/lib/desk";
 import { todayString } from "@/lib/utils";
 
 type Props = {
+  progress?: Progress | null;
   items:Item[];
   areas:string[];
   focus?:string;
@@ -151,7 +154,7 @@ function TrackerTrend({ items, demo, date, done, due }: Pick<Props,"items"|"demo
   </BentoCard>;
 }
 
-export function Overview({ items, areas, focus, demo, credit, streak, done, due, reportDone }: Props) {
+export function Overview({ progress, items, areas, focus, demo, credit, streak, done, due, reportDone }: Props) {
   const date = demo ? parseISO("2026-10-16") : parseISO(todayString());
   const report = items.find(i => i.group === "Report");
   const practice = items.find(i => i.group === "Practice");
@@ -167,7 +170,23 @@ export function Overview({ items, areas, focus, demo, credit, streak, done, due,
     );
   }
   const metrics = <BentoCard key="recap" className="rq-recap">
-    <div className="rq-section-head"><h2><CircleCheck />At a glance</h2></div>
+    <div className="rq-section-head">
+      {demo ? <h2><CircleCheck />At a glance</h2> : <>
+        <h2><Medal />Progress</h2>
+        <Link className="rq-text-link" href="/progress">View progress<ArrowRight /></Link>
+      </>}
+    </div>
+    {!demo && progress?.learning && <Link href="/progress" className="rq-level">
+      <div>
+        <strong>Level {progress.level}</strong>
+        <span>{progress.remaining} XP to level {progress.level + 1}</span>
+      </div>
+      <Meter label="Progress to the next level" value={progress.within} />
+      <div>
+        <span>{progress.active.current ? progress.active.current + (progress.active.current === 1 ? " active day" : " days in a row") : "Start a streak"}</span>
+        <span>{progress.unlocked} of {progress.badges.length} badges</span>
+      </div>
+    </Link>}
     {report && <Link href={demo ? "#example-report" : "/calendar"}>
       <CalendarDays /><span>Report streak</span><strong>{streak} {streak === 1 ? "day" : "days"}</strong><ArrowUpRight />
     </Link>}

@@ -6,11 +6,11 @@ import { useQuery, useMutation, useAction } from "@/lib/report-hooks";
 import { api } from "@/convex/_generated/api";
 import { useConvexUser } from "@/hooks/useConvexUser";
 import { format, subDays } from "date-fns";
-import { useTodayStatus } from "@/hooks/useTodayStatus";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn, todayString } from "@/lib/utils";
 import { BentoCard } from "@/components/bento/BentoCard";
 import { Workspace, type Item } from "@/components/workspace/Workspace";
+import { useProgress } from "@/hooks/useProgress";
 import { useLearningFields } from "@/hooks/useLearningFields";
 import { learningItems } from "@/components/workspace/learning";
 import { trackerColor } from "@/lib/trackers";
@@ -28,11 +28,10 @@ export default function TodayPage() {
     api.reports.getCalendarData,
     convexUserId ? { userId: convexUserId, year: day.getFullYear(), month: day.getMonth() } : "skip",
   );
-  const start = subDays(day,6);
-  const priorMonth=useQuery(api.reports.getCalendarData,
-    convexUserId && start.getMonth()!==day.getMonth()?{userId:convexUserId,year:start.getFullYear(),month:start.getMonth()}:"skip");
   const recent = useQuery(api.trackers.getSeries, convexUserId ? { userId: convexUserId, days: 14 } : "skip");
-  const fields = useLearningFields(account?.id);
+  const { progress, retry } = useProgress(account?.id);
+  const fallback = useLearningFields(progress === null ? account?.id : undefined);
+  const fields = progress ? progress.learning?.fields ?? null : fallback;
   const checklist = useQuery(
     api.trackers.getTodayChecklist,
     convexUserId ? { userId: convexUserId, date: today } : "skip",
@@ -46,7 +45,8 @@ export default function TodayPage() {
     convexUserId ? { userId: convexUserId, date: today } : "skip",
   );
   const runCoach = useAction(api.trackerAI.coach);
-  const todayStatus = useTodayStatus(convexUserId);
+  const fallbackStats = useQuery(api.users.getStats,
+    convexUserId && progress === null ? {userId:convexUserId,clientDate:today} : "skip");
   const rituals = useQuery(api.rituals.list, convexUserId ? { userId: convexUserId } : "skip") ?? [];
   const ritualLog = useQuery(
     api.rituals.getLog,
@@ -81,15 +81,18 @@ export default function TodayPage() {
 
   const trackers = overview?.trackers ?? [];
   const completedIds: string[] = ritualLog?.completedIds ?? [];
-  const { reportDone, streak } = todayStatus;
-  const entries = {...priorMonth?.daily,...week?.daily} as Record<string, boolean>;
+  const streak = progress?.reports.current ?? fallbackStats?.streak ?? 0;
+  const entries:Record<string,boolean> = progress
+    ? Object.fromEntries(progress.days.map(d => [d.date, d.report]))
+    : week?.daily ?? {};
+  const reportDone = !!entries[today];
   const items: Item[] = [
     {
       id: "report",
       label: "Daily report",
       group: "Report",
       score: null,
-      samples: week
+      samples: progress || week
         ? Array.from({ length: 7 }, (_, idx) =>
             entries[format(subDays(day, 6 - idx), "yyyy-MM-dd")] ? 100 : null,
           )
@@ -166,6 +169,7 @@ export default function TodayPage() {
       )}
       credit={overview?.hasScored ? overview.credit : null}
       reportDone={reportDone}
+      progress={progress}
       streak={streak}
     >
       {(coach || brief?.content || (coach === null && overview?.hasScored)) && (
@@ -218,7 +222,7 @@ export default function TodayPage() {
                     key={r._id}
                     aria-pressed={done}
                     onClick={() =>
-                      toggleRitual({ userId: convexUserId, date: today, ritualId: r._id }).catch(() =>
+                      toggleRitual({ userId: convexUserId, date: today, ritualId: r._id }).then(retry).catch(() =>
                         toast.error("Could not update that ritual."),
                       )
                     }

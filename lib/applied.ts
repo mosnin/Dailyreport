@@ -6,7 +6,7 @@ import { SignJWT } from "jose";
 export const learnOrigin = new URL(process.env.APPLIED_URL || "https://applied-iq.vercel.app").origin;
 const digest = (value: string) => createHash("sha256").update(value).digest("hex");
 
-export async function learningRequest(userId: string, resource: string, data?: unknown) {
+export async function learningRequest(userId: string, resource: string, data?: unknown, timeout = 26000) {
   const body = JSON.stringify({ resource, data });
   const privateKey = createPrivateKey({
     key: Buffer.from(process.env.APPLIED_ISSUER_KEY!, "base64"),
@@ -28,6 +28,6 @@ export async function learningRequest(userId: string, resource: string, data?: u
     headers: { "Content-Type": "application/json", Authorization: "Bearer " + assertion },
     redirect: "error",
     cache: "no-store",
-    signal: AbortSignal.timeout(26000),
+    signal: AbortSignal.timeout(timeout),
   });
 }

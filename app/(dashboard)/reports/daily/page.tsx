@@ -7,8 +7,8 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useQuery } from "@/lib/report-hooks";
 import { api } from "@/convex/_generated/api";
+import { hasReflection } from "@/lib/progress";
 import { useConvexUser } from "@/hooks/useConvexUser";
-import { useTodayStatus } from "@/hooks/useTodayStatus";
 import { DailyReportForm } from "@/components/reports/DailyReportForm";
 import { format, isValid, parseISO, subDays, addDays } from "date-fns";
 import { todayString } from "@/lib/utils";
@@ -26,8 +26,9 @@ function DailyReportContent() {
   const search = useSearchParams();
   const router = useRouter();
   const { convexUserId, isLoading } = useConvexUser();
-  const { streak } = useTodayStatus(convexUserId);
   const today = todayString();
+  const stats = useQuery(api.users.getStats, convexUserId ? {userId:convexUserId,clientDate:today} : "skip");
+  const streak = stats?.streak;
   const selected = search.get("date") || "";
   const date =
     /^\d{4}-\d{2}-\d{2}$/.test(selected) && selected <= today && isValid(parseISO(selected))
@@ -48,7 +49,7 @@ function DailyReportContent() {
       <header>
         <div>
           <span>
-            Daily report {existing ? " · Saved" : ""}
+            Daily report {hasReflection(existing?.responses) ? " · Saved" : ""}
             {streak ? " · " + streak + " day streak" : ""}
           </span>
           <h1>

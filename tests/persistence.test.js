@@ -233,3 +233,60 @@ describe("Applied IQ study notes", () => {
     expect(a.items.concat(b.items).map(t => t._id)).toEqual(ids);
   });
 });
+
+describe("Progress across Reports and Applied IQ", () => {
+  it("projects only the signed-in owner's activity, including sparse older dates", async () => {
+    const {readHistory, shiftDay} = await import("../lib/progress");
+    const {owner, other, store, userId, peerId} = await fixture();
+    const dates = [-600, -91, -90, 0, 1].map(n => shiftDay(date, n));
+    for (const day of dates) await owner.mutation(api.reports.submitDaily, { userId, date:day, responses:entry });
+    await other.mutation(api.reports.submitDaily, { userId:peerId, date:"2026-09-14", responses:entry });
+    await store.run(async ctx => {
+      await ctx.db.insert("dailyReports", {userId, date:"2026-09-13", responses:{problemsToSolve:["private"]}, submittedAt:Date.now()});
+      await ctx.db.insert("ritualLogs", {userId, date, completedIds:["private ritual"]});
+      for (const minutes of [30,12]) await ctx.db.insert("educationLogs", {
+        userId, date, minutes, skill:"Private topic", whatLearned:"Private note", createdAt:Date.now()
+      });
+    });
+    const trackerId = await owner.mutation(api.trackers.create, {
+      userId, name:"Private", color:"blue", cadence:"daily",
+      fields:[{ key:"value", label:"Count", type:"number", target:5, weight:1, direction:"higher" }],
+    });
+    await owner.mutation(api.trackers.logEntry, {userId,trackerId,date,values:{value:0}});
+    const stats = await owner.query(api.users.getStats, {userId, clientDate:date});
+    expect(stats.streak).toEqual(1);
+    expect(stats.totalDailyReports).toEqual(4);
+    const month = await owner.query(api.reports.getCalendarData,{userId,year:2026,month:8});
+    expect(month.daily["2026-09-13"]).toBeUndefined();
+    const timeline = await readHistory(date, through=>owner.query(api.analytics.activity,{userId,through}));
+    expect(timeline).toEqual(dates.slice(0,-1).map(d=>({
+      date:d, report:true, minutes:d === date ? 42 : 0, trackers:d === date ? 1 : 0, practice:d === date,
+    })));
+    await expect(other.query(api.analytics.activity,{userId,through:date})).rejects.toThrow();
+    await expect(store.query(api.analytics.activity,{userId,through:date})).rejects.toThrow();
+    await expect(owner.query(api.analytics.activity,{userId,through:"2026-11-31"})).rejects.toThrow();
+  });
+
+  it("credits accepted assessments in local time without sending evidence or private tasks", async () => {
+    const {learningProgress} = await import("../lib/learning-progress");
+    const now = Date.now(), at = Date.parse("2026-09-15T01:30:00Z");
+    const answer = {node:"a", scores:{mechanism:4, reasoning:4, application:4, limits:4}, support:"Independent",
+      evidence:"Private evidence", task:"Private task"};
+    const events = [
+      {at:at-900000000,kind:"add",data:{nodes:[{id:"f",type:"field",title:"Physics"},
+        {id:"a",type:"objective",title:"Private objective",parent:"f"}]}},
+      {at:at-691200000,kind:"assess",id:"before",data:answer},
+      {at,kind:"assess",id:"again",data:{...answer,transfer:true,task:"Other",evidence:"Response"}},
+      {at:at+1,kind:"review",data:{attempt:"again",decision:"accept"}},
+      {at:at+2,kind:"assess",id:"void",data:answer},
+      {at:at+3,kind:"review",data:{attempt:"void",decision:"reject"}},
+      {at:now+1,kind:"assess",id:"future",data:answer},
+    ];
+    const result = learningProgress({events},"America/New_York", now);
+    expect(result).toEqual({
+      days:[{date:"2026-09-06",attempts:1,passes:1},{date:"2026-09-14",attempts:1,passes:1}],
+      mastered:1,demonstrated:1,fields:[{id:"f",title:"Physics",complete:1,total:1,level:4}],
+    });
+    expect(learningProgress({events:events.slice(0,3)},"UTC",now).demonstrated).toEqual(0);
+  });
+});

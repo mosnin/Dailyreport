@@ -1,3 +1,4 @@
+import { hasReflection } from "../lib/progress";
 import { requireOwner } from "./ownership";
 import type { MutationCtx } from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
@@ -180,7 +181,7 @@ export const getCalendarData = query({
 
     const dailyMap: Record<string, boolean> = {};
     for (const r of dailyReports) {
-      dailyMap[r.date] = true;
+      if (hasReflection(r.responses)) dailyMap[r.date] = true;
     }
 
     const weeklyMap: Record<string, boolean> = {};
@@ -291,7 +292,7 @@ export const getYearSubmissions = query({
       )
       .collect();
 
-    return reports.map((r) => r.date);
+    return reports.filter(r => hasReflection(r.responses)).map((r) => r.date);
   },
 });
 

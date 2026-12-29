@@ -401,6 +401,7 @@
 .reflection-editor :is(.journal-extra,.journal-prompt) button[aria-pressed=false] { color:#aaa; border-color:#393939; }
 .journal-actions { grid-area:actions; gap:8px; }
 .journal-actions :is(.rq-button,.q-layout) { height:41px; padding-inline:18px; border-radius:9px; }
+.journal-actions [data-saved=true]:disabled { opacity:1; color:var(--ivory) !important; background:#1e201a; border:1px solid #34362d; }
 .journal-state { font-size:13px; color:#aaa; display:flex; align-items:center; }
 .journal-jump { max-width:740px; margin:0 auto 16px; font-size:13px; color:#a7a8a5; }
 .journal-jump [role=group] { justify-content:flex-start; gap:6px; margin-top:10px; }

@@ -7,6 +7,7 @@ Reports brings daily reflections, progress trackers and the Applied IQ curriculu
 | [Welcome](https://www.reports.quest/welcome) | See how a daily report, a tracker and an assessment work together. |
 | [Today](https://www.reports.quest/today) | Review the day, see scores and open a curriculum. |
 | [Daily report](https://www.reports.quest/reports/daily) | Write a reflection and tomorrow’s plan. Add questions or use the two essentials. |
+| [Progress](https://www.reports.quest/progress) | Compare activity over time, see streaks and check the criteria for each badge. |
 | [Calendar](https://www.reports.quest/calendar) | Reopen or edit a saved day. |
 | [Weekly report](https://www.reports.quest/reports/weekly) | Review the week starting Monday. |
 | [Trackers](https://www.reports.quest/trackers) | Create measurable daily or weekly goals and preview their scoring. |

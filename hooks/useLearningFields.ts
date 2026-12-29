@@ -16,7 +16,7 @@ export function useLearningFields(owner: string | undefined) {
       const controller = new AbortController();
       pending = controller;
       try {
-        const res = await fetch("/api/learning/summary", { cache: "no-store", signal: controller.signal });
+        const res = await fetch("/api/learning/summary", { cache: "no-store", headers: { "X-Reports-Account": current }, signal: controller.signal });
         if (!res.ok) throw Error();
         const data = await res.json();
         if (!Array.isArray(data.fields)) throw Error();

@@ -22,7 +22,10 @@ import { MapPlot } from "./Map";
 import { SlidersHorizontal, X, ArrowUp, ArrowDown, LayoutGrid, Network, ListChecks, ArrowUpRight } from "@/components/icons";
 
 export type { Item } from "@/lib/desk";
+import type { Progress } from "@/lib/progress";
+
 export type DeskProps = {
+  progress?: Progress | null;
   name: string;
   storage: string;
   items: Item[];
@@ -221,6 +224,7 @@ export function Workspace({
   reportDone,
   streak,
   credit,
+  progress,
   children,
   demo = false,
 }: DeskProps) {
@@ -307,7 +311,7 @@ export function Workspace({
         }} />
         {!demo && <a className="rq-text-link" href="/reports/weekly">Weekly review<ArrowUpRight /></a>}
       </div>
-      {view === "Overview" ? <Overview items={visible} areas={categories.filter(g => !items.some(i => i.group === g) || visible.some(i => i.group === g))} demo={demo} done={done}
+      {view === "Overview" ? <Overview progress={progress} items={visible} areas={categories.filter(g => !items.some(i => i.group === g) || visible.some(i => i.group === g))} demo={demo} done={done}
         due={due} credit={credit} focus={active} streak={streak} reportDone={reportDone} /> : (
       <section className="q-overview">
         <BentoCard className="!p-0 q-map-card">

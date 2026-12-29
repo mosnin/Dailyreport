@@ -34,3 +34,13 @@ Use `useConvexUser` and the hooks in `lib/report-hooks.tsx` for the current acco
 Drafts for new reports persist on the device, scoped by account and date. Unsubmitted changes to a saved report stay in the tab. Compare revisions before saving and preserve a recoverable local edit when an agent or another tab changes the record.
 
 A learning note uses the stable topic ID and the owner's Reports study log. Notes and self-ratings never promote a learner. The separate learning service stores the signed assessment history. The sync script only refreshes shared learning content, Orbit helpers and third-party notices. Check the manifest with `node scripts/sync-university.mjs --verify`.
+
+## Progress
+
+`/progress` draws from the signed-in account’s reports, tracker entries, practice, study sessions and Applied IQ assessments. The authenticated, uncached `/api/progress` projection returns activity counts, dates and field summaries. It never returns journal text, the user’s answers or credentials. Pages recheck ownership on every request. If the learning service cannot answer, Reports still shows its own history and withholds combined levels, badges and streaks until the service reconnects.
+
+Each day can contribute up to 40 XP. A daily report, a study session with minutes, and an assessment each earn 10. A tracker entry and a completed practice each earn 5. Each category counts once per local calendar day. The current streak includes yesterday until today ends. A level takes 100 XP. Edits recalculate the totals from saved work. No separate points ledger or migration is needed.
+
+Assessment results still follow the Applied IQ rubric. Accepted transfer evidence requires two independent passes at least seven days apart, on different tasks with different evidence. Activity, self-ratings, notes, attendance and XP cannot grant mastery.
+
+Run `npm test` for DST, replay, inactivity, badge thresholds, period boundaries, transfer decisions, owner checks and history across sparse windows.

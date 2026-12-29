@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { getFunctionName, type FunctionReference } from "convex/server";
 import { after } from "next/server";
+import { readHistory, type ActivityPage } from "../progress";
 import { allowed, modules } from "./functions";
 import type { Identity } from "./identity";
 import { type Records, type Rule, mutate, query, valid } from "./records";
@@ -165,6 +166,14 @@ export function queries(subject: string, calls: Call[]) {
       calls.map((call) => invoke(records, subject, call, "query", [])),
     ),
   );
+}
+// All windows share one consistent snapshot of this account. This operation
+// is server-only, so clients cannot select another user's progress by ID.
+export function activityHistory(subject: string, userId: string, today: string) {
+  return query(records => readHistory(today, async through => {
+    const args = { userId, through };
+    return await invoke(records, subject, { name: "analytics:activity", args }, "query", [], true) as ActivityPage;
+  }));
 }
 export function write(
   subject: string,

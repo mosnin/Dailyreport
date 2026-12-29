@@ -17,7 +17,7 @@ export function DialogHeader({ className, ...props }: ComponentProps<"div">) {
 export function DialogContent({ children, showCloseButton = true, className, ...props }:
   DialogProps & { showCloseButton?: boolean }) {
   return (
-    <KumoDialog {...props} className={cn("rq-dialog grid gap-4", className)}>
+    <KumoDialog {...props} className={cn("rq-dialog grid gap-4 p-5 sm:p-6", className)}>
       {children}
       {showCloseButton && (
         <KumoDialog.Close className="rq-close" aria-label="Close"><X /></KumoDialog.Close>

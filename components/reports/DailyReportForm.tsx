@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { Input, Form, Textarea } from "@/components/ui/fields";
 import { Collapsible } from "@cloudflare/kumo/primitives/collapsible";
 import { Segments } from "@/components/ui/segments";
@@ -10,6 +11,7 @@ import { useReportDraft, clearDraft } from "./ReportDraft";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { toast } from "@/components/ui/notifications";
+import { hasReflection, rewards } from "@/lib/progress";
 import { todayString } from "@/lib/utils";
 import {
   type AppIcon, Plus, Trash2, CheckCircle, XCircle, Check, ArrowRight, ChevronDown,
@@ -211,6 +213,7 @@ export function DailyReportForm({
   // Keep the user's draft mounted while an agent or a different browser saves.
   const changed = !saving && submittedAt !== null && (revision === null || submittedAt > revision);
   const [status, setStatus] = useState<"idle" | "saved" | "failed" | "edited">("idle");
+  const [earned, setEarned] = useState(false);
   const [reviewText, setReviewText] = useState("");
   const version = useRef(0);
   const writing = useRef(false);
@@ -241,6 +244,7 @@ export function DailyReportForm({
     }
     if (request !== version.current) return;
     clearDraft(draftKey);
+    setEarned(!hasReflection(initialResponses) && revision === submittedAt && reportDate <= todayString());
     setStatus("saved");
     setReviewText("");
     onSuccess?.();
@@ -295,6 +299,7 @@ export function DailyReportForm({
         onDirty={dirty}
         dirty={status === "edited" || status === "failed"}
         saved={status === "saved"}
+        earned={earned}
       />
       {status === "failed" && !changed && (
         <p role="alert" className="mt-4 text-sm text-neutral-300">
@@ -303,7 +308,10 @@ export function DailyReportForm({
       )}
       {status === "saved" && !changed && (
         <section className="saveReceipt">
-          <p role="status">Report saved · {reportDate}</p>
+          <div className="rq-section-head">
+            <p role="status">Report saved · {reportDate}{earned && <strong className="ml-2 text-primary">+{rewards.report} XP</strong>}</p>
+            <Link className="rq-text-link" href="/progress">View progress<ArrowRight /></Link>
+          </div>
           {reviewText && (
             <SavedReflection key={revision} userId={userId} date={reportDate} reportText={reviewText} />
           )}
@@ -321,6 +329,7 @@ function focusQuestion(root: HTMLDivElement | null) {
 export function ReportEditor({
   onDirty,
   saved = false,
+  earned = false,
   dirty = false,
   initialResponses,
   draftKey,
@@ -338,6 +347,7 @@ export function ReportEditor({
   save: (r: DailyReportResponses) => void;
   onDirty?: () => void;
   saved?: boolean;
+  earned?: boolean;
   dirty?: boolean;
   preview?: boolean;
 }) {
@@ -766,7 +776,7 @@ export function ReportEditor({
       move(sections[index + 1].id);
       return;
     }
-    if (changed) return;
+    if (changed || saved) return;
     const missing = !r.dayActivity.trim() ? "1" : !r.tomorrowPlan.trim() ? "7" : "";
     if (missing) {
       toast.error(missing === "1" ? "Add a note about your day." : "Add tomorrow’s plan.");
@@ -861,7 +871,7 @@ export function ReportEditor({
                     : <span>{count} of {sections.length} answered</span>}
                 </div>
               )}
-              <Button type="submit" disabled={saving || (changed && (!options.focus || last))}>
+              <Button type="submit" disabled={saving || ((saved || changed) && (!options.focus || last))} data-saved={saved && !changed && (!options.focus || last)}>
                 {options.focus && !last
                   ? <>Next <ArrowRight size={15} /></>
                   : changed
@@ -870,9 +880,11 @@ export function ReportEditor({
                       ? "Saving…"
                       : preview
                         ? "Preview report"
-                        : initialResponses || saved
-                          ? "Update report"
-                          : "Save report"}
+                        : saved
+                          ? <><Check size={15} />Saved{earned ? " · +" + rewards.report + " XP" : ""}</>
+                          : initialResponses
+                            ? "Update report"
+                            : "Save report"}
               </Button>
             </div>
           </div>

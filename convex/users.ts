@@ -1,6 +1,7 @@
 import { mutation, query, internalQuery, internalMutation, env } from "./_generated/server";
 import { v } from "convex/values";
 import { components } from "./_generated/api";
+import { hasReflection, streak } from "../lib/progress";
 import { authComponent, signInMethod } from "./auth";
 import { currentProfile, requireOwner } from "./ownership";
 
@@ -357,36 +358,17 @@ export const getStats = query({
       .withIndex("by_user_week", (q) => q.eq("userId", args.userId))
       .collect();
 
-    const dailyAccuracy =
-      daysSinceSignup > 0
-        ? Math.round((dailyReports.length / daysSinceSignup) * 100)
-        : 100;
-
-    const weeklyAccuracy =
-      weeksSinceSignup > 0
-        ? Math.round((weeklyReports.length / weeksSinceSignup) * 100)
-        : 100;
-
-    const submittedDates = new Set(dailyReports.map((r) => r.date));
-    let streak = 0;
-    // Use client-provided date to avoid UTC vs local timezone mismatch on streak calculation
-    const todayStr = args.clientDate ?? new Date().toISOString().split("T")[0];
-    for (let i = 0; i <= 365; i++) {
-      const [y, mo, d] = todayStr.split("-").map(Number);
-      const date = new Date(y, mo - 1, d - i);
-      const dateStr = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
-      if (submittedDates.has(dateStr)) {
-        streak++;
-      } else if (i > 0) {
-        break;
-      }
-    }
+    const today = args.clientDate ?? new Date().toISOString().slice(0,10);
+    const dates = [...new Set(dailyReports
+      .filter(r => r.date <= today && hasReflection(r.responses)).map(r => r.date))];
+    const dailyAccuracy = Math.round((dates.length / Math.max(1, daysSinceSignup + 1)) * 100);
+    const weeklyAccuracy = Math.round((weeklyReports.length / Math.max(1, weeksSinceSignup + 1)) * 100);
 
     return {
       dailyAccuracy: Math.min(dailyAccuracy, 100),
       weeklyAccuracy: Math.min(weeklyAccuracy, 100),
-      streak,
-      totalDailyReports: dailyReports.length,
+      streak: streak(dates, today).current,
+      totalDailyReports: dates.length,
       totalWeeklyReports: weeklyReports.length,
     };
   },

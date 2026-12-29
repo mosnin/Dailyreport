@@ -4,6 +4,7 @@ import * as affirmations from "../../convex/affirmations";
 import * as agentKeys from "../../convex/agentKeys";
 import * as ai from "../../convex/ai";
 import * as aiInternal from "../../convex/aiInternal";
+import * as analytics from "../../convex/analytics";
 import * as checklist from "../../convex/checklist";
 import * as dreams from "../../convex/dreams";
 import * as education from "../../convex/education";
@@ -32,6 +33,7 @@ export const modules = {
   agentKeys,
   ai,
   aiInternal,
+  analytics,
   checklist,
   dreams,
   education,

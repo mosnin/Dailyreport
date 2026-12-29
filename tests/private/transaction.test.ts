@@ -8,6 +8,7 @@ import { initialize, verifyOriginal } from "../../scripts/private/bootstrap";
 import { inspectAccounts } from "../../lib/private/identity";
 import { save, required, Conflict } from "../../lib/private/storage";
 import {
+  activityHistory,
   agentRequest,
   connection,
   lookup,
@@ -97,6 +98,18 @@ test("matches the verified inventory and preserves the source and stable IDs", a
   const profile = await query((r) => r.profile(primary));
   assert.equal(profile?.clerkId, "user_TestA");
   assert.equal(profile?._id, "originalA");
+});
+test("progress includes an imported reflection without exposing another account or its text", async () => {
+  const through = "2026-02-01";
+  const before = await required("updates");
+  assert.deepEqual(await activityHistory(primary, "originalA", through), [
+    { date: "2025-01-02", report: true, trackers: 0, minutes: 0, practice: false },
+  ]);
+  await assert.rejects(activityHistory(secondary, "originalA", through));
+  await assert.rejects(queries(primary, [
+    {name: "analytics:activity", args: {userId: "originalA", through}},
+  ]));
+  assert.deepEqual((await required("updates")).bytes, before.bytes);
 });
 test("enforces owner bindings, grant boundaries and public function selection", async () => {
   await assert.rejects(queries(secondary, [call("originalA")]));

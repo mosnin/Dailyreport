@@ -41,7 +41,7 @@ with sync_playwright() as p:
 
     def saved():
         expect(page.locator(".saveReceipt [role=status]")).to_contain_text("Report saved")
-        expect(page.get_by_role("button", name="Update report")).to_be_enabled()
+        expect(page.locator(".journal-actions [data-saved=true]")).to_be_disabled()
 
     page = enter(1350)
     expect(response(1)).to_be_visible()

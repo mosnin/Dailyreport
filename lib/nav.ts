@@ -3,11 +3,13 @@ import {
   type AppIcon, Home, LayoutGrid, ChartNoAxesCombined, LineChart, Leaf, Telescope, HeartPulse,
   Network, Library, FileText, ShieldCheck, Folder, Wallet, Users, Puzzle, Mountain,
   Sunrise, Book, Heart, Search, SlidersHorizontal, GlobeBook, EditBook, Task, Settings2,
-  Compare, Brain, Hand, Flag, Message, CheckBook,
+  Compare, Medal, Brain, Hand, Flag, Message, CheckBook,
 } from "@/components/icons";
 
 export type NavItem = { href: string; label: string; icon: AppIcon; keywords?: string };
 export type NavSection = { label: string; items: NavItem[]; collapsible?: boolean };
+
+const progress = { href: "/progress", label: "Progress", icon: Medal, keywords: "badges achievements streak activity levels xp" };
 
 export const NAV: NavSection[] = [
   {
@@ -16,6 +18,7 @@ export const NAV: NavSection[] = [
       { href: "/today", label: "Today", icon: Home, keywords: "home workspace" },
       { href: "/reports/daily", label: "Daily report", icon: NotebookPen, keywords: "journal reflect write" },
       { href: "/trackers", label: "Trackers", icon: LayoutGrid, keywords: "habits" },
+      progress,
       { href: "/calendar", label: "Calendar", icon: CalendarDays, keywords: "archive history" },
       { href: "/reports/weekly", label: "Weekly review", icon: CalendarRange, keywords: "report" },
       { href: "/reports/education", label: "Study log", icon: BookOpen, keywords: "learning minutes education" },
@@ -80,6 +83,7 @@ export const LEARNING: NavSection[] = [
       { href: "/learn#evidence", label: "Evidence", icon: ShieldCheck, keywords: "attempts sources" },
       { href: "/learn#analytics", label: "Mastery", icon: ChartNoAxesCombined, keywords: "learning analytics" },
       { href: "/reports/education", label: "Study log", icon: BookOpen },
+      progress,
       { href: "/learn#agents", label: "Learning agents", icon: Plug, keywords: "mcp" },
     ],
   },

@@ -1,5 +1,7 @@
 import { query } from "./_generated/server";
 import { v } from "convex/values";
+import { requireOwner } from "./ownership";
+import { hasReflection, isDay, shiftDay, type ActivityPage, type RecordDay } from "../lib/progress";
 
 const STOP_WORDS = new Set([
   "a", "an", "the", "and", "or", "but", "in", "on", "at", "to", "for",
@@ -62,7 +64,7 @@ export const getAnalytics = query({
     ]);
 
     // ── Weekly practice data ───────────────────────────────────────────────
-    const reportMap = new Map(reports.map((r) => [r.date, true]));
+    const reportMap = new Map(reports.filter(r => hasReflection(r.responses)).map((r) => [r.date, true]));
     const affirmMap = new Map(sessions.map((s) => [s.date, s.rounds]));
     const vizMap = new Map(vizRecords.map((v) => [v.date, v]));
 
@@ -219,7 +221,69 @@ export const getAnalytics = query({
       },
       topDrainThemes,
       topPeople,
-      totalDailyReports: reports.length,
+      totalDailyReports: reportMap.size,
     };
+  },
+});
+
+// Project the original records without persisting a second score ledger. A
+// bounded date window and a seek to the preceding active date let a long or
+// sparse history load without scanning all prior reports on every page.
+const tables = ["dailyReports", "trackerEntries", "educationLogs", "ritualLogs", "affirmationSessions", "visualizations"] as const;
+export const activity = query({
+  args: { userId: v.id("users"), through: v.string() },
+  handler: async (ctx, { userId, through }): Promise<ActivityPage> => {
+    await requireOwner(ctx, userId);
+    if (!isDay(through)) throw Error("Invalid end date");
+    const from = shiftDay(through, -90);
+    const prior = Promise.all(tables.map(async table => {
+      const row = await ctx.db.query(table)
+        .withIndex("by_user_date", q => q.eq("userId", userId).lt("date", from)).order("desc").first();
+      return row?.date ?? "";
+    }));
+    const [reports, entries, studies, rituals, affirmations, visualizations] = await Promise.all([
+      ctx.db.query("dailyReports").withIndex("by_user_date", q => q.eq("userId", userId)
+        .gte("date", from).lte("date", through)).collect(),
+      ctx.db.query("trackerEntries").withIndex("by_user_date", q => q.eq("userId", userId)
+        .gte("date", from).lte("date", through)).collect(),
+      ctx.db.query("educationLogs").withIndex("by_user_date", q => q.eq("userId", userId)
+        .gte("date", from).lte("date", through)).collect(),
+      ctx.db.query("ritualLogs").withIndex("by_user_date", q => q.eq("userId", userId)
+        .gte("date", from).lte("date", through)).collect(),
+      ctx.db.query("affirmationSessions").withIndex("by_user_date", q => q.eq("userId", userId)
+        .gte("date", from).lte("date", through)).collect(),
+      ctx.db.query("visualizations").withIndex("by_user_date", q => q.eq("userId", userId)
+        .gte("date", from).lte("date", through)).collect(),
+    ]);
+    const days = new Map<string, RecordDay>();
+    function activity(date: string) {
+      let d = days.get(date);
+      if (!d) {
+        d = { date, report: false, trackers: 0, minutes: 0, practice: false };
+        days.set(date, d);
+      }
+      return d;
+    }
+    const text = (s: unknown) => typeof s === "string" && !!s.trim();
+    for (const r of reports) {
+      // Other pages can create a partial record with just a problem.
+      if (hasReflection(r.responses)) activity(r.date).report = true;
+    }
+    const recorded = new Set<string>();
+    for (const e of entries) {
+      const id = e.date + "/" + e.trackerId;
+      if (recorded.has(id)) continue;
+      if (!Object.values(e.values ?? {}).some(v => typeof v === "boolean" || Number.isFinite(v) || text(v))) continue;
+      recorded.add(id);
+      activity(e.date).trackers++;
+    }
+    for (const s of studies) {
+      if (Number.isFinite(s.minutes) && s.minutes > 0) activity(s.date).minutes += s.minutes;
+    }
+    for (const r of rituals) if (r.completedIds.length) activity(r.date).practice = true;
+    for (const r of affirmations) if (r.rounds > 0) activity(r.date).practice = true;
+    for (const r of visualizations) if (r.completedIndexes.length) activity(r.date).practice = true;
+    const previous = (await prior).filter(isDay).sort().at(-1) ?? null;
+    return { days:[...days.values()].sort((a,b) => a.date.localeCompare(b.date)), previous };
   },
 });
