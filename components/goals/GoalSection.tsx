@@ -1,378 +1,307 @@
 "use client";
 
-import { MotionButton } from "@/components/ui/motion";
-
-import { Meter } from "@/components/charts/Meter";
-
-import { Input, Form } from "@/components/ui/fields";
-import { Pressable } from "@/components/ui/button";
-import { useState, useRef, useEffect } from "react";
-import { useQuery, useMutation } from "@/lib/report-hooks";
+import { useState } from "react";
+import Link from "next/link";
 import { api } from "@/convex/_generated/api";
-import type { Id } from "@/convex/_generated/dataModel";
+import type { Id, Doc } from "@/convex/_generated/dataModel";
+import { useMutation, useQuery } from "@/lib/report-hooks";
 import {
-  type GoalCategory,
   currentPeriodKey,
-  previousPeriodKey,
-  nextPeriodKey,
   periodLabel,
-  cn,
+  nextPeriodKey,
+  previousPeriodKey,
+  type GoalCategory,
+  todayString,
 } from "@/lib/utils";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
+import { Segments } from "@/components/ui/segments";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Plus, Trash2, CheckCircle2, Circle, ChevronLeft, ChevronRight, Target } from "@/components/icons";
-import { motion, AnimatePresence } from "motion/react";
-import { itemExitVariants } from "@/lib/motion";
+import { Button, Pressable } from "@/components/ui/button";
+import { Input, Form } from "@/components/ui/fields";
+import { toast } from "@/components/ui/notifications";
+import { Confirm } from "@/components/ui/confirm";
+import { Meter } from "@/components/charts/Meter";
+import { BentoCard } from "@/components/bento/BentoCard";
+import {
+  ArrowUpRight,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Pencil,
+  Trash2,
+  Plus,
+  NotebookPen,
+} from "@/components/icons";
 
-const CATEGORY_META: Record<GoalCategory, { label: string; description: string; color: string }> = {
-  yearly: {
-    label: "Yearly Goals",
-    description: "What you want to accomplish this year",
-    color: "text-chart-1",
-  },
-  quarterly: {
-    label: "Quarterly Goals",
-    description: "Your focus for this quarter",
-    color: "text-chart-2",
-  },
-  monthly: {
-    label: "Monthly Goals",
-    description: "What you want to achieve this month",
-    color: "text-chart-3",
-  },
-  weekly: {
-    label: "Weekly Goals",
-    description: "Your targets for this week",
-    color: "text-chart-4",
-  },
+const horizons = [
+  { value: "weekly", label: "Week" },
+  { value: "monthly", label: "Month" },
+  { value: "quarterly", label: "Quarter" },
+  { value: "yearly", label: "Year" },
+] as const;
+const examples: Record<GoalCategory, string> = {
+  weekly: "Explain a new concept from memory",
+  monthly: "Complete the first three lessons",
+  quarterly: "Present an independent project",
+  yearly: "Build a portfolio of original work",
 };
 
-export function GoalSection({
-  userId,
-  category,
-}: {
-  userId: Id<"users">;
-  category: GoalCategory;
-}) {
-  const currentKey = currentPeriodKey(category);
-  const [periodKey, setPeriodKey] = useState(currentKey);
-  const meta = CATEGORY_META[category];
-  const label = periodLabel(category, periodKey);
-  const isCurrentPeriod = periodKey === currentKey;
-
-  const prevKey = previousPeriodKey(category, periodKey);
-  const nextKey = nextPeriodKey(category, periodKey);
-
-  const goals = useQuery(api.goals.list, { userId, category, periodKey });
-  const addGoal = useMutation(api.goals.add);
-  const toggleGoal = useMutation(api.goals.toggle).withOptimisticUpdate(
-    (localStore, args) => {
-      const current = localStore.getQuery(api.goals.list, { userId, category, periodKey });
-      if (current === undefined) return;
-      localStore.setQuery(
-        api.goals.list,
-        { userId, category, periodKey },
-        current.map((g) => g._id === args.goalId ? { ...g, completed: !g.completed } : g)
-      );
-    }
-  );
-  const removeGoal = useMutation(api.goals.remove).withOptimisticUpdate(
-    (localStore, args) => {
-      const current = localStore.getQuery(api.goals.list, { userId, category, periodKey });
-      if (current === undefined) return;
-      localStore.setQuery(
-        api.goals.list,
-        { userId, category, periodKey },
-        current.filter((g) => g._id !== args.goalId)
-      );
-    }
-  );
-  const updateTitle = useMutation(api.goals.updateTitle);
-
-  const [newTitle, setNewTitle] = useState("");
-  const [adding, setAdding] = useState(false);
-  const inputRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    if (adding) inputRef.current?.focus();
-  }, [adding]);
-
-  useEffect(() => {
-    setAdding(false);
-    setNewTitle("");
-  }, [periodKey]);
-
-  async function handleAdd(e: React.FormEvent) {
-    e.preventDefault();
-    const title = newTitle.trim();
-    if (!title) return;
-    await addGoal({ userId, category, periodKey, title });
-    setNewTitle("");
-    inputRef.current?.focus();
-  }
-
-  const completed = goals?.filter((g) => g.completed).length ?? 0;
-  const total = goals?.length ?? 0;
-
+function Goal({ item }: { item: Doc<"goals"> }) {
+  const toggle = useMutation(api.goals.toggle);
+  const remove = useMutation(api.goals.remove);
+  const revise = useMutation(api.goals.updateTitle);
+  const [edit, setEdit] = useState<{ original: string; title: string } | null>(null);
+  const [busy, wait] = useState(false);
+  const [failed, fail] = useState(false);
+  if (edit)
+    return (
+      <Form
+        className="flex gap-3 flex-wrap items-center py-4"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          if (busy || !edit.title.trim()) return;
+          wait(true);
+          fail(false);
+          try {
+            await revise({ goalId: item._id, title: edit.title.trim(), expectedTitle: edit.original });
+            toast.success("Goal updated.");
+            setEdit(null);
+          } catch {
+            fail(true);
+          } finally {
+            wait(false);
+          }
+        }}
+      >
+        <Input
+          autoFocus
+          required
+          disabled={busy}
+          className="rq-goal-input"
+          aria-label="Goal title"
+          value={edit.title}
+          onChange={(e) => setEdit({ ...edit, title: e.target.value })}
+          onKeyDown={(e) => {
+            if (e.key === "Escape" && !busy) setEdit(null);
+          }}
+        />
+        <Button type="submit" disabled={busy || item.title !== edit.original || !edit.title.trim()}>
+          {busy ? "Saving…" : "Save changes"}
+        </Button>
+        <Button type="button" variant="secondary" disabled={busy} onClick={() => setEdit(null)}>
+          Cancel
+        </Button>
+        {(failed || item.title !== edit.original) && (
+          <p className="w-full text-sm" role="alert">
+            {item.title !== edit.original
+              ? "This goal changed in another tab. Copy your edits before reopening it."
+              : "Couldn’t update this goal. Try again."}
+          </p>
+        )}
+      </Form>
+    );
   return (
-    <Card>
-      <CardHeader className="pb-3">
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <CardTitle className="text-base font-semibold flex items-center gap-2">
-              <span className={meta.color}>●</span>
-              {meta.label}
-            </CardTitle>
-            <p className="text-xs text-muted-foreground mt-0.5">{meta.description}</p>
-          </div>
-
-          {/* Period navigator */}
-          <div className="shrink-0 flex flex-col items-end gap-1">
-            <div className="flex items-center gap-1">
-              {prevKey && (
-                <MotionButton
-                  whileTap={{ scale: 0.9 }}
-                  onClick={() => setPeriodKey(prevKey)}
-                  className="p-0.5 rounded text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors"
-                  title="Previous period"
-                >
-                  <ChevronLeft className="w-4 h-4" />
-                </MotionButton>
-              )}
-              <span className="text-xs font-medium text-muted-foreground whitespace-nowrap">
-                {label}
-              </span>
-              {nextKey && (
-                <MotionButton
-                  whileTap={{ scale: 0.9 }}
-                  onClick={() => setPeriodKey(nextKey)}
-                  className="p-0.5 rounded text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors"
-                  title="Next period"
-                >
-                  <ChevronRight className="w-4 h-4" />
-                </MotionButton>
-              )}
-            </div>
-            <div className="flex items-center gap-2">
-              {!isCurrentPeriod && (
-                <Pressable
-                  onClick={() => setPeriodKey(currentKey)}
-                  className="text-[10px] text-primary hover:underline"
-                >
-                  Back to current
-                </Pressable>
-              )}
-              {isCurrentPeriod && (
-                <Badge variant="outline" className="text-[10px] px-1.5 py-0 h-4">
-                  Current
-                </Badge>
-              )}
-              {total > 0 && (
-                <div className="flex items-center gap-1.5">
-                  <Meter value={completed} max={total} label="Goals completed" className="w-14" />
-                  <span className="text-xs text-muted-foreground">
-                    {completed}/{total}
-                  </span>
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-      </CardHeader>
-
-      <CardContent className="space-y-1">
-        {goals === undefined ? (
-          <div className="space-y-2">
-            {[0, 1, 2].map((i) => <Skeleton key={i} className="h-9 w-full" />)}
-          </div>
-        ) : goals.length === 0 && !adding ? (
-          <motion.div
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
-            className="py-8 flex flex-col items-center text-center gap-3"
-          >
-            <div className="w-10 h-10 rounded-xl bg-muted/60 flex items-center justify-center">
-              <Target className="w-5 h-5 text-muted-foreground/50" />
-            </div>
-            <div className="space-y-1 max-w-[200px]">
-              <p className="text-sm font-semibold text-foreground">No goals for this period</p>
-              <p className="text-xs text-muted-foreground leading-relaxed">Add a goal you&apos;re working toward. One specific, measurable target.</p>
-            </div>
-          </motion.div>
-        ) : (
-          <AnimatePresence mode="popLayout">
-            {goals.map((goal) => (
-              <motion.div
-                key={goal._id}
-                variants={itemExitVariants}
-                initial="hidden"
-                animate="visible"
-                exit="exit"
-                layout
-              >
-                <GoalRow
-                  title={goal.title}
-                  completed={goal.completed}
-                  readonly={!isCurrentPeriod}
-                  onToggle={() => toggleGoal({ goalId: goal._id })}
-                  onRemove={() => removeGoal({ goalId: goal._id })}
-                  onUpdateTitle={(t) => updateTitle({ goalId: goal._id, title: t })}
-                />
-              </motion.div>
-            ))}
-          </AnimatePresence>
-        )}
-
-        {isCurrentPeriod && (
-          adding ? (
-            <Form onSubmit={handleAdd} className="flex items-center gap-2 pt-1">
-              <Circle className="w-5 h-5 text-muted-foreground shrink-0" />
-              <Input
-                ref={inputRef}
-                value={newTitle}
-                onChange={(e) => setNewTitle(e.target.value)}
-                onBlur={() => { if (!newTitle.trim()) setAdding(false); }}
-                onKeyDown={(e) => { if (e.key === "Escape") { setAdding(false); setNewTitle(""); } }}
-                placeholder="Type a goal and press Enter…"
-                className="flex-1 text-sm bg-transparent border-b border-primary focus:outline-none pb-1"
-              />
-              <Button type="submit" size="sm" disabled={!newTitle.trim()}>
-                Add
-              </Button>
-              <Pressable
-                type="button"
-                onClick={() => { setAdding(false); setNewTitle(""); }}
-                className="text-xs text-muted-foreground hover:text-foreground"
-              >
-                Cancel
-              </Pressable>
-            </Form>
-          ) : (
-            <MotionButton
-              whileTap={{ scale: 0.97 }}
-              onClick={() => setAdding(true)}
-              className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors pt-1 w-full"
-            >
-              <Plus className="w-4 h-4" />
-              Add goal
-            </MotionButton>
-          )
-        )}
-      </CardContent>
-    </Card>
+    <div className="rq-goal-row">
+      <Pressable
+        type="button"
+        disabled={busy}
+        aria-pressed={item.completed}
+        onClick={async () => {
+          if (busy) return;
+          wait(true);
+          try {
+            await toggle({ goalId: item._id, completed: !item.completed });
+            toast.success(item.completed ? "Goal reopened." : "Goal completed.");
+          } catch {
+            toast.error("Couldn’t update this goal. Try again.");
+          } finally {
+            wait(false);
+          }
+        }}
+      >
+        <i aria-hidden="true">{item.completed && <Check size={14} />}</i>
+        <span>{item.title}</span>
+      </Pressable>
+      <Pressable
+        disabled={busy}
+        aria-label={"Edit goal " + item.title}
+        className="rq-icon"
+        onClick={() => {
+          fail(false);
+          setEdit({ original: item.title, title: item.title });
+        }}
+      >
+        <Pencil />
+      </Pressable>
+      <Confirm
+        title="Delete this goal?"
+        detail={"This permanently removes “" + item.title + "” from your goals."}
+        onConfirm={async () => {
+          await remove({ goalId: item._id, expectedTitle: item.title });
+          toast.success("Goal deleted.");
+        }}
+        label={"Delete goal " + item.title}
+        action="Delete goal"
+        className="rq-icon"
+        disabled={busy}
+      >
+        <Trash2 />
+      </Confirm>
+    </div>
   );
 }
 
-// ── Individual goal row ──────────────────────────────────────────────────────
-
-function GoalRow({
-  title,
-  completed,
-  readonly,
-  onToggle,
-  onRemove,
-  onUpdateTitle,
-}: {
-  title: string;
-  completed: boolean;
-  readonly?: boolean;
-  onToggle: () => void;
-  onRemove: () => void;
-  onUpdateTitle: (t: string) => void;
-}) {
-  const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState(title);
-  const [flash, setFlash] = useState(false);
-  const inputRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    if (editing) inputRef.current?.focus();
-  }, [editing]);
-
-  function commitEdit() {
-    const trimmed = draft.trim();
-    if (trimmed && trimmed !== title) onUpdateTitle(trimmed);
-    else setDraft(title);
-    setEditing(false);
+export function GoalSection({ userId, weekStart }: { userId: Id<"users">; weekStart?: string }) {
+  const [category, select] = useState<GoalCategory>("weekly");
+  const [periods, navigate] = useState<Partial<Record<GoalCategory, string>>>({ weekly: weekStart });
+  const current = currentPeriodKey(category);
+  const periodKey = periods[category] ?? current;
+  const label = periodLabel(category, periodKey);
+  const key = category + "-" + periodKey;
+  const [drafts, keep] = useState<Record<string, string>>({});
+  const text = drafts[key] ?? "";
+  const [pending, wait] = useState("");
+  const [error, fail] = useState("");
+  const add = useMutation(api.goals.add);
+  const goals = useQuery(api.goals.list, { userId, category, periodKey });
+  const done = goals?.filter((g) => g.completed).length ?? 0;
+  const summary = useQuery(api.goals.getCurrentSummary, { userId, today: todayString() });
+  const active = horizons.filter((h) => summary?.[h.value]?.total);
+  const previous = previousPeriodKey(category, periodKey);
+  const next = nextPeriodKey(category, periodKey);
+  function visit(date: string | null) {
+    if (date) navigate((p) => ({ ...p, [category]: date }));
   }
-
-  function handleToggle() {
-    if (!completed) {
-      setFlash(true);
-      setTimeout(() => setFlash(false), 700);
-    }
-    onToggle();
-  }
-
   return (
-    <div
-      className={cn(
-        "group flex items-center gap-2.5 rounded-xl px-2 py-2 transition-colors duration-500",
-        flash ? "bg-neutral-900 dark:bg-neutral-950/30" : "hover:bg-muted/50"
-      )}
-    >
-      <MotionButton
-        type="button"
-        onClick={readonly ? undefined : handleToggle}
-        disabled={readonly}
-        whileTap={readonly ? {} : { scale: 0.85 }}
-        className={cn(
-          "shrink-0 transition-colors",
-          readonly
-            ? "text-muted-foreground/50 cursor-default"
-            : "text-muted-foreground hover:text-primary"
+    <>
+      <Segments
+        options={horizons}
+        label="Goal period"
+        value={category}
+        onChange={select}
+        className="rq-horizons"
+      />
+      <nav className="rq-gift-days mt-4" aria-label="Choose dates">
+        <Pressable
+          className="rq-icon"
+          disabled={!previous}
+          aria-label="Previous period"
+          onClick={() => visit(previous)}
+        >
+          <ChevronLeft />
+        </Pressable>
+        <h2 aria-live="polite">{label}</h2>
+        <Pressable className="rq-icon" disabled={!next} aria-label="Next period" onClick={() => visit(next)}>
+          <ChevronRight />
+        </Pressable>
+        {periodKey !== current && (
+          <Pressable className="rq-text-link min-h-11" onClick={() => visit(current)}>
+            Current
+          </Pressable>
         )}
-      >
-        <AnimatePresence mode="wait" initial={false}>
-          {completed ? (
-            <motion.span key="done" initial={{ scale: 0.5, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.5, opacity: 0 }} transition={{ duration: 0.2 }}>
-              <CheckCircle2 className="w-5 h-5 text-primary" />
-            </motion.span>
-          ) : (
-            <motion.span key="empty" initial={{ scale: 0.5, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.5, opacity: 0 }} transition={{ duration: 0.2 }}>
-              <Circle className="w-5 h-5" />
-            </motion.span>
-          )}
-        </AnimatePresence>
-      </MotionButton>
-
-      {editing && !readonly ? (
-        <Input
-          ref={inputRef}
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-          onBlur={commitEdit}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") commitEdit();
-            if (e.key === "Escape") { setDraft(title); setEditing(false); }
+      </nav>
+      <BentoCard>
+        <Form
+          className="rq-add-goal"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (!text.trim() || pending) return;
+            wait(key);
+            fail("");
+            try {
+              await add({ userId, periodKey, category, title: text.trim() });
+              keep((d) => ({ ...d, [key]: "" }));
+              toast.success("Goal added.");
+            } catch {
+              fail(key);
+            } finally {
+              wait("");
+            }
           }}
-          className="flex-1 text-sm bg-transparent border-b border-primary focus:outline-none pb-0.5"
-        />
-      ) : (
-        <span
-          onDoubleClick={() => !readonly && setEditing(true)}
-          className={cn(
-            "flex-1 text-sm cursor-default select-none",
-            completed && "line-through text-muted-foreground"
+        >
+          <label htmlFor="goal-new">What do you want to accomplish?</label>
+          <Input
+            id="goal-new"
+            value={text}
+            onChange={(e) => keep({ ...drafts, [key]: e.target.value })}
+            disabled={pending === key}
+            required
+            className="rq-goal-input"
+            placeholder={examples[category]}
+          />
+          <Button type="submit" disabled={!text.trim() || !!pending}>
+            <Plus size={16} />
+            {pending === key ? "Adding…" : "Add goal"}
+          </Button>
+          {error === key && (
+            <p role="alert" className="text-sm">
+              Couldn’t save your goal. Your draft is here.
+            </p>
           )}
-        >
-          {title}
-        </span>
+        </Form>
+      </BentoCard>
+      {!goals ? (
+        <Skeleton className="mt-4 h-16" />
+      ) : goals.length ? (
+        <section className="mt-7">
+          <div role="status" className="flex items-center gap-4 text-sm text-muted-foreground">
+            {done} of {goals.length} complete
+            <Meter label="Goals completed" value={done} max={goals.length} className="flex-1" />
+          </div>
+          <ul className="mt-3 divide-y divide-border">
+            {goals.map((g) => (
+              <li key={g._id}>
+                <Goal item={g} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : (
+        <p className="mt-5 text-sm text-muted-foreground">No goals for this period.</p>
       )}
-
-      {!readonly && (
-        <MotionButton
-          type="button"
-          onClick={onRemove}
-          whileTap={{ scale: 0.85 }}
-          className="shrink-0 opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-destructive transition-all"
-        >
-          <Trash2 className="w-4 h-4" />
-        </MotionButton>
+      {category === "weekly" && (
+        <div className="mt-6 flex gap-5 flex-wrap">
+          {periodKey <= current && (
+            <Link href={"/reports/weekly?date=" + periodKey} className="rq-text-link min-h-11">
+              <NotebookPen />
+              Weekly review
+              <ArrowUpRight />
+            </Link>
+          )}
+          {periodKey === current && (
+            <Link href="/reports/daily" className="rq-text-link min-h-11">
+              Daily report
+              <ArrowUpRight />
+            </Link>
+          )}
+        </div>
       )}
-    </div>
+      {summary && active.length > 0 && (
+        <section className="mt-8">
+          <h2>Current goals</h2>
+          <div className="mt-3 divide-y divide-border">
+            {active.map(({ value, label }) => {
+              const { total, completed } = summary[value];
+              return (
+                <Pressable
+                  key={value}
+                  className="rq-other-goals"
+                  onClick={() => {
+                    select(value);
+                    navigate((p) => ({ ...p, [value]: currentPeriodKey(value) }));
+                  }}
+                >
+                  <span>{label}</span>
+                  <Meter label={label + " goals"} value={completed} max={total} className="flex-1" />
+                  <span>
+                    {completed} / {total}
+                  </span>
+                  <ChevronRight size={16} />
+                </Pressable>
+              );
+            })}
+          </div>
+        </section>
+      )}
+    </>
   );
 }

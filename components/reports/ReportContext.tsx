@@ -35,9 +35,9 @@ export function ReportContext({
   const [limit, setLimit] = useState(5);
   const [insertion, remember] = useState<{ before: string; after: string }>();
   if (!data) return null;
-  const { daily, plan, previous, trackers, loggedDays, sessions } = data;
+  const { daily, plan, previous, trackers, loggedDays, sessions, goals, week } = data;
   const study = sessions.reduce((n, item) => n + item.minutes, 0);
-  if (!plan && !daily.length && !sessions.length && !trackers) return null;
+  if (!plan && !daily.length && !sessions.length && !trackers && !goals.length) return null;
   const line = study
     ? "Studied for " +
       count(study, "minute") +
@@ -49,6 +49,7 @@ export function ReportContext({
   const included = !!line && text.split("\n").includes(line);
   const summary = [
     weekly && count(daily.length, "report"),
+    !!goals.length && count(goals.length, "goal"),
     !!sessions.length && study + " min studied",
     !!trackers && (weekly ? count(loggedDays, "day") + " tracked" : count(trackers, "tracker") + " logged"),
   ]
@@ -75,6 +76,22 @@ export function ReportContext({
                 <ArrowUpRight />
               </Link>
               <p>{excerpt(plan)}</p>
+            </section>
+          )}
+          {!!goals.length && (
+            <section>
+              <Link href={"/goals?week=" + week} className="rq-text-link">
+                Weekly goals
+                <ArrowUpRight />
+              </Link>
+              <ul>
+                {goals.map((g) => (
+                  <li key={g.id} className="flex items-start gap-3 justify-between py-2">
+                    <span>{g.title}</span>
+                    <span className="text-muted-foreground text-sm">{g.done ? "Complete" : "Open"}</span>
+                  </li>
+                ))}
+              </ul>
             </section>
           )}
           {!!daily.length && (

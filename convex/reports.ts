@@ -1,3 +1,5 @@
+import {hasTrackerData} from "../lib/trackers";
+import {goalPeriods} from "../lib/periods";
 import { collectText, finder, type Matches } from "../lib/find";
 import { hasReflection, isDay, shiftDay } from "../lib/progress";
 import { requireOwner } from "./ownership";
@@ -503,7 +505,8 @@ export const reviewContext = query({
     if (!isDay(start)) throw Error("Choose a report date.");
     const through = weekly ? shiftDay(start, 6) : start;
     const previous = shiftDay(start, weekly ? -7 : -1);
-    const [prior, daily, notes, logged] = await Promise.all([
+    const week=goalPeriods(start).weekly;
+    const [prior, daily, notes, logged, goals] = await Promise.all([
       weekly
         ? ctx.db
             .query("weeklyReports")
@@ -527,6 +530,8 @@ export const reviewContext = query({
         .query("trackerEntries")
         .withIndex("by_user_date", (q) => q.eq("userId", userId).gte("date", start).lte("date", through))
         .collect(),
+      ctx.db.query("goals").withIndex("by_user_category_period",q=>
+        q.eq("userId",userId).eq("category","weekly").eq("periodKey",week)).collect(),
     ]);
     const response = prior?.responses?.[weekly ? "nextWeekPlan" : "tomorrowPlan"];
     const summary = (v: unknown) => {
@@ -534,10 +539,11 @@ export const reviewContext = query({
       return str.length <= 300 ? str : str.slice(0, 299) + "…";
     };
     const trackers = new Map<string, number>();
-    for (const entry of logged) trackers.set(entry.date, (trackers.get(entry.date) || 0) + 1);
+    for (const entry of logged) if(hasTrackerData(entry.values)) trackers.set(entry.date, (trackers.get(entry.date) || 0) + 1);
     return {
       previous,
-      plan: summary(response),
+      plan: summary(response), week,
+      goals:goals.map(g=>({id:g._id,title:g.title,done:g.completed})),
       daily: daily
         .filter((r) => isDay(r.date) && hasReflection(r.responses))
         .map((r) => ({
@@ -554,7 +560,7 @@ export const reviewContext = query({
           text: summary(r.whatLearned),
           topic: r.topicId ?? null,
         })),
-      trackers: logged.length,
+      trackers: Array.from(trackers.values()).reduce((sum,n)=>sum+n,0),
       loggedDays: trackers.size,
     };
   },

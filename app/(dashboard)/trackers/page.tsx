@@ -36,7 +36,7 @@ export default function TrackersPage() {
         </div>
       ) : trackers.length > 0 ? (
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-          {trackers.map((t: any, i: number) => {
+          {trackers.map((t, i) => {
             const color = trackerColor(t.color);
             return (
               <BentoCard key={t._id} href={`/trackers/${t._id}`} className="flex flex-col gap-3" delay={0.04 + i * 0.03}>

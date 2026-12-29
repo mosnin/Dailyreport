@@ -1,169 +1,255 @@
 "use client";
 
-import { Pressable } from "@/components/ui/button";
 import { useState } from "react";
+import Link from "next/link";
+import { format, parseISO } from "date-fns";
+import { ArrowUpRight, ChevronRight, LineChart } from "@/components/icons";
+import { useConvexUser } from "@/hooks/useConvexUser";
 import { useQuery, useAction } from "@/lib/report-hooks";
 import { api } from "@/convex/_generated/api";
-import { useConvexUser } from "@/hooks/useConvexUser";
-import { Skeleton } from "@/components/ui/skeleton";
-import { BentoCard } from "@/components/bento/BentoCard";
+import { todayString } from "@/lib/utils";
 import { PageHeader } from "@/components/bento/PageHeader";
-import { LineTrend, AreaTrend, RadarScores } from "@/components/charts/Charts";
-import { trackerColor } from "@/lib/trackers";
-import { cn, todayString } from "@/lib/utils";
-import Link from "next/link";
+import { BentoCard } from "@/components/bento/BentoCard";
+import { LineTrend, RadarScores } from "@/components/charts/Charts";
+import { TrackerMark } from "@/components/trackers/TrackerMark";
+import { Button } from "@/components/ui/button";
+import { Picker } from "@/components/ui/fields";
+import { Segments } from "@/components/ui/segments";
+import { Skeleton } from "@/components/ui/skeleton";
 
-const RANGES = [30, 60, 90];
+const ranges = [
+  { value: "30", label: "30 days" },
+  { value: "60", label: "60 days" },
+  { value: "90", label: "90 days" },
+] as const;
+const span = (a: string, b: string) => format(parseISO(a), "MMM d") + " – " + format(parseISO(b), "MMM d");
 
 export default function AnalyticsPage() {
-  const { convexUserId } = useConvexUser();
-  const [days, setDays] = useState(30);
+  const { convexUserId: userId } = useConvexUser();
+  const [range, choose] = useState<"30" | "60" | "90">("30");
+  const [choice, track] = useState("composite");
+  const days = Number(range);
+  const overview = useQuery(api.trackers.getOverview, userId ? { userId } : "skip");
+  const history = useQuery(api.trackers.getSeries, userId ? { userId, days: 2 * days } : "skip");
   const today = todayString();
-  const overview = useQuery(api.trackers.getOverview, convexUserId ? { userId: convexUserId } : "skip");
-  const series = useQuery(api.trackers.getSeries, convexUserId ? { userId: convexUserId, days } : "skip");
-  const recommendations = useQuery(api.trackerAI.getRecommendations, convexUserId ? { userId: convexUserId, date: today } : "skip");
-  const runRecommend = useAction(api.trackerAI.recommend);
-
-  const [reviewing, review] = useState(false);
-  const [error, setError] = useState("");
-  async function ask() {
-    if (reviewing || !convexUserId) return;
-    setError("");
-    review(true);
-    try {
-      const result = await runRecommend({ userId: convexUserId, date: today });
-      if (!result) setError("No recommendations available. Your saved entries are unchanged.");
-    } catch { setError("Couldn’t generate recommendations. Please try again."); }
-    finally { review(false); }
-  }
-
-  if (!convexUserId || overview === undefined) {
-    return (
-      <div className="space-y-4">
-        <Skeleton className="h-12 w-64" />
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          {Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-40 rounded-3xl" />)}
-        </div>
-      </div>
-    );
-  }
-
-  const trackers = overview?.trackers ?? [];
-  if (trackers.length === 0) {
-    return (
-      <div className="space-y-4 pb-6">
-        <PageHeader title="Analytics" />
-        <BentoCard className="text-center py-10">
-          <p className="font-semibold">Nothing to analyze yet</p>
-          <p className="text-sm text-muted-foreground mt-1"><Link href="/trackers" className="q-link">Add a tracker</Link></p>
-        </BentoCard>
-      </div>
-    );
-  }
-
-  const seriesData = series?.series ?? [];
-  const seriesTrackers = series?.trackers ?? [];
-  const radarData = trackers.filter((t: any) => !t.needsData).map((t: any) => ({ area: t.name, score: t.score }));
-
-  const rangeToggle = (
-    <div className="flex gap-1">
-      {RANGES.map((r) => (
-        <Pressable
-          key={r}
-          onClick={() => setDays(r)}
-          className={cn("rounded-full px-3 py-1.5 text-xs font-semibold", days === r ? "bg-primary text-primary-foreground" : "bg-accent text-muted-foreground")}
-        >
-          {r}d
-        </Pressable>
-      ))}
-    </div>
+  const recommendations = useQuery(
+    api.trackerAI.getRecommendations,
+    userId ? { userId, date: today } : "skip",
   );
-
+  const recommend = useAction(api.trackerAI.recommend);
+  const [reviewing, review] = useState(false);
+  const [error, fail] = useState("");
+  async function ask() {
+    if (reviewing || !userId) return;
+    review(true);
+    fail("");
+    try {
+      if (!(await recommend({ userId, date: today }))) fail("No recommendations available. Try again later.");
+    } catch {
+      fail("Couldn’t review these entries. Try again later.");
+    } finally {
+      review(false);
+    }
+  }
+  const trackers = overview?.trackers ?? [];
+  const recent = history?.series.slice(-days) ?? [];
+  const prior = history?.series.slice(0, -days) ?? [];
+  const scored = history?.trackers ?? [];
+  const selected = scored.find((t) => t.id === choice);
+  const combined = !selected;
+  const key = selected?.id ?? "composite";
+  const current = trackers.filter((t) => !t.needsData);
+  const title = selected?.name ?? (scored.length === 1 ? scored[0].name : "Average tracker score");
+  const compare = prior.some((d) => typeof d[key] === "number");
+  const data = recent.map((row, i) => ({
+    date: row.date,
+    current: row[key] ?? null,
+    prior: prior[i]?.[key] ?? null,
+  }));
+  const lines = [{ key: "current", name: "Selected period" }];
+  if (compare) lines.push({ key: "prior", name: "Previous period" });
+  const columns = scored
+    .map((t) => ({ key: t.id, name: t.name }))
+    .filter((c) => recent.some((d) => typeof d[c.key] === "number"));
+  const period = (rows: typeof recent) =>
+    rows.length ? span(String(rows[0].date), String(rows.at(-1)!.date)) : "";
+  const present = recent.at(-1)?.[key],
+    past = prior.at(-1)?.[key];
+  const diff = typeof present === "number" && typeof past === "number" ? present - past : null;
   return (
-    <div className="space-y-4 pb-6">
-      <PageHeader title="Analytics" action={rangeToggle} />
-
-      {recommendations === null ? (
-        <details className="text-sm text-muted-foreground">
-          <summary className="w-fit py-1.5">Ask AI about these trends</summary>
-          <p>Share recent daily reports and tracker scores with OpenAI for recommendations.</p>
-          <Pressable type="button" disabled={reviewing} onClick={ask} className="rq-text-link py-2">
-            {reviewing ? "Reviewing trends…" : "Get recommendations"}
-          </Pressable>
-          {error && <p role="status">{error}</p>}
-        </details>
-      ) : recommendations && (
-        <BentoCard>
-          <h2 className="font-semibold mb-1">AI recommendations</h2>
-            {recommendations.summary && <p className="text-sm text-muted-foreground mb-3">{recommendations.summary}</p>}
-            <div className="space-y-2.5">
-              {recommendations.items.map((it: any, i: number) => (
-                <div key={i} className="rounded-2xl border border-border/50 bg-background/40 px-4 py-3">
-                  <div className="flex items-center justify-between gap-3">
-                    <p className="text-sm font-semibold">{it.title}</p>
-                    {it.focus && <span className="shrink-0 text-[11px] font-medium text-muted-foreground/70">{it.focus}</span>}
-                  </div>
-                  <p className="mt-1 text-sm text-muted-foreground leading-snug">{it.detail}</p>
+    <div className="rq-reflect max-w-4xl mx-auto">
+      <PageHeader
+        title="Trends"
+        eyebrow="Analysis"
+        action={
+          <Link href="/dashboard" className="rq-text-link min-h-11">
+            Life score
+            <ArrowUpRight />
+          </Link>
+        }
+      />
+      {!overview ? (
+        <Skeleton className="h-80 w-full" />
+      ) : !trackers.length ? (
+        <section className="rq-first-entry">
+          <LineChart size={25} />
+          <h2>Start a trend</h2>
+          <p>Choose a target and log a value to see how your tracker changes over time.</p>
+          <Link className="rq-text-link mt-3" href="/trackers">
+            Create a tracker
+            <ArrowUpRight />
+          </Link>
+        </section>
+      ) : (
+        <>
+          <div className="flex items-center gap-3 justify-between flex-wrap mb-5">
+            <Segments label="Trend period" value={range} onChange={choose} options={ranges} />
+            {scored.length > 1 && (
+              <label className="rq-tracker-menu !mb-0 min-w-0">
+                View
+                <Picker value={key} onChange={(e) => track(e.target.value)}>
+                  <option value="composite">All scored trackers</option>
+                  {scored.map((t) => (
+                    <option value={t.id} key={t.id}>
+                      {t.name}
+                    </option>
+                  ))}
+                </Picker>
+              </label>
+            )}
+          </div>
+          {!history ? (
+            <Skeleton className="h-80 w-full" />
+          ) : (
+            <BentoCard>
+              <h2>{title}</h2>
+              <p className="text-sm text-muted-foreground mt-1">
+                {period(recent)}
+                {compare ? " compared with " + period(prior) : ""}
+              </p>
+              {typeof present === "number" && (
+                <div className="flex gap-3 items-baseline my-4">
+                  <strong className="rq-figure">
+                    {present}
+                    <small className="text-sm text-muted-foreground tracking-normal"> / 100</small>
+                  </strong>
+                  {diff !== null && (
+                    <span className="text-sm text-muted-foreground">
+                      {diff === 0 ? "Unchanged" : (diff > 0 ? "+" : "") + diff + " points"} since{" "}
+                      {format(parseISO(String(prior.at(-1)!.date)), "MMM d")}
+                    </span>
+                  )}
                 </div>
-              ))}
-            </div>
-        </BentoCard>
-      )}
-
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-        {/* All trackers over time */}
-        <BentoCard className="col-span-2 lg:col-span-4" delay={0.02}>
-          <h2 className="font-semibold mb-3">Every tracker over time</h2>
-          {seriesData.length > 1 ? (
-            <LineTrend
-              data={seriesData}
-              series={[
-                { key: "composite", name: "Life Score", color: "var(--primary)" },
-                ...seriesTrackers.map((t: any) => ({ key: t.id, name: t.name, color: trackerColor(t.color) })),
-              ]}
-              height={300}
-            />
-          ) : (
-            <div className="h-[260px] grid place-items-center text-sm text-muted-foreground">Not enough history yet.</div>
-          )}
-        </BentoCard>
-
-        {/* Composite area */}
-        <BentoCard className="col-span-2" delay={0.05}>
-          <h2 className="font-semibold mb-3">Composite Life Score</h2>
-          {seriesData.length > 1 ? (
-            <AreaTrend data={seriesData} dataKey="composite" name="Life Score" color="var(--primary)" height={220} />
-          ) : (
-            <div className="h-[200px] grid place-items-center text-sm text-muted-foreground">Not enough history yet.</div>
-          )}
-        </BentoCard>
-
-        {/* Balance radar */}
-        <BentoCard className="col-span-2" delay={0.07}>
-          <h2 className="font-semibold mb-1">Current balance</h2>
-          {radarData.length >= 3 ? (
-            <RadarScores data={radarData} height={220} />
-          ) : (
-            <div className="h-[200px] grid place-items-center text-center text-sm text-muted-foreground px-6">Log a few more trackers to see your balance.</div>
-          )}
-        </BentoCard>
-      </div>
-
-      {/* Per-tracker small multiples */}
-      <div>
-        <p className="mb-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground/60">By tracker</p>
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-          {seriesTrackers.map((t: any, i: number) => (
-            <BentoCard key={t.id} delay={0.04 + i * 0.03}>
-              <div className="flex items-center justify-between mb-2">
-                <h3 className="text-sm font-semibold">{t.name}</h3>
-                <Link href={`/trackers/${t.id}`} className="text-xs text-muted-foreground hover:text-foreground">Open</Link>
-              </div>
-              <AreaTrend data={seriesData} dataKey={t.id} name={t.name} color={trackerColor(t.color)} height={130} />
+              )}
+              {data.some((d) => d.current != null || d.prior != null) ? (
+                <LineTrend
+                  key={range + key}
+                  title={title + " over time"}
+                  data={data}
+                  xKey="date"
+                  series={lines}
+                  height={232}
+                  domain={[0, 100]}
+                />
+              ) : (
+                <div className="py-7">
+                  <p className="text-muted-foreground text-sm">
+                    {scored.length
+                      ? "No scores in this period."
+                      : "These trackers record notes without scores."}
+                  </p>
+                  <Link className="rq-text-link min-h-11" href="/log">
+                    Log a tracker
+                    <ArrowUpRight />
+                  </Link>
+                </div>
+              )}
+              <details className="rq-how-score">
+                <summary>How scores work</summary>
+                <p>
+                  Each point averages the scores you logged over the preceding 14 days for daily trackers or
+                  56 days for weekly trackers, including that day. The overall score weights each tracker with
+                  data equally.
+                </p>
+                {compare && <p>The previous period lines up with the selected one, day for day.</p>}
+              </details>
             </BentoCard>
-          ))}
-        </div>
-      </div>
+          )}
+          <section className="mt-8">
+            <h2>Latest scores</h2>
+            <ul className="divide-y divide-border mt-3">
+              {trackers.map((t) => (
+                <li key={t._id}>
+                  <Link href={"/trackers/" + t._id} className="rq-trend-link" prefetch={false}>
+                    <TrackerMark color={t.color} name={t.name} size={38} />
+                    <span className="flex-1">
+                      {t.name}
+                      <small>
+                        {t.cadence === "weekly" ? "Weekly" : "Daily"}
+                        {!t.needsData
+                          ? " · " + t.samples + (t.samples === 1 ? " scored entry" : " scored entries")
+                          : ""}
+                      </small>
+                    </span>
+                    {t.needsData ? <small>No score</small> : <strong>{t.score}</strong>}
+                    <ChevronRight size={17} />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+          {combined && columns.length > 1 && (
+            <section className="mt-8">
+              <BentoCard>
+                <h2>Compare trackers</h2>
+                <LineTrend
+                  key={range}
+                  data={recent}
+                  series={columns}
+                  title="Scores by tracker"
+                  domain={[0, 100]}
+                  height={232}
+                />
+              </BentoCard>
+            </section>
+          )}
+          {current.length >= 3 && (
+            <section className="mt-8">
+              <BentoCard>
+                <h2>Current balance</h2>
+                <RadarScores data={current.map((t) => ({ area: t.name, score: t.score }))} height={260} />
+              </BentoCard>
+            </section>
+          )}
+          {recommendations === null ? (
+            <section className="rq-review-option">
+              <p>Share tracker scores and recent report excerpts with OpenAI to look for patterns.</p>
+              <Button disabled={reviewing} variant="secondary" onClick={ask}>
+                {reviewing ? "Reviewing…" : "Review with AI"}
+              </Button>
+            </section>
+          ) : (
+            recommendations && (
+              <section className="mt-8">
+                <h2>AI recommendations</h2>
+                <p className="text-sm mt-2 text-muted-foreground">{recommendations.summary}</p>
+                {recommendations.items.map((item, i) => (
+                  <div key={i} className="mt-4">
+                    <h3 className="font-medium">{item.title}</h3>
+                    <p className="text-sm text-muted-foreground">{item.detail}</p>
+                    {item.focus && <small>{item.focus}</small>}
+                  </div>
+                ))}
+              </section>
+            )
+          )}
+          {error && <p role="alert">{error}</p>}
+          <Link href="/patterns" className="rq-text-link min-h-11">
+            Compare study and report days
+            <ArrowUpRight />
+          </Link>
+        </>
+      )}
     </div>
   );
 }

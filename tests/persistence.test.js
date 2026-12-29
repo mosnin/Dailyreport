@@ -462,3 +462,58 @@ describe("Reflection and study across dates",()=>{
     expect(await owner.query(api.giving.listByDate,{userId,date})).toHaveLength(1);
   });
 });
+
+describe("Trackers and goals at calendar boundaries",()=>{
+  const tracker=(userId,cadence="daily")=>({userId,name:"Reading",color:"sky",cadence,
+    fields:[{key:"pages",label:"Pages",type:"number",target:10,weight:1,direction:"higher"}]});
+  it("keeps Sunday separate from Monday and edits this week's existing entry on Tuesday",async()=>{
+    const {owner,userId}=await fixture();
+    const trackerId=await owner.mutation(api.trackers.create,tracker(userId,"weekly"));
+    const log=(date,pages,period=true)=>owner.mutation(api.trackers.logEntry,{userId,trackerId,date,period,values:{pages}});
+    const sunday=await log("2026-09-13",4);
+    const query={userId,date};
+    expect((await owner.query(api.trackers.getDueToday,query))[0]).toMatchObject({cadence:"weekly",done:false});
+    const monday=await log("2026-09-14",0);
+    expect(monday).not.toBe(sunday);
+    expect(await log(date,7)).toBe(monday);
+    expect(await owner.query(api.trackers.getEntry,{trackerId,date,period:true})).toMatchObject({date:"2026-09-14",values:{pages:7}});
+    expect(await owner.query(api.trackers.getEntry,{trackerId,date})).toBeNull();
+    expect((await owner.query(api.trackers.getTodayChecklist,query))[0]).toMatchObject({done:true,streak:2});
+    expect((await owner.query(api.trackers.getDueToday,query))[0]).toMatchObject({done:true,values:{pages:7}});
+    expect(await log(date,9,false)).not.toBe(monday);
+    expect((await owner.query(api.trackers.getOverview,{userId})).trackers[0].streak).toBe(2);
+  });
+  it("rejects blanks, retains zero and uses non-overlapping score periods",async()=>{
+    const {owner,userId}=await fixture();
+    const trackerId=await owner.mutation(api.trackers.create,tracker(userId));
+    const log=(day,values)=>owner.mutation(api.trackers.logEntry,{userId,trackerId,date:day,values});
+    for(const values of [{},{pages:""},{garbage:1}])await expect(log(date,values)).rejects.toThrow();
+    await log("2026-09-01",{pages:10});
+    await log("2026-09-02",{pages:6});
+    await log(date,{pages:0});
+    const t=(await owner.query(api.trackers.getOverview,{userId})).trackers[0];
+    expect(t).toMatchObject({score:30,previousScore:100,trend:-70,samples:2});
+    const series=await owner.query(api.trackers.getSeries,{userId,days:180});
+    expect(series.series).toHaveLength(180);
+    expect(series.series.at(-1).composite).toBe(30);
+    expect(series.series.at(-15).composite).toBe(100);
+  });
+  it("keeps a goal in its calendar week through the year boundary and revision changes",async()=>{
+    const {owner,userId,other}=await fixture();
+    const title="Read the original paper";
+    const goalId=await owner.mutation(api.goals.add,{userId,title,category:"weekly",periodKey:"2026-12-28"});
+    await owner.mutation(api.goals.toggle,{goalId,completed:true});
+    await owner.mutation(api.goals.toggle,{goalId,completed:true});
+    const summary=await owner.query(api.goals.getCurrentSummary,{userId,today:"2027-01-03"});
+    expect(summary.weekly).toMatchObject({completed:1,total:1,periodKey:"2026-12-28"});
+    expect(summary.quarterly.periodKey).toBe("2027-Q1");
+    const reference=(start,weekly)=>owner.query(api.reports.reviewContext,{userId,start,weekly});
+    expect((await reference("2027-01-03",false)).goals).toEqual([{id:goalId,title,done:true}]);
+    expect((await reference("2026-12-28",true)).goals).toHaveLength(1);
+    expect((await reference("2027-01-04",false)).goals).toHaveLength(0);
+    await expect(other.mutation(api.goals.toggle,{goalId})).rejects.toThrow();
+    await owner.mutation(api.goals.updateTitle,{goalId,title:"Revised",expectedTitle:title});
+    await expect(owner.mutation(api.goals.remove,{goalId,expectedTitle:title})).rejects.toThrow();
+    await owner.mutation(api.goals.remove,{goalId,expectedTitle:"Revised"});
+  });
+});

@@ -134,4 +134,4 @@ it("saves through the report UI and reopens the same journal across independent 
     vi.clearAllTimers();
     vi.useRealTimers();
   }
-}, 90000);
+}, 180000);

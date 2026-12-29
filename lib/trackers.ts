@@ -78,7 +78,7 @@ export function weightLabel(weight: number): string {
 /** What "good" looks like for a field, in plain words (replaces direction/target jargon). */
 export function fieldMeaning(field: TrackerField): string {
   if (field.type === "text" || (field.weight ?? 0) <= 0) return "kept as a note";
-  if(field.type==="boolean")return field.direction==="lower"?"no counts":"yes counts"
+  if (field.type === "boolean") return field.direction === "lower" ? "no counts" : "yes counts";
   const unit = field.unit ? ` ${field.unit}` : "";
   switch (field.direction) {
     case "lower":
@@ -152,4 +152,36 @@ export function contributions(fields: TrackerField[], values: Record<string, unk
       weightPct: Math.round(((f.weight ?? 0) / wsum) * 100),
     };
   });
+}
+
+export function trackerValueValid(field: TrackerField, value: unknown) {
+  if (field.type === "text") return typeof value === "string";
+  if (field.type === "boolean") return typeof value === "boolean";
+  if (typeof value !== "number" || !Number.isFinite(value)) return false;
+  if (field.type === "scale")
+    return Number.isInteger(value) && value >= (field.min ?? 1) && value <= (field.max ?? 10);
+  return field.type !== "duration" || value >= 0;
+}
+
+export function hasTrackerData(values: unknown): boolean {
+  return (
+    !!values &&
+    typeof values === "object" &&
+    !Array.isArray(values) &&
+    Object.values(values).some(
+      (v) => typeof v === "boolean" || Number.isFinite(v) || (typeof v === "string" && !!v.trim()),
+    )
+  );
+}
+
+export function trackerIssue(fields: TrackerField[], values: Record<string, unknown>): string | null {
+  for (const f of fields) {
+    const value = values[f.key];
+    if (value === undefined || value === "" || trackerValueValid(f, value)) continue;
+    if (f.type === "duration") return "Enter a non-negative duration for " + f.label + ".";
+    if (f.type === "scale")
+      return "Choose a value between " + (f.min ?? 1) + " and " + (f.max ?? 10) + " for " + f.label + ".";
+    return "Check the value for " + f.label + ".";
+  }
+  return null;
 }

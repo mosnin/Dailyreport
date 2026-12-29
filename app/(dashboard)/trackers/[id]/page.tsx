@@ -16,7 +16,7 @@ import { PageHeader } from "@/components/bento/PageHeader";
 import { AreaTrend } from "@/components/charts/Charts";
 import { TrackerLogForm } from "@/components/trackers/TrackerLogForm";
 import { TrackerCreator } from "@/components/trackers/TrackerCreator";
-import { trackerColor, scoreLabel, contributions, scoreEntry, type TrackerDraft, type TrackerField } from "@/lib/trackers";
+import { trackerColor, scoreLabel, contributions, scoreEntry,hasTrackerData,trackerIssue, type TrackerDraft, type TrackerField } from "@/lib/trackers";
 import { todayString } from "@/lib/utils";
 import { toast } from "@/components/ui/notifications";
 import { Flame } from "@/components/icons";
@@ -38,7 +38,7 @@ export default function TrackerDetailPage() {
   // bookmark should resolve to the same state as any other unavailable ID.
   const trackers = useQuery(api.trackers.list, convexUserId ? { userId: convexUserId, includeArchived: true } : "skip");
   const tracker = trackers?.find(t => t._id === trackerId);
-  const todayEntry = useQuery(api.trackers.getEntry, tracker ? { trackerId, date: todayString() } : "skip");
+  const todayEntry = useQuery(api.trackers.getEntry, tracker ? { trackerId, date: todayString(), period:true } : "skip");
   const entries = useQuery(api.trackers.getEntries, tracker ? { trackerId, days: 90 } : "skip");
   const logEntry = useMutation(api.trackers.logEntry);
   const removeTracker = useMutation(api.trackers.remove);
@@ -78,6 +78,8 @@ export default function TrackerDetailPage() {
   const score = !summary || summary.needsData ? null : summary.score;
   const streak = summary?.streak ?? 0;
   const liveScore = scoreEntry(tracker.fields, values);
+  const issue=trackerIssue(tracker.fields,values);
+  const canSave=hasTrackerData(values)&&!issue&&Object.keys(edits).length>0&&!tracker.archived;
   const chartData = measured.map(e => ({
     date: e.date,
     label: new Date(e.date + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" }),
@@ -108,10 +110,10 @@ export default function TrackerDetailPage() {
   };
 
   async function save() {
-    if (!convexUserId) return;
+    if (!convexUserId||!canSave||saving) return;
     setSaving(true);
     try {
-      await logEntry({ userId: convexUserId, trackerId, date: todayString(), values: edits, merge: true });
+      await logEntry({ userId: convexUserId, trackerId, date: todayString(), values: edits, merge: true,period:true });
       setEdits(current => current === edits ? {} : current);
       toast.success("Logged");
     } catch {
@@ -175,10 +177,15 @@ export default function TrackerDetailPage() {
         <BentoCard className="col-span-2 lg:col-span-2" delay={0.05}>
           <div className="flex items-center justify-between mb-4">
             <h2 className="font-semibold">Log {tracker.cadence === "weekly" ? "this week" : "today"}</h2>
-            {liveScore != null && <span className="text-sm numeral text-muted-foreground">today: <span className="font-semibold text-foreground">{liveScore}</span></span>}
+            {liveScore != null && <span className="text-sm numeral text-muted-foreground">Score <span className="font-semibold text-foreground">{liveScore}</span></span>}
           </div>
+          {tracker.cadence==="weekly" && todayEntry && todayEntry.date!==todayString() &&
+            <p className="text-sm text-muted-foreground mb-4">Updating the entry from {todayEntry.date}.</p>}
+          <fieldset className="min-w-0" disabled={saving||tracker.archived}>
           <TrackerLogForm fields={tracker.fields} values={values} onChange={(k, v) => setEdits((p) => ({ ...p, [k]: v }))} accent={color} />
-          <Pressable onClick={save} disabled={saving} className="mt-5 w-full rounded-full bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-50">
+          </fieldset>
+          {issue&&<p className="text-sm mt-3" role="alert">{issue}</p>}
+          <Pressable onClick={save} disabled={saving||!canSave} className="mt-5 w-full rounded-full bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-50">
             {saving ? "Saving..." : todayEntry ? "Update entry" : "Save entry"}
           </Pressable>
         </BentoCard>

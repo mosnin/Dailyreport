@@ -104,12 +104,7 @@ export default function TodayPage() {
       description: "",
     },
     ...trackers.map((t): Item => {
-      const status =
-        t.cadence === "weekly"
-          ? "Weekly"
-          : checklist.some((i) => i._id === t._id && i.done)
-            ? "Logged"
-            : "Due";
+      const status = checklist.some((i) => i._id === t._id && i.done) ? "Logged" : "Due";
       const trend =
         t.needsData || !t.trend
           ? ""

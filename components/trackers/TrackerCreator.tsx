@@ -138,7 +138,7 @@ export function TrackerCreator({
       {/* Templates */}
       {showTemplates && mode === "create" && !draft && (
         <div className="mb-3">
-          <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground/60">
+          <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
             Start from a template
           </p>
           <div className="flex flex-wrap gap-2">
