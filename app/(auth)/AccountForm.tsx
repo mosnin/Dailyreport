@@ -52,7 +52,8 @@ export function AccountForm({
   const [sent, setSent] = useState(false);
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [action, setAction] = useState<"send" | "submit" | null>(null);
+  const busy = action !== null;
   const [error, setError] = useState("");
   const [remaining, setRemaining] = useState(0);
   const password = method === "password" && !useCode;
@@ -64,7 +65,7 @@ export function AccountForm({
 
   async function send() {
     if (busy || remaining) return;
-    setBusy(true);
+    setAction("send");
     setError("");
     try {
       const result = await authClient.emailOtp.sendVerificationOtp({
@@ -77,7 +78,7 @@ export function AccountForm({
             ? "Wait a minute and try again."
             : method === "password"
               ? "Use your password to sign in."
-              : "Couldn’t send a code. Try again.",
+              : "We couldn’t send the code. Check your email address and try again.",
         );
         return;
       }
@@ -86,7 +87,7 @@ export function AccountForm({
     } catch {
       setError("Couldn’t reach Reports. Try again.");
     } finally {
-      setBusy(false);
+      setAction(null);
     }
   }
 
@@ -100,7 +101,10 @@ export function AccountForm({
       .toLowerCase();
     const display = signup && !sent ? String(form.get("name")).trim() : name;
     if (signup && !display.trim()) return setError("Enter your name.");
-    setBusy(true);
+    const unavailable = signup
+      ? "We couldn’t confirm your account. Try signing in before you register again."
+      : "We couldn’t sign you in. Try again in a moment.";
+    setAction("submit");
     setError("");
     try {
       const credentials = {
@@ -122,30 +126,37 @@ export function AccountForm({
           status === 429
             ? "Too many attempts. Wait a minute and try again."
             : status === 409 || (status && status >= 500)
-              ? "Couldn’t complete that request. Try again."
+              ? unavailable
               : !password
-                ? "That code is incorrect or expired."
+                ? "That code is incorrect or expired. Check the latest email or request a new code."
                 : signup
                   ? status === 422
-                    ? "This email already has an account. Sign in instead."
-                    : "Check your email and password."
+                    ? "If you already have an account, sign in with this email."
+                    : "Check your email address and use at least 8 characters for your password."
                   : "Incorrect email or password.",
         );
-        setBusy(false);
+        setAction(null);
         return;
       }
       signedIn();
       window.location.replace(target);
     } catch {
-      setError("Couldn’t reach Reports. Try again.");
-      setBusy(false);
+      setError(unavailable);
+      setAction(null);
     }
+  }
+
+  function submitLabel() {
+    if (action === "send" && !sent) return "Sending code…";
+    if (action === "submit") return sent ? "Checking code…" : signup ? "Creating account…" : "Signing in…";
+    if (!password && !sent) return remaining ? "Send code in " + remaining + "s" : "Send code";
+    return signup ? "Create account" : "Sign in";
   }
 
   if (pending)
     return (
       <section className="accountCard">
-        <h1>Account linking pending</h1>
+        <h1>We couldn’t open your account</h1>
         <Pressable
           className="accountContinue"
           onClick={async () => {
@@ -159,12 +170,12 @@ export function AccountForm({
   if (method === "unavailable")
     return (
       <section className="accountCard">
-        <h1>Sign-in is unavailable</h1>
+        <h1>Sign-in is temporarily unavailable</h1>
         <Pressable
           className="accountContinue"
           onClick={() => window.location.reload()}
         >
-          Retry
+          Try again
         </Pressable>
       </section>
     );
@@ -234,17 +245,7 @@ export function AccountForm({
             type="submit"
             disabled={!password && !sent && remaining > 0}
           >
-            {busy
-              ? "Please wait…"
-              : password
-                ? signup
-                  ? "Create account"
-                  : "Sign in"
-                : sent
-                  ? "Continue"
-                  : remaining
-                    ? "Send code in " + remaining + "s"
-                    : "Send code"}
+            {submitLabel()}
             <ArrowRight size={17} aria-hidden="true" />
           </Pressable>
         </fieldset>
@@ -262,7 +263,7 @@ export function AccountForm({
             Change email
           </Pressable>
           <Pressable disabled={busy || remaining > 0} onClick={send}>
-            {remaining ? "Resend in " + remaining + "s" : "Resend code"}
+            {action === "send" ? "Sending…" : remaining ? "Resend in " + remaining + "s" : "Resend code"}
           </Pressable>
         </footer>
       ) : (

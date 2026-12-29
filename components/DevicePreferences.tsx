@@ -23,12 +23,12 @@ export function DevicePreferences() {
         <div>
           <p className="text-sm font-medium">Opening sound</p>
           <p id="opening-sound-help" className="text-xs text-muted-foreground mt-1">
-            Play a chime when you open the mobile app or sign in on this device.
+            On this device, play a chime when you open the mobile app or sign in on the web.
           </p>
         </div>
         <Switch variant="neutral" aria-label="Opening sound" aria-describedby="opening-sound-help"
           checked={sound} onCheckedChange={on => {
-            if (!setOpeningSound(on)) toast("This setting will reset when you refresh.");
+            if (!setOpeningSound(on)) toast("Your browser couldn’t save this setting. It will reset when you reload.");
           }} />
       </div>
       {method && (
@@ -37,7 +37,7 @@ export function DevicePreferences() {
             aria-haspopup={method === "share" ? "dialog" : undefined}
             onClick={() => {
               if (method === "share") setShow(true);
-              else void requestInstall().catch(() => toast.error("Couldn’t open the install prompt. Try your browser’s menu."));
+              else void requestInstall().catch(() => toast.error("Couldn’t open the installer. Try your browser’s menu."));
             }}>
             <Download size={16} /> {method === "share" ? "Add to Home Screen" : "Install Reports"}
           </Button>

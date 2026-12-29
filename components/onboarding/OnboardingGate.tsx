@@ -20,9 +20,9 @@ function Opening({ error }: { error: boolean }) {
     <main className="min-h-dvh grid place-items-center p-5">
       <div className="max-w-md">
         <BentoCard>
-          <h1 className="text-xl font-semibold tracking-tight">Reports is taking longer to open</h1>
+          <h1 className="text-xl font-semibold tracking-tight">{error ? "We couldn’t open your reports" : "Reports is taking longer to open"}</h1>
           <p className="mt-2 text-sm text-muted-foreground" role="status">
-            Check your connection and try again. You can also open Applied IQ.
+            Check your connection and try again.
           </p>
           <div className="mt-5 flex flex-wrap items-center gap-5">
             <Pressable className="q-action" onClick={() => window.location.reload()}>

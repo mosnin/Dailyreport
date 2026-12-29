@@ -13,7 +13,7 @@ import { Toaster } from "@/components/ui/notifications";
 
 export const metadata: Metadata = {
   title: "Reports · Daily reports, progress and Applied IQ",
-  description: "Write your daily report, track progress and explore your curriculum with Applied IQ.",
+  description: "Reflect on your day, track your goals and build a record of what you learn with Applied IQ.",
   manifest: "/manifest.json",
   icons: {
     icon: [{ url: "/icon.svg", type: "image/svg+xml" }],

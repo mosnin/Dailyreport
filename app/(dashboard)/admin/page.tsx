@@ -78,7 +78,7 @@ function ReviewChange({ change, current, close }: {
         </DialogDescription>
         {field === "plan" ? (
           <>
-            <p>Switching from {planLabel(user.plan)} changes access only. Billing stays the same.</p>
+            <p>Changing from {planLabel(user.plan)} affects access only. Billing stays the same.</p>
             <fieldset disabled={pending || changed} className="min-w-0">
               <Segments label="New plan" value={plan} onChange={setPlan} options={plans}
                 className="w-full [&_button]:min-h-11 [&_button]:min-w-0 [&_button]:px-1" />
@@ -87,10 +87,10 @@ function ReviewChange({ change, current, close }: {
         ) : (
           <p>{grant
             ? "Admins can see account names and email addresses, change plans and manage admin access. A verified email is required."
-            : "This person will lose access to account management. Their reports and learning history will stay intact."}</p>
+            : "They’ll lose access to account management. Their reports and learning history stay intact."}</p>
         )}
         {changed && !pending ? (
-          <p role="alert">This account changed. Close this window and review the latest details.</p>
+          <p role="alert">This account changed while you were reviewing it. Close this window and check the latest details.</p>
         ) : failed && (
           <p role="alert">{field === "role" && grant
             ? "Couldn’t grant access. Check the email verification and try again."
@@ -159,7 +159,7 @@ export default function AdminPage() {
           onChange={event => setSearch(event.target.value)} />
       </label>
       <p className="text-sm text-muted-foreground" role="status">
-        {!results.length ? "No accounts match this search." : results.length + (results.length === 1 ? " account" : " accounts")}
+        {!results.length ? "No matching accounts. Try part of a name or email address." : results.length + (results.length === 1 ? " account" : " accounts")}
       </p>
       <ul className="divide-y divide-border border-y border-border">
         {results.map(user => {

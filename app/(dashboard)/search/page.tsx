@@ -100,8 +100,8 @@ function ByMeaning() {
     <details className="rq-by-meaning">
       <DisclosureTitle>Search reports by meaning with AI</DisclosureTitle>
       <p>
-        Send your question to OpenAI to match reports indexed while automatic analysis was on. For other
-        entries, use keyword search above.
+        OpenAI receives your question. This search covers reports indexed while automatic AI analysis was on.
+        Use keyword search for all entries.
       </p>
       <Form
         onSubmit={(e) => {
@@ -126,9 +126,9 @@ function ByMeaning() {
         </Button>
       </Form>
       {found === null ? (
-        <p role="alert">Couldn’t search by meaning. Try a keyword above.</p>
+        <p role="alert">AI search is unavailable. Try a keyword above.</p>
       ) : (
-        found && (found.length ? <Results hits={found} /> : <p role="status">No indexed reports matched.</p>)
+        found && (found.length ? <Results hits={found} /> : <p role="status">No indexed reports match. Try a keyword above.</p>)
       )}
     </details>
   );
@@ -142,6 +142,13 @@ export default function SearchPage() {
   const { response, pending, retry } = useFind(account?.id, text);
   const query = text.trim();
   const hits = (response?.hits ?? []).filter((hit) => source === "all" || group(hit) === source);
+
+  const missing = response && !(response.learning && response.records)
+    ? !response.records && !response.learning
+      ? "Reports and Applied IQ"
+      : !response.records ? "Reports and study notes" : "Applied IQ pages and evidence"
+    : null;
+  const complete = !missing || (source !== "all" && (source === "learning" ? response?.learning : response?.records));
 
   return (
     <div className="rq-lookup">
@@ -194,32 +201,31 @@ export default function SearchPage() {
             <p role="status">Searching…</p>
           ) : response ? (
             <>
-              {(!response.records || !response.learning) && (
+              {missing && (
                 <div className="rq-review-choice">
                   <p role="status">
-                    {!response.records ? "Reports and study notes" : "Applied IQ pages and evidence"} couldn’t
-                    load.
+                    We couldn’t search {missing}.
                   </p>
                   <Button onClick={retry} variant="secondary">
                     Try again
                   </Button>
                 </div>
               )}
-              <p role="status">
+              {(complete || hits.length > 0) && <p role="status">
                 {hits.length
                   ? hits.length +
                     (hits.length === 1 ? " result" : " results") +
-                    (response.total > response.hits.length ? " shown · Narrow your search for more." : "")
+                    (response.total > response.hits.length ? " shown. Use a more specific search to narrow the results." : "")
                   : source === "all"
-                    ? "No matches. Try a shorter phrase or a date."
-                    : "No matches here. Try All."}
-              </p>
+                    ? "No matches. Try fewer words or a date."
+                    : "No matches in this category. Try All."}
+              </p>}
               <Results hits={hits} key={query + source} />
             </>
           ) : (
             response === null && (
               <div className="rq-review-choice">
-                <p role="alert">Couldn’t search your workspace.</p>
+                <p role="alert">We couldn’t finish the search.</p>
                 <Button onClick={retry}>Try again</Button>
               </div>
             )

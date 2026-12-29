@@ -98,14 +98,14 @@ try:
             assert sending.value.ok, ("Code delivery", sending.value.status)
             page.get_by_label("Sign-in code").wait_for()
             page.get_by_label("Sign-in code").fill(mailbox.pop(address))
-            click("Continue")
+            click("Create account" if signup else "Sign in")
         def revoke():
             click("Revoke")
             page.get_by_role("dialog").get_by_role("button", name="Cancel").click()
             expect(page.get_by_role("dialog")).to_have_count(0)
             click("Revoke")
-            click("Confirm revoke")
-            expect(page.locator(".agentList")).to_contain_text("haven’t connected", timeout=30000)
+            click("Revoke token")
+            expect(page.locator(".agentList")).to_contain_text("No tokens yet", timeout=30000)
 
         report = "/reports/daily?date=" + today
         for path in ["/api/agents", "/api/billing", "/api/checkout", "/api/realtime/session", "/api/integrations/sync", "/mcp"]:
@@ -126,8 +126,10 @@ try:
         if native:
             visit("/settings")
             expect(page.get_by_text("Paused", exact=True)).to_be_visible()
-            expect(page.get_by_text("Delivery paused", exact=True)).to_be_visible()
+            expect(page.get_by_text("Delivery paused.", exact=False)).to_be_visible()
+            expect(page.locator("#plan")).not_to_contain_text("$12.99")
             page.get_by_text("Change password", exact=True).click()
+            expect(page.locator(".passwordSettings")).to_contain_text("signs you out everywhere else")
             page.get_by_label("Current password", exact=True).fill(password)
             password = uuid.uuid4().hex
             page.get_by_label("New password", exact=True).fill(password)
@@ -153,7 +155,7 @@ try:
         assert unlinked.status == 403
         # A previous tab may still have its original identity just after a switch.
         stale = {"Origin": base, "X-Reports-Account": "previous-local-account"}
-        for path, code in [("agents", 401), ("learning/workspace", 401), ("integrations/connect", 403), ("integrations/sync", 403)]:
+        for path, code in [("agents", 401), ("checkout", 401), ("billing", 401), ("learning/workspace", 401), ("integrations/connect", 403), ("integrations/sync", 403)]:
             result = context.request.post(base + "/api/" + path, headers=stale, data={})
             assert result.status == code, (path, result.status)
         expect(page.locator(".agentValue code")).to_have_text(base + "/mcp")
@@ -163,6 +165,10 @@ try:
             page.get_by_role("combobox", name=title, exact=True).select_option("write")
         if learn:
             page.get_by_role("combobox", name="Applied IQ", exact=True).select_option("manage")
+        expect(page.locator(".agentPreview")).to_contain_text("create targets")
+        expect(page.locator(".agentPreview")).to_contain_text("add sessions")
+        if learn:
+            expect(page.locator(".agentPreview")).to_contain_text("edit curricula")
         capture("connections")
         page.set_viewport_size({"width": 360, "height": 820})
         capture("connections-phone")
@@ -178,7 +184,7 @@ try:
         expect(page.locator(".agentToken code")).to_have_count(0)
         assert re.fullmatch(r"rq_[\w-]{43}", token)
         click("Test connection")
-        expect(page.locator(".agentToken [role=status]")).to_contain_text("Connected.", timeout=30000)
+        expect(page.locator(".agentToken [role=status]")).to_contain_text("Token verified.", timeout=30000)
         click("Done")
         assert token not in page.locator("body").inner_text()
         result = exercise(token, "write")

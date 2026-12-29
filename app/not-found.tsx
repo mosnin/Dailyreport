@@ -1,18 +1,12 @@
 import Link from "next/link";
-import { Button } from "@/components/ui/button";
 
 export default function NotFound() {
   return (
-    <div className="min-h-screen flex items-center justify-center p-6">
+    <main className="min-h-dvh grid place-items-center p-6">
       <div className="text-center space-y-4 max-w-sm">
-        <h2 className="text-xl font-bold">Page not found</h2>
-        <p className="text-sm text-muted-foreground">
-          This page doesn&apos;t exist or has been moved.
-        </p>
-        <Link href="/today">
-          <Button>Back to Today</Button>
-        </Link>
+        <h1 className="text-xl font-medium">Page not found</h1>
+        <Link className="q-action min-h-11" href="/today">Go to Today</Link>
       </div>
-    </div>
+    </main>
   );
 }

@@ -100,9 +100,9 @@ export function AccountBoundary({ account, children }: { account: string; childr
   if (error && !id)
     return (
       <main className="p-8" role="alert">
-        Couldn’t refresh your session.{" "}
+        We couldn’t confirm you’re signed in.{" "}
         <Pressable className="underline" onClick={() => location.reload()}>
-          Retry
+          Try again
         </Pressable>
       </main>
     );

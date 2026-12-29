@@ -111,8 +111,8 @@ export function CommandPalette() {
               {item.preview && <span className="block truncate text-xs text-muted-foreground">{item.preview}</span>}</span><small>{item.group}</small>
           </Palette.Item>
         ))}
-        <Palette.Empty>{pending ? "Searching…" : response === null ? "Couldn’t load your entries. Try again." :
-          response && (!response.learning || !response.records) ? "Some results couldn’t load." : "No matches. Try a shorter phrase."}</Palette.Empty>
+        <Palette.Empty>{pending ? "Searching…" : response === null ? "We couldn’t search your entries. Try again." :
+          response && (!response.learning || !response.records) ? "Some sources are unavailable. Try again in a moment." : "No matches. Try fewer words."}</Palette.Empty>
       </Palette.List>
     </Palette.Root>
   );

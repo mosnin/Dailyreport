@@ -13,10 +13,10 @@ import { api } from "@/convex/_generated/api";
 import type { Permissions } from "@/lib/agent-tools";
 
 const areas = [
-  ["reports", "Daily reports", "Reflections, answers and plans for tomorrow."],
-  ["trackers", "Progress trackers", "Tracker definitions, logged values, scores and streaks."],
-  ["study", "Study log", "Practice time, notes and personal ratings."],
-  ["curriculum", "Applied IQ", "Curricula, preferences, evidence and assessment history."],
+  ["reports", "Daily reports", "Daily reflections, tomorrow’s plans and all other answers."],
+  ["trackers", "Progress trackers", "Targets, logged values, scores and streaks."],
+  ["study", "Study log", "Study time, notes and self-ratings."],
+  ["curriculum", "Applied IQ", "Curricula, preferences, evidence and the full signed learning record."],
 ] as const;
 const initial: Permissions = { reports: "off", trackers: "off", study: "off", curriculum: "off" };
 const levels = {
@@ -27,7 +27,16 @@ const levels = {
   manage: "Read, assess and edit",
 };
 const displayDate = (n: number) =>
-  new Date(n).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+  new Date(n).toLocaleString(undefined, { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
+
+function effect(area: keyof Permissions, permission: Permissions[keyof Permissions]) {
+  if (permission === "read") return "Read only";
+  if (area === "reports") return "Read reports and save reflections, plans and energy notes.";
+  if (area === "trackers") return "Read trackers, create targets and edit logged values.";
+  if (area === "study") return "Read study notes and add sessions.";
+  if (permission === "assess") return "Read the learning record and add assessments.";
+  return "Read the learning record, assess your work and edit curricula.";
+}
 
 function CopyButton({ text, label }: { text: string; label: string }) {
   const [copied, setCopied] = useState(false);
@@ -66,13 +75,12 @@ function Setup({ url, learningEnabled }: { url: string; learningEnabled: boolean
   return (
     <section className="agentSetup" id="setup">
       <h2>Set up your client</h2>
-      <p>Choose Streamable HTTP, paste the server URL and use your token for bearer authentication.</p>
+      <p>In your MCP client, choose Streamable HTTP. Paste the server URL above and select bearer authentication.</p>
       <code className="agentSnippet">Authorization: Bearer &lt;your token&gt;</code>
       <details>
         <DisclosureTitle>Set up Codex</DisclosureTitle>
         <p>
-          Save the token as <code>REPORTS_MCP_TOKEN</code> in your environment. Run this command and start a new
-          Codex session.
+          Set <code>REPORTS_MCP_TOKEN</code> to your token in the environment where Codex runs. Run this command, then start a new Codex session.
         </p>
         <code className="agentSnippet">{command}</code>
         <CopyButton text={command} label="Copy command" />
@@ -96,9 +104,9 @@ function Setup({ url, learningEnabled }: { url: string; learningEnabled: boolean
       </details>
       <details>
         <DisclosureTitle>What to ask your agent</DisclosureTitle>
-        <p>“Review my last seven days of practice. What changed?”</p>
-        <p>“Help me write today’s report. Show me a draft before saving.”</p>
-        <p>“Pick one objective due for review and quiz me on it.”</p>
+        <p>“Compare this week’s tracker entries with last week’s. Which days did I miss?”</p>
+        <p>“Draft today’s report. Ask me what’s missing and wait for my approval before saving.”</p>
+        <p>“Quiz me on one objective due for review. Ask one question at a time.”</p>
       </details>
       {learningEnabled && (
         <a className="agentLearn" href="/learn#agents">
@@ -109,6 +117,8 @@ function Setup({ url, learningEnabled }: { url: string; learningEnabled: boolean
   );
 }
 
+class ConnectionError extends Error {}
+
 async function manage(account: string, method: "POST" | "DELETE", data: unknown) {
   const response = await fetch("/api/agents", {
     method,
@@ -116,7 +126,7 @@ async function manage(account: string, method: "POST" | "DELETE", data: unknown)
     headers: { "Content-Type": "application/json", "X-Reports-Account": account },
   });
   const result = await response.json();
-  if (!response.ok) throw new Error(result.error || "Couldn’t update this connection.");
+  if (!response.ok) throw new ConnectionError(result.error || "We couldn’t update this connection.");
   return result;
 }
 
@@ -144,12 +154,16 @@ function Token({ token, close, name }: { token: string; close: () => void; name:
         },
         body: JSON.stringify({ jsonrpc: "2.0", method: "tools/list", id: 1 }),
       });
+      if (response.status === 401) {
+        setResult("This token is invalid or has expired. Create a new token and update your client.");
+        return;
+      }
       const tools = (await response.json()).result?.tools;
       if (!tools?.length) throw new Error();
       refresh();
-      setResult(`Connected. ${tools.length} tools available.`);
+      setResult(`Token verified. ${tools.length} ${tools.length === 1 ? "tool" : "tools"} available.`);
     } catch {
-      setResult("Couldn’t reach the MCP server. Check your connection and try again.");
+      setResult("We couldn’t verify this token. Check your connection and try again.");
     } finally {
       setTesting(false);
     }
@@ -159,7 +173,7 @@ function Token({ token, close, name }: { token: string; close: () => void; name:
       <h2 ref={heading} tabIndex={-1}>
         Token for {name}
       </h2>
-      <p>Copy this token to your client’s secret store before you close this page. You can’t view it again.</p>
+      <p>Save the token in your client’s secret store now. Once you leave this page or select Done, you can’t view it again.</p>
       <div className="agentSecret">
         {visible ? (
           <code className="agentSnippet">{token}</code>
@@ -199,6 +213,21 @@ function Token({ token, close, name }: { token: string; close: () => void; name:
 export default function Connections({ learningEnabled, url }: { learningEnabled: boolean; url: string }) {
   const account = useExpectedAccount();
   const connections = useQuery(api.agentKeys.list);
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const next = connections?.reduce(
+      (soonest, item) => item.expiresAt > now ? Math.min(soonest, item.expiresAt) : soonest,
+      Infinity,
+    );
+    if (!next || next === Infinity) return;
+    const update = () => setNow(Date.now());
+    const timer = window.setTimeout(update, Math.max(0, Math.min(next - Date.now() + 20, 86400000)));
+    window.addEventListener("pageshow", update);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("pageshow", update);
+    };
+  }, [connections, now]);
   const [access, setAccess] = useState(initial);
   const [label, setLabel] = useState("");
   const [fresh, setFresh] = useState<{ id: string; token: string; name: string }>();
@@ -223,7 +252,7 @@ export default function Connections({ learningEnabled, url }: { learningEnabled:
       setAccess(initial);
       main.current?.scrollIntoView({ block: "start" });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Couldn’t create this connection.");
+      setError(err instanceof ConnectionError ? err.message : "We couldn’t confirm the new token. Check the list below and revoke any duplicate before trying again.");
     } finally {
       setBusy(false);
     }
@@ -235,7 +264,7 @@ export default function Connections({ learningEnabled, url }: { learningEnabled:
       if (fresh?.id === id) setFresh(undefined);
       refresh();
       if (result.warning) toast.warning(result.warning, { duration: 12000 });
-      else toast.success("Connection revoked.");
+      else toast.success("Token revoked.");
     } finally {
       setBusy(false);
     }
@@ -304,20 +333,20 @@ export default function Connections({ learningEnabled, url }: { learningEnabled:
             })}
             <div className="agentPreview" aria-live="polite">
               {!permissions.length ? (
-                "Choose at least one permission."
+                "Choose at least one area your agent can access."
               ) : (
                 <>
                   <strong>{elevated ? "Can make changes" : "Read only"}</strong>
-                  <p>
-                    {permissions
-                      .map(([key, title]) => title + " · " + levels[access[key]].toLowerCase())
-                      .join(", ")}
-                    .
-                  </p>
+                  {permissions.map(([key, title]) => (
+                    <p key={key}>
+                      {title} · {effect(key, access[key])}
+                    </p>
+                  ))}
+                  {!label.trim() && <p>Enter an agent name to create the token.</p>}
                 </>
               )}
             </div>
-            <p>Tokens expire after 90 days. Revoke access at any time.</p>
+            <p>Anyone with the token gets these permissions for 90 days. You can revoke access sooner.</p>
             {error && <p role="alert">{error}</p>}
             <Button type="submit" className="mt-4" disabled={busy || !enabled}>
               {busy ? "Creating…" : "Create token"}
@@ -331,7 +360,7 @@ export default function Connections({ learningEnabled, url }: { learningEnabled:
         {!connections ? (
           <p>Loading connections…</p>
         ) : (
-          !connections.length && <p>You haven’t connected an agent yet.</p>
+          !connections.length && <p>No tokens yet. Create a token for each agent you use.</p>
         )}
         {connections?.map(({ _id, label, access, expiresAt, lastUsedAt }) => (
           <div className="agentRow" key={_id}>
@@ -344,16 +373,16 @@ export default function Connections({ learningEnabled, url }: { learningEnabled:
                   .join(" · ")}
               </p>
               <small>
-                Expires {displayDate(expiresAt)} ·{" "}
+                {expiresAt <= now ? "Expired" : "Expires"} {displayDate(expiresAt)} ·{" "}
                 {lastUsedAt ? "Last used " + displayDate(lastUsedAt) : "Unused"}
               </small>
             </div>
             <Confirm
               disabled={busy}
               title={"Revoke access for " + label + "?"}
-              detail="This token will stop working immediately. Your saved reports, tracker logs and study history will stay in your account."
+              detail="Every client using this token will lose access immediately. Your saved reports, tracker entries and study history will stay in your account."
               className="rq-text-link"
-              action="Confirm revoke"
+              action="Revoke token"
               onConfirm={() => revoke(_id)}
             >
               Revoke

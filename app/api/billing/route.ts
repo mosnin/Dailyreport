@@ -1,19 +1,25 @@
 import { currentAccount } from "@/lib/auth-server";
+import { billingOptions } from "@/lib/billing";
 import { NextResponse } from "next/server";
 
 const CREEM_API_URL = "https://api.creem.io/v1";
 
-export async function POST() {
+export async function POST(request: Request) {
   const account = await currentAccount();
-  if (!account) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!account || request.headers.get("x-reports-account") !== account.authId) {
+    return NextResponse.json({ error: "Sign in again to manage your plan." }, { status: 401 });
+  }
+  if (request.headers.get("origin") !== new URL(request.url).origin) {
+    return NextResponse.json({ error: "Reload Settings and try again." }, { status: 403 });
+  }
 
   const apiKey = process.env.CREEM_API_KEY;
-  if (!apiKey) return NextResponse.json({ error: "Payment not configured" }, { status: 500 });
+  if (!apiKey || !billingOptions().portal) return NextResponse.json({ error: "Billing is unavailable." }, { status: 503 });
 
   const { user } = account;
 
   if (!user?.creemCustomerId) {
-    return NextResponse.json({ error: "No active subscription found" }, { status: 404 });
+    return NextResponse.json({ error: "This account has no linked billing profile." }, { status: 404 });
   }
 
   const res = await fetch(`${CREEM_API_URL}/customers/billing`, {
@@ -26,9 +32,8 @@ export async function POST() {
   });
 
   if (!res.ok) {
-    const text = await res.text();
-    console.error("Creem billing portal error:", text);
-    return NextResponse.json({ error: "Failed to get billing portal" }, { status: 502 });
+    console.error("Billing portal unavailable", res.status);
+    return NextResponse.json({ error: "We couldn’t open billing. Try again later." }, { status: 502 });
   }
 
   const data = (await res.json()) as { customer_portal_link: string };
