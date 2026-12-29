@@ -1,4 +1,6 @@
-import { requireOwner } from "./ownership";
+import { percent } from "../lib/practice";
+import { dayInZone, isDay, shiftDay } from "../lib/progress";
+import { requireOwner, requireLinkedGoal } from "./ownership";
 import { mutation, query } from "./_generated/server";
 import { v } from "convex/values";
 
@@ -17,12 +19,24 @@ export const log = mutation({
   },
   handler: async (ctx, args) => {
     await requireOwner(ctx, args.userId);
+    if (!isDay(args.date) || !args.skill.trim()) throw Error("Choose a date and a subject.");
+    if (!Number.isInteger(args.minutes) || args.minutes < 1 || args.minutes > 1440)
+      throw Error("Enter between 1 and 1,440 minutes.");
+    if (args.mastery !== undefined) percent(args.mastery);
+    await requireLinkedGoal(ctx, args.userId, args.linkedGoalId);
+    if (args.linkedGrowthId && (await ctx.db.get("growthItems", args.linkedGrowthId))?.userId !== args.userId)
+      throw Error("Choose a skill from this account.");
     if (args.topicId !== undefined) {
       if (!args.topicId.trim() || args.topicId.length > 128) throw Error("Invalid topic");
       validateReflection(args);
     }
     const { userId, ...rest } = args;
-    return ctx.db.insert("educationLogs", { userId, ...rest, createdAt: Date.now() });
+    return ctx.db.insert("educationLogs", {
+      userId,
+      ...rest,
+      skill: args.skill.trim(),
+      createdAt: Date.now(),
+    });
   },
 });
 
@@ -43,11 +57,12 @@ export const getRecent = query({
     if (!identity) return [];
     const user = await ctx.db.get(args.userId);
     if (!user || user.authId !== identity.subject) return [];
-    const days = Math.min(args.days ?? 90, 365);
-    const cutoff = new Date(Date.now() - days * 86400000).toISOString().split("T")[0];
+    const days = Math.max(1, Math.min(Math.floor(args.days ?? 90), 365));
+    const through = dayInZone(Date.now(), user.timezone ?? "UTC");
+    const cutoff = shiftDay(through, 1 - days);
     const rows = await ctx.db
       .query("educationLogs")
-      .withIndex("by_user_date", (q) => q.eq("userId", args.userId).gte("date", cutoff))
+      .withIndex("by_user_date", (q) => q.eq("userId", args.userId).gte("date", cutoff).lte("date", through))
       .collect();
     return rows.sort((a, b) => b.date.localeCompare(a.date));
   },
@@ -79,14 +94,34 @@ export const getSkillSummary = query({
       .query("educationLogs")
       .withIndex("by_user", (q) => q.eq("userId", args.userId))
       .collect();
-    const map = new Map<string, { skill: string; totalMinutes: number; sessions: number; lastDate: string; rated: boolean; mastery: number }>();
+    const map = new Map<
+      string,
+      {
+        skill: string;
+        totalMinutes: number;
+        sessions: number;
+        lastDate: string;
+        rated: boolean;
+        mastery: number;
+      }
+    >();
     for (const r of rows) {
       const key = r.skill.toLowerCase().trim();
-      const ex = map.get(key) ?? { skill: r.skill, totalMinutes: 0, sessions: 0, lastDate: r.date, rated: false, mastery: 0 };
+      const ex = map.get(key) ?? {
+        skill: r.skill,
+        totalMinutes: 0,
+        sessions: 0,
+        lastDate: r.date,
+        rated: false,
+        mastery: 0,
+      };
       ex.totalMinutes += r.minutes;
       ex.sessions += 1;
       if (r.date > ex.lastDate) ex.lastDate = r.date;
-      if (typeof r.mastery === "number") { ex.rated = true; ex.mastery = Math.max(ex.mastery, r.mastery); }
+      if (typeof r.mastery === "number") {
+        ex.rated = true;
+        ex.mastery = Math.max(ex.mastery, r.mastery);
+      }
       map.set(key, ex);
     }
     return Array.from(map.values()).sort((a, b) => b.totalMinutes - a.totalMinutes);
@@ -106,11 +141,14 @@ export const notesForTopic = query({
   args: { userId: v.id("users"), topicId: v.string(), before: v.optional(v.number()) },
   handler: async (ctx, { userId, topicId, before }) => {
     await requireOwner(ctx, userId);
-    const notes = await ctx.db.query("educationLogs")
-      .withIndex("by_user_topic", q => {
+    const notes = await ctx.db
+      .query("educationLogs")
+      .withIndex("by_user_topic", (q) => {
         const range = q.eq("userId", userId).eq("topicId", topicId);
         return before === undefined ? range : range.lt("_creationTime", before);
-      }).order("desc").take(21);
+      })
+      .order("desc")
+      .take(21);
     return { items: notes.slice(0, 20), more: notes.length > 20 };
   },
 });
@@ -135,12 +173,12 @@ export const reviseNote = mutation({
 });
 
 export const session = query({
-  args:{userId:v.id("users"), entry:v.string()},
-  handler: async (ctx,{userId,entry}) => {
-    await requireOwner(ctx,userId);
-    const id = ctx.db.normalizeId("educationLogs",entry);
+  args: { userId: v.id("users"), entry: v.string() },
+  handler: async (ctx, { userId, entry }) => {
+    await requireOwner(ctx, userId);
+    const id = ctx.db.normalizeId("educationLogs", entry);
     if (!id) return null;
-    const record = await ctx.db.get("educationLogs",id);
+    const record = await ctx.db.get("educationLogs", id);
     return record?.userId === userId ? record : null;
   },
 });

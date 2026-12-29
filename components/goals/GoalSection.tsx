@@ -150,9 +150,17 @@ function Goal({ item }: { item: Doc<"goals"> }) {
   );
 }
 
-export function GoalSection({ userId, weekStart }: { userId: Id<"users">; weekStart?: string }) {
-  const [category, select] = useState<GoalCategory>("weekly");
-  const [periods, navigate] = useState<Partial<Record<GoalCategory, string>>>({ weekly: weekStart });
+export function GoalSection({
+  userId,
+  start,
+  category: initial = "weekly",
+}: {
+  userId: Id<"users">;
+  start?: string;
+  category?: GoalCategory;
+}) {
+  const [category, select] = useState<GoalCategory>(initial);
+  const [periods, navigate] = useState<Partial<Record<GoalCategory, string>>>({ [initial]: start });
   const current = currentPeriodKey(category);
   const periodKey = periods[category] ?? current;
   const label = periodLabel(category, periodKey);

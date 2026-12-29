@@ -1,439 +1,215 @@
 "use client";
 
-import { Input, Textarea } from "@/components/ui/fields";
-import { Pressable } from "@/components/ui/button";
 import { useState } from "react";
-import { useQuery, useMutation } from "@/lib/report-hooks";
-import { api } from "@/convex/_generated/api";
-import type { Id } from "@/convex/_generated/dataModel";
-import { useConvexUser } from "@/hooks/useConvexUser";
-import { todayString, cn } from "@/lib/utils";
-import { toast } from "@/components/ui/notifications";
 import Link from "next/link";
+import { format, parseISO } from "date-fns";
+import { Collapsible } from "@cloudflare/kumo/primitives/collapsible";
+import { useQuery, useMutation } from "@/lib/report-hooks";
+import { useConvexUser } from "@/hooks/useConvexUser";
+import { api } from "@/convex/_generated/api";
+import type { Doc } from "@/convex/_generated/dataModel";
 import { PageHeader } from "@/components/bento/PageHeader";
 import { BentoCard } from "@/components/bento/BentoCard";
 import { ScoreRing } from "@/components/bento/ScoreRing";
-import { Button } from "@/components/ui/button";
+import { Button, Pressable } from "@/components/ui/button";
+import { toast } from "@/components/ui/notifications";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Segments } from "@/components/ui/segments";
+import { Confirm } from "@/components/ui/confirm";
+import { ArrowUpRight, Archive, ChevronDown, Pencil, Plus, RotateCcw, Trash2 } from "@/components/icons";
+import { GoalLink, useGoalLinks } from "@/components/goals/GoalLinks";
+import { PlanEditor } from "@/components/practice/PlanEditor";
+import { ProjectHistory } from "@/components/practice/ProjectHistory";
+import { ProjectConnections } from "@/components/practice/Connections";
+import { phases, type GoalOption } from "@/lib/practice";
+import { isDay } from "@/lib/progress";
 
-const ACCENT = "var(--progress)";
-const SECTION_LABEL =
-  "text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground/60";
-const INPUT =
-  "w-full bg-background border border-border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring";
-
-const STATUSES = ["planning", "active", "blocked", "done"] as const;
-const STATUS_LABEL: Record<string, string> = {
-  planning: "Planning",
-  active: "Active",
-  blocked: "Blocked",
-  done: "Done",
-};
-
-type ConnectorPlatform = "clickup" | "trello";
-
-function SourceChip({ source }: { source: string }) {
-  const external = source === "clickup" || source === "trello";
-  return (
-    <span
-      className={cn(
-        "inline-flex items-center rounded-md px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider",
-        external
-          ? "text-[oklch(0.2_0.03_264)]"
-          : "border border-border text-muted-foreground"
-      )}
-      style={external ? { background: ACCENT } : undefined}
-    >
-      {source}
-    </span>
-  );
-}
-
-function StatusBadge({ status }: { status: string }) {
-  return (
-    <span className="inline-flex items-center rounded-full border border-border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
-      {STATUS_LABEL[status] ?? status}
-    </span>
-  );
-}
-
-/** Connect / sync row for a single connector. */
-function ConnectorRow({
-  platform,
-  label,
-  connected,
-  connectionId,
-  userId,
-}: {
-  platform: ConnectorPlatform;
-  label: string;
-  connected: boolean;
-  connectionId?: string;
-  userId: Id<"users">;
-}) {
-  const syncFromConnector = useMutation(api.projects.syncFromConnector);
-  const [busy, setBusy] = useState(false);
-
-  async function handleConnect() {
-    setBusy(true);
-    try {
-      const r = await fetch(
-        `/api/integrations/connect?platform=${platform.toUpperCase()}`
-      );
-      const { redirectUrl } = await r.json();
-      if (redirectUrl) {
-        window.location.href = redirectUrl;
-      } else {
-        toast.error(`Could not start ${label} connection`);
-        setBusy(false);
-      }
-    } catch {
-      toast.error(`Could not start ${label} connection`);
-      setBusy(false);
-    }
+type Project = Doc<"projects">;
+const views = [
+  { value: "open", label: "Open" },
+  { value: "done", label: "Done" },
+  { value: "archive", label: "Archive" },
+] as const;
+function externalLink(project: Project) {
+  if (!project.externalUrl || project.source === "manual") return;
+  try {
+    const url = new URL(project.externalUrl);
+    const domain = project.source + ".com";
+    if (url.protocol === "https:" && (url.hostname === domain || url.hostname.endsWith("." + domain)))
+      return url.href;
+  } catch {
+    return;
   }
-
-  async function handleSync() {
-    setBusy(true);
-    try {
-      const r = await fetch("/api/integrations/sync", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ platform, connectionId }),
-      });
-      const data = await r.json();
-      if (data.error) {
-        toast.error(data.error);
-        return;
-      }
-      const result = await syncFromConnector({
-        userId,
-        source: platform,
-        projects: data.projects ?? [],
-      });
-      toast.success(
-        `${label} synced - ${result.created} created, ${result.updated} updated`
-      );
-    } catch {
-      toast.error(`Could not sync ${label}`);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <div className="flex items-center justify-between gap-3 rounded-xl border border-border bg-background px-3 py-2.5">
-      <div className="flex items-center gap-2 min-w-0">
-        <span className="text-sm font-medium truncate">{label}</span>
-        {connected && (
-          <span
-            className="inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold text-[oklch(0.2_0.03_264)]"
-            style={{ background: ACCENT }}
-          >
-            Synced
-          </span>
-        )}
-      </div>
-      {connected ? (
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={handleSync}
-          disabled={busy}
-          className="rounded-lg"
-        >
-          {busy ? "Syncing..." : "Sync now"}
-        </Button>
-      ) : (
-        <Button
-          size="sm"
-          onClick={handleConnect}
-          disabled={busy}
-          className="rounded-lg text-[oklch(0.2_0.03_264)] font-semibold"
-          style={{ background: ACCENT }}
-        >
-          {busy ? "..." : "Connect"}
-        </Button>
-      )}
-    </div>
-  );
 }
 
-/** Manual project create form. */
-function CreateProjectCard({ userId }: { userId: Id<"users"> }) {
-  const create = useMutation(api.projects.create);
-  const [title, setTitle] = useState("");
-  const [description, setDescription] = useState("");
-  const [status, setStatus] = useState<(typeof STATUSES)[number]>("planning");
-  const [dueDate, setDueDate] = useState("");
-  const [saving, setSaving] = useState(false);
-
-  async function handleCreate() {
-    if (!title.trim()) {
-      toast.error("Give your project a title");
-      return;
-    }
-    setSaving(true);
-    try {
-      await create({
-        userId,
-        title: title.trim(),
-        description: description.trim() || undefined,
-        status,
-        dueDate: dueDate || undefined,
-      });
-      toast.success("Project created");
-      setTitle("");
-      setDescription("");
-      setStatus("planning");
-      setDueDate("");
-    } catch {
-      toast.error("Could not create project");
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  return (
-    <BentoCard className="col-span-2 lg:col-span-2" delay={0.04}>
-      <p className={SECTION_LABEL}>Track by hand</p>
-      <h2 className="font-semibold mt-1 mb-4">New project</h2>
-      <div className="space-y-3">
-        <Input
-          type="text"
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-          placeholder="Project title"
-          className={INPUT}
-        />
-        <Textarea
-          rows={2}
-          value={description}
-          onChange={(e) => setDescription(e.target.value)}
-          placeholder="Description (optional)"
-          className={cn(INPUT, "resize-none")}
-        />
-        <div className="flex flex-wrap gap-1.5">
-          {STATUSES.map((s) => {
-            const selected = status === s;
-            return (
-              <Pressable
-                key={s}
-                type="button"
-                onClick={() => setStatus(s)}
-                className={cn(
-                  "rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors",
-                  selected
-                    ? "border-transparent text-[oklch(0.2_0.03_264)]"
-                    : "border-border text-muted-foreground hover:border-foreground/30 hover:text-foreground"
-                )}
-                style={selected ? { background: ACCENT } : undefined}
-              >
-                {STATUS_LABEL[s]}
-              </Pressable>
-            );
-          })}
-        </div>
-        <label className="block space-y-1.5">
-          <span className="text-xs text-muted-foreground">Due date (optional)</span>
-          <Input
-            type="date"
-            value={dueDate}
-            onChange={(e) => setDueDate(e.target.value)}
-            className={INPUT}
-          />
-        </label>
-        <Button
-          onClick={handleCreate}
-          disabled={saving}
-          className="w-full rounded-xl text-[oklch(0.2_0.03_264)] font-semibold"
-          style={{ background: ACCENT }}
-        >
-          {saving ? "Creating..." : "Create"}
-        </Button>
-      </div>
-    </BentoCard>
-  );
-}
-
-/** Single project tile with ring + controls. */
-function ProjectTile({
-  project,
-  delay,
-}: {
-  project: any;
-  delay: number;
-}) {
+function ProjectCard({ project: p, goals }: { project: Project; goals?: GoalOption[] }) {
+  const [expanded, expand] = useState(false);
+  const [editing, edit] = useState(false);
+  const [busy, wait] = useState(false);
   const update = useMutation(api.projects.update);
   const remove = useMutation(api.projects.remove);
-  const [busy, setBusy] = useState(false);
-
-  async function handleArchive() {
-    setBusy(true);
+  const details = useQuery(api.projects.get, expanded ? { projectId: p._id } : "skip");
+  const source = externalLink(p);
+  const status = phases.find((s) => s.value === p.status)?.label ?? p.status;
+  const action = { projectId: p._id, expectedUpdatedAt: p.updatedAt };
+  async function archive() {
+    wait(true);
     try {
-      await update({ projectId: project._id, archived: true });
-      toast.success("Project archived");
+      await update({ ...action, archived: !p.archived });
+      toast.success(p.archived ? "Project restored." : "Moved to Archive.");
     } catch {
-      toast.error("Could not archive");
-      setBusy(false);
+      toast.error("Couldn’t move the project. Check the latest version.");
+    } finally {
+      wait(false);
     }
   }
-
-  async function handleDelete() {
-    setBusy(true);
-    try {
-      await remove({ projectId: project._id });
-      toast.success("Project deleted");
-    } catch {
-      toast.error("Could not delete");
-      setBusy(false);
-    }
-  }
-
   return (
-    <BentoCard className="col-span-2 lg:col-span-1" delay={delay}>
-      <div className="flex items-start justify-between gap-2">
-        <SourceChip source={project.source} />
-        <div className="flex items-center gap-2">
-          {project.externalUrl && (
-            <a
-              href={project.externalUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="text-xs font-medium text-muted-foreground hover:text-foreground transition-colors"
-            >
-              Open
-            </a>
-          )}
-          <Pressable
-            type="button"
-            onClick={handleArchive}
-            disabled={busy}
-            className="text-xs font-medium text-muted-foreground hover:text-foreground transition-colors disabled:opacity-50"
-          >
-            Archive
-          </Pressable>
-          <Pressable
-            type="button"
-            onClick={handleDelete}
-            disabled={busy}
-            className="text-xs font-medium text-muted-foreground hover:text-destructive transition-colors disabled:opacity-50"
-          >
-            Remove
-          </Pressable>
-        </div>
-      </div>
-
-      <div className="flex items-center justify-center my-3">
-        <ScoreRing value={project.progress ?? 0} color={ACCENT} size={64} stroke={7}>
-          <span className="text-xs font-bold numeral text-foreground">
-            {Math.round(project.progress ?? 0)}%
-          </span>
+    <BentoCard className="rq-plan-card">
+      <div className="rq-plan-head">
+        <ScoreRing value={p.progress} label={p.title + " progress"} size={66} stroke={5}>
+          <strong>{p.progress}%</strong>
         </ScoreRing>
+        <div>
+          <p>
+            {status}
+            {p.dueDate && isDay(p.dueDate) && " · Due " + format(parseISO(p.dueDate), "MMM d, yyyy")}
+          </p>
+          <h2>{p.title}</h2>
+        </div>
+        {!p.archived && (
+          <Pressable className="rq-icon" aria-label={"Edit " + p.title} onClick={() => edit(true)}>
+            <Pencil />
+          </Pressable>
+        )}
       </div>
-
-      <h3 className="font-semibold text-sm text-center truncate">{project.title}</h3>
-      <div className="mt-2 flex items-center justify-center gap-2">
-        <StatusBadge status={project.status} />
+      {p.description && <p className="rq-plan-detail">{p.description}</p>}
+      <div className="flex flex-wrap gap-x-4">
+        <GoalLink options={goals} id={p.linkedGoalId} />
+        {source && (
+          <a className="rq-text-link min-h-11" href={source} target="_blank" rel="noreferrer">
+            {p.source === "clickup" ? "ClickUp" : "Trello"}
+            <ArrowUpRight />
+          </a>
+        )}
       </div>
-      {project.dueDate && (
-        <p className="mt-2 text-[11px] text-center text-muted-foreground">
-          Due {project.dueDate}
-        </p>
+      <Collapsible.Root open={expanded} onOpenChange={expand}>
+        <div className="rq-plan-actions">
+          {!p.archived && p.status !== "done" && (
+            <Link
+              className="rq-text-link min-h-11"
+              href={"/reports/projects?project=" + encodeURIComponent(p._id)}
+            >
+              Log progress
+              <ArrowUpRight />
+            </Link>
+          )}
+          <Collapsible.Trigger className="rq-text-link min-h-11">
+            Updates
+            <ChevronDown />
+          </Collapsible.Trigger>
+          <div className="flex items-center ml-auto">
+            <Pressable
+              className="rq-icon"
+              aria-label={(p.archived ? "Restore " : "Archive ") + p.title}
+              title={p.archived ? "Restore project" : "Archive project"}
+              disabled={busy}
+              onClick={archive}
+            >
+              {p.archived ? <RotateCcw /> : <Archive />}
+            </Pressable>
+            {p.archived && (
+              <Confirm
+                action="Delete project"
+                title="Delete this project?"
+                label={"Delete " + p.title}
+                detail={"“" + p.title + "” and all its progress updates will be permanently deleted."}
+                className="rq-icon"
+                disabled={busy}
+                onConfirm={async () => {
+                  await remove(action);
+                  toast.success("Project deleted.");
+                }}
+              >
+                <Trash2 />
+              </Confirm>
+            )}
+          </div>
+        </div>
+        <Collapsible.Panel>
+          {details ? <ProjectHistory items={details.updates} /> : <Skeleton className="h-20 w-full" />}
+        </Collapsible.Panel>
+      </Collapsible.Root>
+      {editing && (
+        <PlanEditor item={p} kind="project" userId={p.userId} goals={goals} close={() => edit(false)} />
       )}
     </BentoCard>
   );
 }
 
 export default function ProjectsPage() {
-  const { convexUserId } = useConvexUser();
-
-  const projects = useQuery(
-    api.projects.list,
-    convexUserId ? { userId: convexUserId } : "skip"
+  const { convexUserId: userId } = useConvexUser();
+  const projects = useQuery(api.projects.list, userId ? { userId, includeArchived: true } : "skip");
+  const goals = useGoalLinks(userId);
+  const [creating, create] = useState(false);
+  const [view, choose] = useState<(typeof views)[number]["value"]>("open");
+  const matches = projects?.filter((p) =>
+    view === "archive"
+      ? p.archived
+      : !p.archived && (view === "done" ? p.status === "done" : p.status !== "done"),
   );
-  const integrations = useQuery(
-    api.integrations.getUserIntegrations,
-    convexUserId ? { userId: convexUserId } : "skip"
-  );
-
-  const action = (
-    <Link
-      href="/reports/projects"
-      className="inline-flex items-center rounded-full px-4 py-2 text-sm font-semibold text-[oklch(0.2_0.03_264)]"
-      style={{ background: ACCENT }}
-    >
-      Log progress
-    </Link>
-  );
-
-  if (!convexUserId || projects === undefined) {
-    return (
-      <div className="space-y-4 pb-6">
-        <PageHeader
-          eyebrow="Life domain"
-          title="Projects"
-          action={action}
-        />
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-          <Skeleton className="col-span-2 h-48 rounded-3xl" />
-          <Skeleton className="col-span-2 h-48 rounded-3xl" />
-          <Skeleton className="col-span-2 lg:col-span-4 h-40 rounded-3xl" />
-        </div>
-      </div>
-    );
-  }
-
-  const integrationFor = (platform: string) =>
-    (integrations as any[] | undefined)?.find((i) => i.platform === platform && i.connected);
-  const isConnected = (platform: string) => !!integrationFor(platform);
-
-  const visibleProjects = (projects as any[]).filter((p) => !p.archived);
-
   return (
-    <div className="space-y-4 pb-6">
+    <div className="rq-reflect max-w-4xl mx-auto">
       <PageHeader
-        eyebrow="Life domain"
         title="Projects"
-        action={action}
+        eyebrow="Practice"
+        action={
+          <Button disabled={!userId} onClick={() => create(true)}>
+            <Plus size={16} />
+            New project
+          </Button>
+        }
       />
-
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-        {/* Connect tools */}
-        <BentoCard className="col-span-2 lg:col-span-2" delay={0.02}>
-          <h2 className="font-semibold mb-4">Project integrations</h2>
-          <div className="space-y-2">
-            <ConnectorRow
-              platform="clickup"
-              label="ClickUp"
-              connected={isConnected("clickup")}
-              connectionId={integrationFor("clickup")?.composioConnectionId}
-              userId={convexUserId}
-            />
-            <ConnectorRow
-              platform="trello"
-              label="Trello"
-              connected={isConnected("trello")}
-              connectionId={integrationFor("trello")?.composioConnectionId}
-              userId={convexUserId}
-            />
+      {!projects || !userId ? (
+        <Skeleton className="w-full h-52" />
+      ) : (
+        <>
+          <div className="rq-plan-filter">
+            <Segments label="Project status" options={views} value={view} onChange={choose} />
+            <Link className="rq-text-link min-h-11" href="/reports/projects">
+              Project report
+              <ArrowUpRight />
+            </Link>
           </div>
-        </BentoCard>
-
-        {/* Manual create */}
-        <CreateProjectCard userId={convexUserId} />
-
-        {/* Projects grid */}
-        {visibleProjects.length === 0 ? (
-          <BentoCard className="col-span-2 lg:col-span-4 flex flex-col items-center justify-center text-center py-12">
-            <p className={SECTION_LABEL}>No projects yet</p>
-          </BentoCard>
-        ) : (
-          visibleProjects.map((p, i) => (
-            <ProjectTile key={p._id} project={p} delay={0.06 + i * 0.02} />
-          ))
-        )}
-      </div>
+          {matches?.length ? (
+            <div className="grid gap-4">
+              {matches.map((p) => (
+                <ProjectCard project={p} goals={goals} key={p._id} />
+              ))}
+            </div>
+          ) : (
+            <BentoCard>
+              <h2>
+                {view === "archive"
+                  ? "No archived projects"
+                  : view === "done"
+                    ? "No completed projects"
+                    : "No open projects"}
+              </h2>
+              <p className="mt-2 text-sm text-muted-foreground">
+                {view === "archive"
+                  ? "Archive a project to keep its updates for later."
+                  : view === "done"
+                    ? "Projects move here when they reach 100%."
+                    : "Start with a project, then record milestones and time spent."}
+              </p>
+            </BentoCard>
+          )}
+          <ProjectConnections userId={userId} />
+          {creating && (
+            <PlanEditor kind="project" userId={userId} goals={goals} saved={status=>choose(status==="done"?"done":"open")} close={() => create(false)} />
+          )}
+        </>
+      )}
     </div>
   );
 }

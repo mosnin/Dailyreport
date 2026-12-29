@@ -567,3 +567,54 @@ describe("Check-ins and measured trends",()=>{
     expect(today.health).toBeLessThan(100);
  });
 });
+
+describe("Practice, projects and learning stay connected",()=>{
+ it("retains a study session after a plan is removed, scopes relationships and keeps the current goal",async()=>{
+   const {owner,userId,peerId,other}=await fixture();
+   const details={title:"Teach sampling theory",periodKey:"2026-09-14",category:"weekly"};
+   const goal=await owner.mutation(api.goals.add,{...details,userId});
+   const foreign=await other.mutation(api.goals.add,{...details,userId:peerId});
+   const subject={userId,type:"skill",title:"Sampling"};
+   await expect(owner.mutation(api.growth.add,{...subject,linkedGoalId:foreign})).rejects.toThrow();
+   const growth=await owner.mutation(api.growth.add,{...subject,linkedGoalId:goal});
+   expect(await owner.query(api.goals.forLinks,{userId,day:date})).toMatchObject([{_id:goal,current:true}]);
+   await expect(other.query(api.goals.forLinks,{userId,day:date})).rejects.toThrow();
+   const session={userId,date,skill:"Sampling",minutes:14,whatLearned:"Compare one finite population."};
+   await expect(other.mutation(api.education.log,{...session,userId:peerId,linkedGrowthId:growth})).rejects.toThrow();
+   await expect(owner.mutation(api.education.log,{...session,linkedGoalId:foreign})).rejects.toThrow();
+   const id=await owner.mutation(api.education.log,{...session,linkedGrowthId:growth,linkedGoalId:goal});
+   const [item]=await owner.query(api.growth.list,{userId});
+   expect(item.practice).toMatchObject({minutes:14,sessions:1,latest:id});
+   const calendar=await owner.query(api.reports.getCalendarData,{userId,year:2026,month:8});
+   expect(calendar.study[date]).toBe(1);
+   expect(calendar.daily[date]).toBeUndefined();
+   await owner.mutation(api.growth.update,{id:growth,status:"achieved",expectedUpdatedAt:item.updatedAt});
+   await expect(owner.mutation(api.growth.remove,{id:growth,expectedUpdatedAt:item.updatedAt})).rejects.toThrow();
+   expect((await owner.query(api.growth.list,{userId}))[0].progress).toBe(100);
+   await owner.mutation(api.growth.remove,{id:growth});
+   expect((await owner.query(api.education.getForDate,{userId,date}))[0]._id).toBe(id);
+ });
+ it("updates percentages once per revision, restores archives and keeps update history",async()=>{
+   const {owner,userId,other}=await fixture();
+   const id=await owner.mutation(api.projects.create,{userId,title:"First trial",status:"planning",dueDate:date});
+   const open=()=>owner.query(api.projects.get,{projectId:id});
+   const {project}=await open();
+   expect(await other.query(api.projects.get,{projectId:id})).toBeNull();
+   const entry={userId,projectId:id,date,progress:25,hoursSpent:2,note:"Built the first module.",expectedUpdatedAt:project.updatedAt};
+   await expect(owner.mutation(api.projects.addUpdate,{...entry,progress:-1})).rejects.toThrow();
+   await owner.mutation(api.projects.addUpdate,entry);
+   await expect(owner.mutation(api.projects.addUpdate,entry)).rejects.toThrow();
+   expect((await open()).project).toMatchObject({status:"active",progress:25});
+   await owner.mutation(api.projects.update,{projectId:id,archived:true});
+   expect(await owner.query(api.projects.list,{userId})).toHaveLength(0);
+   await expect(owner.mutation(api.projects.addUpdate,{userId,projectId:id,date,progress:40})).rejects.toThrow();
+   await owner.mutation(api.projects.update,{projectId:id,archived:false,dueDate:""});
+   const restored=await open();
+   expect(restored.project.dueDate).toBeUndefined();
+   expect(restored.updates).toHaveLength(1);
+   await owner.mutation(api.projects.addUpdate,{userId,projectId:id,date,progress:100});
+   expect((await open()).project.status).toBe("done");
+   await expect(owner.mutation(api.projects.remove,{projectId:id,expectedUpdatedAt:restored.project.updatedAt})).rejects.toThrow();
+   expect((await open()).updates).toHaveLength(2);
+ });
+});

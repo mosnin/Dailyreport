@@ -247,3 +247,24 @@ test("a remote check-in can resolve an edit without overwriting the rest of the 
   assert(!("notes" in after));
   await assert.rejects(queries(secondary,[query]));
 });
+
+test("links an owned practice item, study note and project without exposing them to another account", async () => {
+  const userId="originalA", day="2025-01-06";
+  const linkedGoalId=await write(primary,{name:"goals:add",args:{userId,category:"weekly",periodKey:day,title:"Explain feedback"}},"mutation");
+  const linkedGrowthId=await write(primary,{name:"growth:add",args:{userId,type:"skill",title:"Block diagrams",linkedGoalId}},"mutation");
+  const projectId=await write(primary,{name:"projects:create",args:{userId,title:"Lab",linkedGoalId}},"mutation");
+  await write(primary,{name:"education:log",args:{userId,date:day,skill:"Block diagrams",minutes:25,linkedGoalId,linkedGrowthId}},"mutation");
+  const refs=[
+    {name:"goals:forLinks",args:{userId,day}},
+    {name:"growth:list",args:{userId}},
+    {name:"projects:get",args:{projectId}},
+  ];
+  const [goals,skills,detail]=await queries(primary,refs) as [
+    {_id:string;current:boolean}[],{practice:{minutes:number}}[],{project:{linkedGoalId:string}}
+  ];
+  assert(goals.some(g=>g._id===linkedGoalId&&g.current));
+  assert.equal(skills[0].practice.minutes,25);
+  assert.equal(detail.project.linkedGoalId,linkedGoalId);
+  await assert.rejects(queries(secondary,refs.slice(0,1)));
+  await assert.rejects(queries(secondary,refs.slice(2,3)));
+});

@@ -5,7 +5,10 @@ import type { Id } from "./_generated/dataModel";
 export async function currentProfile(ctx: QueryCtx) {
   const identity = await ctx.auth.getUserIdentity();
   if (!identity) return null;
-  return ctx.db.query("users").withIndex("by_auth_id", q => q.eq("authId", identity.subject)).unique();
+  return ctx.db
+    .query("users")
+    .withIndex("by_auth_id", (q) => q.eq("authId", identity.subject))
+    .unique();
 }
 
 export async function requireOwner(ctx: QueryCtx, userId: Id<"users">) {
@@ -21,4 +24,9 @@ export async function requireOwner(ctx: QueryCtx, userId: Id<"users">) {
 export async function requireActionOwner(ctx: ActionCtx, userId: Id<"users">): Promise<void> {
   const owner = await ctx.runQuery(api.users.current, {});
   if (!owner || owner._id !== userId) throw new Error("Unauthorized");
+}
+
+export async function requireLinkedGoal(ctx: QueryCtx, userId: Id<"users">, goal?: Id<"goals"> | null) {
+  if (!goal) return;
+  if ((await ctx.db.get("goals", goal))?.userId !== userId) throw Error("Choose a goal from this account.");
 }

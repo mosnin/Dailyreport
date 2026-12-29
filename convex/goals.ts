@@ -140,3 +140,27 @@ export const addInternal = internalMutation({
     });
   },
 });
+
+// A single account-scoped list resolves old links as well as the current
+// choices in project, study and practice editors. The text stays private.
+export const forLinks = query({
+  args: { userId: v.id("users"), day: v.string() },
+  handler: async (ctx, { userId, day }) => {
+    await requireOwner(ctx, userId);
+    const periods = goalPeriods(day);
+    const goals = await ctx.db
+      .query("goals")
+      .withIndex("by_user_category_period", (q) => q.eq("userId", userId))
+      .collect();
+    return goals
+      .filter((g) => g.category !== "lifelong")
+      .map((g) => ({
+        _id: g._id,
+        title: g.title,
+        category: g.category,
+        periodKey: g.periodKey,
+        completed: g.completed,
+        current: g.category !== "lifelong" && periods[g.category] === g.periodKey,
+      }));
+  },
+});
