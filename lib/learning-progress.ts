@@ -1,13 +1,15 @@
 import { analyze, passed, replay } from "../components/university/lib/model.mjs";
+import { studyDestinations } from "../components/university/lib/schedule.mjs";
 import { dayInZone, type AssessmentDay, type LearningProgress } from "./progress";
 
 // Match the reader's assessment rules, including the recent review decision.
-// Only counts, dates and field headings cross into the Reports dashboard.
+// Share only counts, dates, curriculum headings and an opaque next-page ID.
 export function learningProgress(record: unknown, zone: string, now: number): LearningProgress {
   if (!record || typeof record !== "object" || !("events" in record) || !Array.isArray(record.events))
     throw Error("Invalid learning record");
   const state = replay(record.events.filter((event) => Number.isFinite(event.at) && event.at <= now));
   const graph = analyze(state, now);
+  const destinations = studyDestinations(graph,now);
   const days = new Map<string, AssessmentDay>();
   for (const a of state.attempts as { review?: string; at: number }[]) {
     if (a.review === "reject" || !Number.isFinite(a.at) || a.at > now) continue;
@@ -28,6 +30,7 @@ export function learningProgress(record: unknown, zone: string, now: number): Le
         level: n.level,
         complete: n.complete,
         total: n.leaves.length,
+        study: destinations.get(n.id),
       }),
     ),
   };

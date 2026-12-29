@@ -5,6 +5,7 @@ import Workspace from "./university/app/Workspace";
 import { AccountBoundary } from "./AccountBoundary";
 import "./university/app/university.css";
 import "./university/app/library.css";
+import "./university/app/study.css";
 
 export function ExampleUniversity() {
   return <ExampleBar learning><Workspace reports preview /></ExampleBar>;

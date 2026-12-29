@@ -45,6 +45,7 @@ import { sample } from '../lib/examples.mjs'
 import { analyze, replay, empty, states, colors, snapshot } from '../lib/model.mjs'
 import { atlas, defaults, layouts, descriptions } from '../lib/atlas.mjs'
 import { api, apiPath, Modal, date, download } from './shared'
+import { StudyQueue } from './Queue'
 import { Curricula, Reader, PageIndex } from './Library'
 import { Inspector, Analytics, Ledger, Agents, Mermaid } from './Views'
 import { Account, Create, Extend, Assess, Connect, Edit, Review, Preferences } from './Forms'
@@ -74,6 +75,7 @@ const sections = [
   ['Mastery', ChartNoAxesCombined],
   ['Evidence', ShieldCheck],
   ['Agents & CLI', Plug],
+  ['Study queue', Clock],
 ]
 const headings = {
   login: 'Sign in',
@@ -84,13 +86,14 @@ const headings = {
   edit: 'Edit page',
   extend: 'Add to curriculum',
   assess: 'Record attempt',
+  practice: 'Score this answer',
   connect: 'Link pages',
   search: 'Search',
   history: 'Curriculum history',
   guide: 'Graph guide',
   account: 'Your account',
 }
-const destinations = ['graph', 'curricula', 'analytics', 'evidence', 'agents']
+const destinations = ['graph', 'curricula', 'analytics', 'evidence', 'agents', 'review']
 const modes = ['graph', 'table', 'pages']
 
 function syncRoute(page, mode, field, topic = '', diagram = false) {
@@ -167,6 +170,7 @@ export default function Workspace({ reports = false, preview = false }) {
   }, [])
   const [opt, options] = useState(defaults),
     [rev, seek] = useState(null)
+  const [exercise, setExercise] = useState(null)
   const [modal, open] = useState(''),
     [pop, popup] = useState(''),
     [query, type] = useState('')
@@ -193,9 +197,11 @@ export default function Workspace({ reports = false, preview = false }) {
   const daily = locationFor(reports, login, '/reports/daily')
   const close = () => {
     open('')
+    setExercise(null)
     setError('')
   }
-  const show = (name) => {
+  const show = (name, answer = null) => {
+    setExercise(name === 'practice' ? answer : null)
     popup('')
     setError('')
     if (name === 'login' || name === 'signup') {
@@ -428,7 +434,25 @@ export default function Workspace({ reports = false, preview = false }) {
       name,
       args: { ...args, revision: current.revision },
     })
-    await refresh()
+    // A successful POST includes the committed event. A second request failing
+    // should never turn a saved assessment into a retry or duplicate attempt.
+    const entry = data.entry
+    if (entry?.owner === user.record.owner && entry.previous === user.record.head &&
+        entry.seq === current.revision + 1 && entry.hash) {
+      setUser((latest) => {
+        if (latest?.record.owner !== entry.owner || latest.record.head !== entry.previous) return latest
+        const record = { ...latest.record, head: entry.hash, events: [...latest.record.events, entry] }
+        return { ...latest, record }
+      })
+    } else {
+      try {
+        await refresh()
+      } catch {
+        close()
+        tell('Saved. Reload to see the latest changes.')
+        return
+      }
+    }
     close()
     tell(
       data.graph === 'pending'
@@ -545,10 +569,10 @@ export default function Workspace({ reports = false, preview = false }) {
   const pageRoots = roots.filter((n) => net.visible.has(n.id))
   return (
     <div className="studio university" data-account={reports ? 'reports' : 'independent'}>
-      <div role="group" aria-label="Learning tools" className={'mast' + (indexOnly ? '' : ' iq-toolbar')}>
+      <div role="region" aria-label="Learning tools" className={'mast' + (indexOnly ? '' : ' iq-toolbar')}>
         <div className="row headleft" data-picker="">
           {indexOnly ? <Pressable className="workspace" aria-expanded={pop === 'fields'}
-            aria-label="Select a field" onClick={() => toggle('fields')}>
+            aria-label={menuTitle + ', select a field'} onClick={() => toggle('fields')}>
             <span>{menuTitle}</span><ChevronDown />
           </Pressable> : <h1>{menuTitle}</h1>}
           {pop === 'fields' && (
@@ -755,6 +779,7 @@ export default function Workspace({ reports = false, preview = false }) {
               {page === 2 && <Analytics {...common} />}
               {page === 3 && <Ledger {...common} />}
               {page === 4 && <Agents {...common} />}
+              {page === 5 && <StudyQueue {...common} />}
             </>
           )}
         </section>
@@ -870,7 +895,8 @@ export default function Workspace({ reports = false, preview = false }) {
           )}
           {modal === 'create' && <Create {...common} />}
           {modal === 'extend' && target && <Extend {...common} n={target} />}
-          {modal === 'assess' && target && <Assess {...common} n={target} />}
+          {(modal === 'assess' || modal === 'practice') && target &&
+            <Assess {...common} n={target} exercise={exercise} />}
           {modal === 'connect' && target && <Connect {...common} n={target} />}
           {modal === 'profile' && <Preferences {...common} state={current} />}
           {modal === 'review' && target && <Review {...common} n={target} />}

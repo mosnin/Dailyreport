@@ -285,8 +285,10 @@ describe("Progress across Reports and Applied IQ", () => {
     const result = learningProgress({events},"America/New_York", now);
     expect(result).toEqual({
       days:[{date:"2026-09-06",attempts:1,passes:1},{date:"2026-09-14",attempts:1,passes:1}],
-      mastered:1,demonstrated:1,fields:[{id:"f",title:"Physics",complete:1,total:1,level:4}],
+      mastered:1,demonstrated:1,fields:[{id:"f",title:"Physics",complete:1,total:1,level:4,
+        study:{objective:null,due:0,reviewAt:at+30*86400000,activeAt:at}}],
     });
+    expect(JSON.stringify(result)).not.toMatch(/Private|Response|Other/);
     expect(learningProgress({events:events.slice(0,3)},"UTC",now).demonstrated).toEqual(0);
   });
 });

@@ -46,11 +46,12 @@ export type AssessmentDay = {
 };
 export type Day = RecordDay & AssessmentDay & { points: number };
 export type ActivityPage = { days: RecordDay[]; previous: string | null };
+export type StudyDestination = { objective:string|null; due:number; reviewAt:number|null; activeAt:number|null };
 export type LearningProgress = {
   days: AssessmentDay[];
   mastered: number;
   demonstrated: number;
-  fields: { id: string; title: string; level: number; complete: number; total: number }[];
+  fields: { id: string; title: string; level: number; complete: number; total: number; study?:StudyDestination }[];
 };
 export type History = {
   today: string;

@@ -9,6 +9,7 @@ import { Form, Input, Textarea } from "@/components/ui/fields";
 import { Pressable } from "@/components/ui/button";
 import { BookOpen, PenLine, Plus, X } from "@/components/icons";
 import { todayString } from "@/lib/utils";
+import { saveStudy, readStudy, studyKey, forgetStudy, type StudyDraft } from "@/lib/study-draft";
 import { toast } from "@/components/ui/notifications";
 import ReactMarkdown from "react-markdown";
 
@@ -36,6 +37,8 @@ export function Notebook({ nodeId, title }: { nodeId: string; title: string }) {
   const [editing, edit] = useState<Entry | "new" | null>(null);
   const [busy, setBusy] = useState(false);
   const [problem, error] = useState("");
+  const [seed, restore] = useState<StudyDraft|null>(null);
+  const [draftStatus, status] = useState("");
   const [cursors, setCursors] = useState<number[]>([]);
   const [page, setPage] = useState(0);
   const before = page ? cursors[page - 1] : undefined;
@@ -45,7 +48,22 @@ export function Notebook({ nodeId, title }: { nodeId: string; title: string }) {
   const editor = useRef<HTMLTextAreaElement>(null);
   const original = editing && editing !== "new" ? editing : null;
 
+  function draftKey(item:Entry | "new" | null) {
+    return studyKey(convexUserId ?? undefined, nodeId, item && item !== "new" ? "note-"+item._id : "note",
+      item && item !== "new" ? item.editedAt ?? item.createdAt : undefined);
+  }
+  function remember(e:React.FormEvent<HTMLFormElement>) {
+    const fields = new FormData(e.currentTarget);
+    const kept = saveStudy(draftKey(editing), {
+      text:String(fields.get("text") || ""), minutes:String(fields.get("minutes") || ""), source:String(fields.get("source") || ""),
+    });
+    status(kept ? "Draft in this tab." : "Draft recovery unavailable. Keep this page open.");
+  }
+
   function start(item: Entry | "new" | null) {
+    const prior=item && readStudy(draftKey(item));
+    restore(prior);
+    status(prior ? "Draft restored in this tab." : "");
     edit(item);
     error("");
     if (item) requestAnimationFrame(() => editor.current?.focus());
@@ -69,6 +87,7 @@ export function Notebook({ nodeId, title }: { nodeId: string; title: string }) {
         setPage(0);
         setCursors([]);
       }
+      forgetStudy(draftKey(editing));
       start(null);
       toast.success(original ? "Note updated." : "Note saved to your study log.");
     } catch {
@@ -80,24 +99,26 @@ export function Notebook({ nodeId, title }: { nodeId: string; title: string }) {
 
   return <section className="iq-notebook" aria-label="Personal notes">
     <div className="iq-heading">
-      <h3><BookOpen />My notes</h3>
-      {!editing && <Pressable className="iq-link" onClick={() => start("new")}><Plus />Add note</Pressable>}
+      <h2><BookOpen />My notes</h2>
+      {!editing && <Pressable disabled={!convexUserId} className="iq-link" onClick={() => start("new")}><Plus />Add note</Pressable>}
     </div>
-    {editing && <Form className="iq-entry" onSubmit={save} key={original?._id ?? "draft"}>
+    {editing && <Form className="iq-entry" onChange={remember} onSubmit={save} key={original?._id ?? "draft"}>
       <label>What did you learn?
-        <Textarea rows={4} required maxLength={6000} defaultValue={original?.whatLearned}
+        <Textarea rows={4} required maxLength={6000} defaultValue={seed?.text ?? original?.whatLearned}
           placeholder="Explain it in your own words…" name="text" ref={editor} />
       </label>
       <div className="iq-source">
-        <label>Source <span>(optional)</span><Input name="source" defaultValue={original?.notes}
+        <label>Source <span>(optional)</span><Input name="source" defaultValue={seed?.source ?? original?.notes}
           placeholder="Book, paper or URL" maxLength={600} /></label>
         <label>Minutes<Input name="minutes" inputMode="numeric" required min={1} max={1440} type="number"
-          defaultValue={original?.minutes} /></label>
+          defaultValue={seed?.minutes ?? original?.minutes} /></label>
       </div>
+      {draftStatus && <small role="status">{draftStatus}</small>}
       {problem && <p role="alert">{problem}</p>}
       <div className="iq-actions">
         <Pressable type="submit" className="primary" disabled={busy}>{busy ? "Saving…" : "Save note"}</Pressable>
-        <Pressable type="button" className="iq-link" onClick={() => start(null)} disabled={busy}><X />Cancel</Pressable>
+        <Pressable type="button" className="iq-link" onClick={() => start(null)} disabled={busy}><X />Close</Pressable>
+        {draftStatus && <Pressable type="button" className="iq-link" disabled={busy} onClick={() => {forgetStudy(draftKey(editing)); start(null);}}>Discard draft</Pressable>}
       </div>
     </Form>}
     {records === undefined && <p role="status">Loading notes…</p>}

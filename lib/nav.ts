@@ -80,6 +80,7 @@ export const LEARNING: NavSection[] = [
   {
     label: "Review",
     items: [
+      { href: "/learn#review", label: "Study queue", icon: CalendarDays, keywords: "spaced review practice recall scheduled due" },
       { href: "/learn#evidence", label: "Evidence", icon: ShieldCheck, keywords: "attempts sources" },
       { href: "/learn#analytics", label: "Mastery", icon: ChartNoAxesCombined, keywords: "learning analytics" },
       { href: "/reports/education", label: "Study log", icon: BookOpen },

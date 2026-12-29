@@ -66,10 +66,20 @@ function Journal({ report, date, demo, saved }: { report:Item; date:Date; demo:b
   </BentoCard>;
 }
 
-function Learning({ items, demo }: { items:Item[]; demo:boolean }) {
+function Learning({ items, demo, progress, focus }: Pick<Props, "items"|"demo"|"progress"|"focus">) {
   const [choice, choose] = useState("");
   const fields = items.filter(x => x.group === "Curriculum" && x.id.startsWith("field-"));
-  const current = fields.find(f => f.id === choice) || fields[0];
+  const plans = new Map(progress?.learning?.fields.map(f => ["field-" + f.id,f.study]));
+  const priority = fields.toSorted((a,b) => {
+    const x=plans.get(a.id), y=plans.get(b.id);
+    if (x?.due && y?.due) return (x.reviewAt ?? 0)-(y.reviewAt ?? 0);
+    if (x?.due || y?.due) return x?.due ? -1 : 1;
+    if (Boolean(x?.objective) !== Boolean(y?.objective)) return x?.objective ? -1 : 1;
+    return (y?.activeAt ?? 0)-(x?.activeAt ?? 0);
+  });
+  const current = fields.find(f => f.id === choice || (!choice && f.id === focus)) || priority[0];
+  const study = plans.get(current?.id);
+  const resume = study?.objective ? "/learn?topic=" + encodeURIComponent(study.objective) + "#pages" : current?.href;
   const state = items.find(x => x.id === "learn")?.status;
   const root = demo ? "/explore" : "/learn";
   return <BentoCard className="rq-learning">
@@ -87,11 +97,16 @@ function Learning({ items, demo }: { items:Item[]; demo:boolean }) {
             {fields.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
           </Picker> : <strong>{current.label}</strong>}
           <p>{current.description}</p>
+          {!!study?.due && <Link className="rq-text-link py-2" href={current.href+"#review"}>
+            {study.due} {study.due===1 ? "review" : "reviews"} due
+          </Link>}
         </div>
       </div>
       <div className="rq-learn-links">
         {!demo && <Link href="/reports/education">Study log</Link>}
-        <Link href={current.href} className="rq-text-link">Continue studying<ArrowRight /></Link>
+        <Link href={resume} className="rq-text-link">
+          {study?.due ? "Start review" : study && !study.objective ? "Open curriculum" : "Continue studying"}<ArrowRight />
+        </Link>
       </div>
     </> : <>
       <div className="rq-continue">
@@ -164,7 +179,7 @@ export function Overview({ progress, items, areas, focus, demo, credit, streak, 
     if (area === "Report" && report) cards.push(
       <Journal key="journal" report={report} date={date} saved={reportDone} demo={demo} />
     );
-    if (area === "Curriculum") cards.push(<Learning key="learning" items={ordered} demo={demo} />);
+    if (area === "Curriculum") cards.push(<Learning key="learning" items={ordered} demo={demo} progress={progress} focus={focus} />);
     if (area === "Tracker") cards.push(
       <TrackerTrend key="tracker" items={ordered} demo={demo} date={date} done={done} due={due} />
     );

@@ -112,15 +112,15 @@
   .iq-reading-trail button:hover { color:#fff; }
   .iq-paper { display:grid; grid-template-columns:minmax(0,1fr) minmax(200px,23%); gap:clamp(32px,5vw,86px); margin-top:20px; }
   .iq-page { min-width:0; font-size:15px; line-height:1.7; }
-  .iq-meta, .iq-actions, .iq-reference, .iq-mastery, .iq-due, .iq-reader h3, .iq-heading, .iq-note header {
+  .iq-meta, .iq-actions, .iq-reference, .iq-mastery, .iq-due, .iq-reader :is(h2,h3), .iq-heading, .iq-note header {
     display:flex; gap:10px; align-items:center;
   }
   .iq-meta { font-size:12px; color:#b7b8b0; gap:18px; }
   .iq-meta > span:first-child, .iq-case > small, .iq-chapter > small { font:11px var(--mono); letter-spacing:.07em; text-transform:uppercase; }
   .iq-page > h1 { font-size:clamp(30px,3.3vw,45px); line-height:1.12; letter-spacing:-.055em; font-weight:540; margin:12px 0 20px; text-wrap:balance; outline:none; }
-  .iq-reader h3 { font-size:18px; font-weight:520; letter-spacing:-.03em; line-height:1.35; }
-  .iq-reader h3 > svg { width:18px; height:18px; }
-  .iq-reader h3 small { color:var(--dim); font-weight:400; font-size:13px; }
+  .iq-reader :is(h2,h3) { font-size:18px; font-weight:520; letter-spacing:-.03em; line-height:1.35; }
+  .iq-reader :is(h2,h3) > svg { width:18px; height:18px; }
+  .iq-reader :is(h2,h3) small { color:var(--dim); font-weight:400; font-size:13px; }
   .iq-prose { font-size:inherit; line-height:1.7; color:#cecfcc; }
   .iq-prose p, .iq-prose ul, .iq-prose ol, .iq-prose blockquote, .iq-prose h3 { margin-block: .8em; }
   .iq-prose ul, .iq-prose ol { list-style:revert; padding-left:1.5em; }
@@ -132,7 +132,7 @@
   .iq-reference { margin:16px 0; color:var(--dim); font-size:13px; line-height:1.55; }
   .iq-case, .iq-standard, .iq-blocked { background:#0d0d0c; border:1px solid #292a27; padding:18px 22px; margin-block:22px; border-radius:10px; font-size:14px; }
   .iq-case > small { color:var(--dim); display:block; margin-bottom:8px; }
-  .iq-standard h3 { font-size:16px; color:var(--paper); }
+  .iq-standard h2 { font-size:16px; color:var(--paper); }
   .iq-blocked p { color:var(--dim); }
   .iq-actions { flex-wrap:wrap; font-size:13px; gap:8px 18px; margin:16px 0 0; }
   .iq-actions:empty { display:none; }
@@ -146,7 +146,7 @@
   .iq-margin small, .iq-reading-steps small { display:block; font-size:12px; color:var(--dim); margin-bottom:4px; }
   .iq-due { margin:0 0 16px; font-size:12px; color:var(--soft); }
   .iq-due svg { width:16px; height:16px; }
-  .iq-connections h3 { margin:18px 0; font-size:15px; }
+  .iq-connections h2 { margin:18px 0; font-size:15px; }
   .iq-reference-link { width:100%; min-height:56px; padding:14px 0; justify-content:space-between; border-top:1px solid var(--rule); font-size:13px; }
   .iq-reference-link:hover, .iq-reading-steps button:hover { color:var(--paper); }
   .iq-reference-link > svg, .iq-reading-steps svg { width:16px; height:16px; flex:none; }

@@ -13,7 +13,10 @@ import { atlas, defaults } from '../lib/atlas.mjs'
 import { place } from './Graph'
 import { Attempt } from './Views'
 import { Notebook, ReadingText } from './Notebook'
-import { Bar, Status, date } from './shared'
+import { Practice, ReadingList } from './Practice'
+import { studyCase } from '../lib/studies.mjs'
+import { useStudyPlan, reviewTime } from './Queue'
+import { Bar, Status } from './shared'
 
 const level = ['Field', 'Phase', 'System', 'Subsystem', 'Objective']
 const collection = ['Fields', 'Phases', 'Systems', 'Subsystems', 'Objectives']
@@ -63,11 +66,18 @@ function FieldPrint({ graph, state, field }) {
   return <canvas ref={canvas} aria-hidden="true" width="640" height="360" />
 }
 
-function ContinueReading({ graph, field, read }) {
-  const next = graph.queue.find(n => !field || n.path[0] === field.id)
-  if (!next) return null
+function ContinueReading({ graph, read, go }) {
+  const { next, ready, upcoming } = useStudyPlan(graph)
+  const planned = <Pressable className="iq-link iq-queue-link" onClick={() => go(5)}>
+    <Clock />
+    {ready.length ? ready.length + (ready.length === 1 ? ' review due' : ' reviews due') :
+      upcoming.length ? 'Next review · ' + reviewTime(upcoming[0].due) : 'Study queue'}
+    <ChevronRight size={15} />
+  </Pressable>
+  if (!next) return planned
   const subject = graph.index.get(next.path[0])
   return (
+    <>
     <Pressable className="iq-resume" onClick={() => read(next)}>
       <span className="iq-bookmark"><Bookmark size={22} /></span>
       <span>
@@ -76,6 +86,8 @@ function ContinueReading({ graph, field, read }) {
       </span>
       <span className="iq-next">Open page <ArrowRight /></span>
     </Pressable>
+    {planned}
+    </>
   )
 }
 
@@ -91,7 +103,7 @@ export function Curricula({ graph, state, read, go, historical, roots }) {
   }, [fields, query, sort])
   return (
     <section className="scroll iq-library" aria-label="Curriculum library">
-      {!historical && !query && <ContinueReading graph={graph} read={read} />}
+      {!historical && !query && <ContinueReading {...{graph, read, go}} />}
       <div className="iq-shelf">
         <label className="iq-find">
           <Search />
@@ -181,7 +193,7 @@ function Content({ text }) {
     if (part.startsWith('Phase examination · ')) {
       const [title, ...brief] = part.split('\n')
       return <div className="iq-case" key={i}><small>Case study</small>
-        <h3>{title.slice('Phase examination · '.length)}</h3><ReadingText text={brief.join('\n')} /></div>
+        <h2>{title.slice('Phase examination · '.length)}</h2><ReadingText text={brief.join('\n')} /></div>
     }
     if (part.startsWith('Reference · ')) return (
       <div className="iq-reference" key={i}><BookOpen /><span>{part.slice(12).replace(/\nGeo:.*/, '')}</span></div>
@@ -211,7 +223,7 @@ function Connections({ graph, node, read }) {
   ]
   if (!related.length) return null
   return <section className="iq-connections">
-    <h3>Connections</h3>
+    <h2>Connections</h2>
     {related.map(([id, label]) => (
       <Pressable className="iq-reference-link" key={id + label} onClick={() => read(graph.index.get(id))}>
         <span><small>{label}</small>{graph.index.get(id)?.title}</span><ArrowUpRight />
@@ -248,7 +260,7 @@ export function Reader({ graph, node, read, go, user, show, historical, visible,
           </div>
           <h1 tabIndex={-1}>{node.title}</h1>
           <Content text={node.context} />
-          {node.rubric && <div className="iq-standard"><h3><ShieldCheck />Pass criteria</h3><ReadingText text={node.rubric} /></div>}
+          {node.rubric && <div className="iq-standard"><h2><ShieldCheck />Pass criteria</h2><ReadingText text={node.rubric} /></div>}
           {node.blocked?.length > 0 && <div className="iq-blocked">
             <p>Start with {node.blocked.length === 1 ? 'this prerequisite' : 'these prerequisites'}</p>
             {node.blocked.map(id => <Pressable className="iq-link" key={id} onClick={() => read(graph.index.get(id))}>
@@ -256,16 +268,18 @@ export function Reader({ graph, node, read, go, user, show, historical, visible,
             </Pressable>)}
           </div>}
           <div className="iq-actions">
-            {canWrite && objective && <Pressable className="primary" onClick={() => show('assess')}><CheckBook />Record attempt</Pressable>}
+            {canWrite && objective && <Pressable className="outline" onClick={() => show('assess')}><CheckBook />Record attempt</Pressable>}
             {canWrite && !objective && <Pressable className="outline" onClick={() => show('extend')}><Plus />Add {level[node.path.length].toLowerCase()}</Pressable>}
             {canWrite && <Pressable className="iq-link" onClick={() => show('edit')}><EditBook />Edit page</Pressable>}
             {canWrite && <Pressable className="iq-link" onClick={() => show('connect')}><GitFork />Link pages</Pressable>}
             <Pressable className="iq-link" onClick={() => go(0, field.id)}><Network />View graph</Pressable>
           </div>
 
+          {objective && !historical && !node.blocked.length && <Practice
+            key={node.id + ':' + node.attempts.length} {...{node,field,user,show,canWrite}} />}
           {!objective && <section className="iq-contents">
             <div className="iq-heading">
-              <h3>{collection[node.path.length]} <small>{node.children.length}</small></h3>
+              <h2>{collection[node.path.length]} <small>{node.children.length}</small></h2>
               {node.children.length > 5 && <label className="iq-find">
                 <Search /><Input type="search" value={filter} onChange={e => setFilter(e.target.value)} aria-label="Filter pages" placeholder="Find a page" />
               </label>}
@@ -284,7 +298,7 @@ export function Reader({ graph, node, read, go, user, show, historical, visible,
           {canWrite && <Notebook nodeId={node.id} title={node.title} />}
           <section className="iq-work">
             <div className="iq-heading">
-              <h3><ShieldCheck />Evidence <small>{attempts.length}</small></h3>
+              <h2><ShieldCheck />Evidence <small>{attempts.length}</small></h2>
               {canWrite && pending && <Pressable className="iq-link" onClick={() => show('review')}>Review evidence</Pressable>}
             </div>
             {attempts.slice(0, limit).map(a => <div className="iq-attempt" key={a.id}>
@@ -304,11 +318,12 @@ export function Reader({ graph, node, read, go, user, show, historical, visible,
             <ScoreRing value={node.progress} size={54} stroke={4} label="Mastery"><strong>{node.progress}%</strong></ScoreRing>
             <div><small>Mastered</small><b>{node.complete} of {node.leaves.length}</b></div>
           </div>
-          {node.due && <p className="iq-due"><Clock /> Review {date(node.due)}</p>}
+          {node.due && <Pressable className="iq-link iq-due" onClick={() => go(5, field.id)}><Clock /> Review {reviewTime(node.due)}</Pressable>}
           {!objective && <Pressable className="iq-reference-link" onClick={() =>
             read(graph.queue.find(n => node.leaves.includes(n.id)) || graph.index.get(node.leaves[0]))}>
             <span><small>Study</small>Open next objective</span><ArrowRight />
           </Pressable>}
+          <ReadingList study={studyCase(node,field)} />
           <Connections {...{ graph, node, read }} />
           {node.type === 'objective' && user && <Pressable className="iq-reference-link" onClick={() => go(4)}>
             <span><small>Assess with an agent</small>Connections</span><Plug />

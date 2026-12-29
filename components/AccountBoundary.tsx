@@ -2,6 +2,7 @@
 
 import { Pressable } from "@/components/ui/button";
 import { useEffect, type ReactNode } from "react";
+import { clearStudyDrafts } from "@/lib/study-draft";
 import { authClient, signOut } from "@/lib/auth-client";
 
 export function AccountBoundary({ account, children }: { account: string; children: ReactNode }) {
@@ -10,6 +11,7 @@ export function AccountBoundary({ account, children }: { account: string; childr
   useEffect(() => {
     if (!isPending && !error && account !== id) {
       // A full navigation discards the old account's graph, queries and drafts.
+      clearStudyDrafts();
       window.location.replace(id ? window.location.href : "/");
     }
   }, [account, id, isPending, error]);
