@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { studyCase } from "../components/university/lib/studies.mjs";
-import { studyDestinations, studyPlan } from "../components/university/lib/schedule.mjs";
+import { availablePrerequisite, studyDestinations, studyPlan } from "../components/university/lib/schedule.mjs";
 import { subjects, template, sample } from "../components/university/lib/examples.mjs";
 import { analyze, day, replay } from "../components/university/lib/model.mjs";
 import { finishStudy, reserveStudy, clearStudyDrafts, readStudy, saveStudy, studyKey } from "../lib/study-draft.ts";
@@ -149,4 +149,22 @@ test("tab recovery binds to account, page and revision, expires, clears only stu
   } finally {
     delete global.sessionStorage;
   }
+});
+
+test("a chapter recommends an available prerequisite through longer chains and cycles", () => {
+  const pages = [
+    { id: "a", blocked: ["b"] },
+    { id: "b", blocked: ["c"] },
+    { id: "c", blocked: ["a"] },
+    { id: "d", blocked: [] },
+    { id: "e", blocked: [] },
+  ];
+  const graph = { index: new Map(pages.map(p => [p.id, p])) };
+  assert.equal(availablePrerequisite(graph, pages[0]), null);
+  assert.equal(availablePrerequisite(graph, undefined), null);
+  pages[1].blocked.push("d");
+  assert.equal(availablePrerequisite(graph, pages[0]), pages[3]);
+  pages[0].blocked.push("e");
+  assert.equal(availablePrerequisite(graph, pages[0]), pages[4]);
+  assert.equal(availablePrerequisite(graph, pages[4]), null);
 });

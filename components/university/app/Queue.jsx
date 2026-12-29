@@ -6,7 +6,7 @@ import { ArrowRight, CalendarDays, Check, ChevronRight, Filter } from '@/compone
 import { Pressable } from '@/components/ui/button'
 import { Picker } from '@/components/ui/fields'
 import { Segments } from '@/components/ui/segments'
-import { studyPlan } from '../lib/schedule.mjs'
+import { availablePrerequisite, studyPlan } from '../lib/schedule.mjs'
 import { Status } from './shared'
 
 export const reviewTime = at => new Date(at).toLocaleString('en-US', {
@@ -58,7 +58,7 @@ function Schedule({ plan, read, graph }) {
     {items.slice(0,limit).map(node => {
       const subject = graph.index.get(node.path[0])
       const parent = graph.index.get(node.parent)
-      const first = graph.index.get(node.blocked[0])
+      const first = availablePrerequisite(graph, node)
       return <Pressable key={node.id} className="iq-queue-row" onClick={() => read(first || node)}>
         <span>
           <small>{subject?.title}{parent && subject !== parent ? ' / ' + parent.title : ''}</small>

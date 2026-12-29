@@ -33,3 +33,16 @@ export function studyDestinations(graph, now) {
   }
   return next
 }
+
+// A linked prerequisite may have one of its own. Find the closest page
+// someone can actually work on, even if old imports contain a cycle.
+export function availablePrerequisite(graph, objective) {
+  const pending = new Set(objective?.blocked)
+  for (const id of pending) {
+    const page = graph.index.get(id)
+    if (!page) continue
+    if (!page.blocked?.length) return page
+    for (const dependency of page.blocked) pending.add(dependency)
+  }
+  return null
+}

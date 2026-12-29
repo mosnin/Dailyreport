@@ -166,6 +166,14 @@ details[open] > .rq-disclosure-title .rq-caret { transform: rotate(180deg); }
     translate: 50% 0;
     width: min(390px, calc(100vw - 24px));
   }
+  body:has(.rq-iq > .rq-tabs) .rq-notices {
+    top: auto;
+    bottom: calc(76px + env(safe-area-inset-bottom));
+  }
+  body:has(.rq-iq[data-keyboard]) .rq-notices {
+    top: calc(5px + env(safe-area-inset-top));
+    bottom: auto;
+  }
   .rq-notice { padding: 2px 3px 2px 14px; min-height: 48px; }
   .rq-notice button { width: 42px; min-height: 42px; }
   .rq-notice:is([data-starting-style], [data-ending-style]) { translate: 0 -5px; }

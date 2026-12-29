@@ -327,3 +327,27 @@
   :is(summary, button, a.primary) { min-height:44px; }
   pre { white-space:pre-wrap; overflow-wrap:anywhere; user-select:all; }
 }
+
+.university .iq-reader .iq-resume { margin-top: 20px; text-align: left; }
+.university .iq-reader .iq-resume strong { font-size: 16px; }
+@media screen and (max-width: 900px) {
+  /* Graph is in the persistent tab bar and preserves the current field.
+     Keep reading space for the page, with other views in the sidebar. */
+  .rq-main:has(> .rq-tabs) .university:has(.iq-reader) {
+    .mast {
+      display:grid;
+      height:50px;
+      padding:0 10px 0 max(var(--gutter),14px);
+      grid-template-columns:minmax(0,1fr) auto;
+      grid-template-rows:1fr;
+      gap:4px;
+    }
+    .mast .right { gap:0; }
+    .mast .icon { height:44px; width:clamp(34px,10.7vw,44px); }
+    .mast .workspace { min-height:44px; }
+    .mast nav, .iq-reader-map { display:none; }
+    .iq-actions .outline { min-height:40px; }
+    .iq-actions { margin-top:10px; }
+    .iq-page .iq-contents { margin-top:18px; }
+  }
+}

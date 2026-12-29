@@ -20,6 +20,7 @@ import { Notebook, ReadingText } from './Notebook'
 import { Practice, ReadingList } from './Practice'
 import { studyCase } from '../lib/studies.mjs'
 import { useStudyPlan, reviewTime } from './Queue'
+import { availablePrerequisite } from '../lib/schedule.mjs'
 import { Bar, Status } from './shared'
 
 const level = ['Field', 'Phase', 'System', 'Subsystem', 'Objective']
@@ -70,6 +71,35 @@ function FieldPrint({ graph, state, field }) {
   return <canvas ref={canvas} aria-hidden="true" width="640" height="360" />
 }
 
+function NextPage({ node, read, label }) {
+  return (
+    <Pressable className="iq-resume" onClick={() => read(node)}>
+      <span className="iq-bookmark"><Bookmark size={22} /></span>
+      <span>
+        <small>{label}</small>
+        <strong>{node.title}</strong>
+      </span>
+      <span className="iq-next">Open page <ArrowRight /></span>
+    </Pressable>
+  )
+}
+
+// A curriculum or chapter can lead straight to practice. The shared queue
+// orders due reviews first and never recommends a locked objective.
+function ChapterStart({ graph, section, read }) {
+  const chapter = useMemo(() => ({ leaves: section.leaves.map(id => graph.index.get(id)) }), [graph, section])
+  const { next, upcoming, blocked } = useStudyPlan(chapter)
+  if (next) {
+    const label = next.due ? 'Ready for review' : section.attempts.length ? 'Up next' : 'Start here'
+    return <NextPage node={next} read={read} label={label} />
+  }
+  if (upcoming.length) {
+    return <NextPage node={upcoming[0]} read={read} label={'Next review · ' + reviewTime(upcoming[0].due)} />
+  }
+  const first = availablePrerequisite(graph, blocked[0])
+  return first ? <NextPage node={first} read={read} label="Prerequisite" /> : null
+}
+
 function ContinueReading({ graph, read, go }) {
   const { next, ready, upcoming } = useStudyPlan(graph)
   const planned = <Pressable className="iq-link iq-queue-link" onClick={() => go(5)}>
@@ -80,17 +110,11 @@ function ContinueReading({ graph, read, go }) {
   </Pressable>
   if (!next) return planned
   const subject = graph.index.get(next.path[0])
+  const label = (next.due ? 'Ready for review' : 'Up next') + ' · ' + subject.title
   return (
     <>
-    <Pressable className="iq-resume" onClick={() => read(next)}>
-      <span className="iq-bookmark"><Bookmark size={22} /></span>
-      <span>
-        <small>{next.due ? 'Ready for review' : 'Up next'} · {subject.title}</small>
-        <strong>{next.title}</strong>
-      </span>
-      <span className="iq-next">Open page <ArrowRight /></span>
-    </Pressable>
-    {planned}
+      <NextPage node={next} read={read} label={label} />
+      {planned}
     </>
   )
 }
@@ -318,6 +342,7 @@ export function Reader({ graph, node, read, go, user, show, historical, visible,
           </div>
           <h1 tabIndex={-1}>{node.title}</h1>
           <Content text={node.context} />
+          {canWrite && !objective && <ChapterStart graph={graph} section={node} read={read} />}
           {node.rubric && <div className="iq-standard"><h2><ShieldCheck />Pass criteria</h2><ReadingText text={node.rubric} /></div>}
           {node.blocked?.length > 0 && <div className="iq-blocked">
             <p>Start with {node.blocked.length === 1 ? 'this prerequisite' : 'these prerequisites'}</p>
@@ -330,7 +355,7 @@ export function Reader({ graph, node, read, go, user, show, historical, visible,
             {canWrite && !objective && <Pressable className="outline" onClick={() => show('extend')}><Plus />Add {level[node.path.length].toLowerCase()}</Pressable>}
             {canWrite && <Pressable className="iq-link" onClick={() => show('edit')}><EditBook />Edit page</Pressable>}
             {canWrite && <Pressable className="iq-link" onClick={() => show('connect')}><GitFork />Link pages</Pressable>}
-            <Pressable className="iq-link" onClick={() => go(0, field.id)}><Network />View graph</Pressable>
+            <Pressable className="iq-link iq-reader-map" onClick={() => go(0, field.id)}><Network />View graph</Pressable>
           </div>
 
           {objective && !historical && !node.blocked.length && <Practice
@@ -377,7 +402,7 @@ export function Reader({ graph, node, read, go, user, show, historical, visible,
             <div><small>Mastered</small><b>{node.complete} of {node.leaves.length}</b></div>
           </div>
           {node.due && <Pressable className="iq-link iq-due" onClick={() => go(5, field.id)}><Clock /> Review {reviewTime(node.due)}</Pressable>}
-          {!objective && <Pressable className="iq-reference-link" onClick={() =>
+          {!canWrite && !objective && <Pressable className="iq-reference-link" onClick={() =>
             read(graph.queue.find(n => node.leaves.includes(n.id)) || graph.index.get(node.leaves[0]))}>
             <span><small>Study</small>Open next objective</span><ArrowRight />
           </Pressable>}

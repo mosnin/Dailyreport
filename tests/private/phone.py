@@ -136,7 +136,17 @@ with sync_playwright() as driver:
         expect(reader).to_be_visible(timeout=30000)
         origin_page = page.url
         assert "field=" in origin_page
+        expect(page.locator(".iq-reader-map, .mast nav").first).not_to_be_visible()
+        starter = page.locator(".iq-reader .iq-resume")
+        expect(starter).to_be_in_viewport(ratio=0.95)
+        objective = starter.locator("strong").inner_text()
         capture("reader")
+        starter.tap()
+        expect(reader).to_have_text(objective)
+        expect(page.locator(".iq-standard")).to_be_visible()
+        page.go_back(wait_until="commit")
+        expect(starter).to_be_visible()
+        assert page.url == origin_page
         tabs.get_by_role("link", name="Graph", exact=True).tap()
         check_tabs("Graph")
         expect(page.locator("canvas[data-nodes]").first).to_be_visible()
