@@ -128,3 +128,61 @@ test("a slow read survives the next poll but never overwrites a concurrent save"
     Object.defineProperty(globalThis, "document", originalDocument);
   }
 });
+
+test("navigation cancels only reads, blocks late polls and resumes active subscriptions on return", async (t) => {
+  const reader = new Reader("fixture");
+  const originalDocument = Object.getOwnPropertyDescriptor(globalThis, "document")!;
+  const browser = new EventTarget();
+  Object.defineProperty(globalThis, "window", { configurable: true, value: browser });
+  Object.defineProperty(globalThis, "document", {
+    configurable: true,
+    value: Object.assign(new EventTarget(), { visibilityState: "visible" }),
+  });
+  t.mock.timers.enable({ apis: ["setInterval"] });
+  const signals: AbortSignal[] = [];
+  let commit!: () => void;
+  globalThis.fetch = async (_, init) => {
+    const signal = init?.signal;
+    assert.ok(signal);
+    signals.push(signal);
+    if (JSON.parse(String(init.body)).kind === "mutation") {
+      return new Promise<Response>(resolve => {
+        commit = () => resolve(Response.json({ value: "ok" }));
+      });
+    }
+    if (signals.length > 2) return Response.json({ value: ["latest"] });
+    return new Promise<Response>((_, reject) => {
+      signal.addEventListener("abort", () => reject(signal.reason));
+    });
+  };
+  const disconnect = reader.connect();
+  const entry = key("study");
+  const leave = reader.subscribe(entry, () => {});
+  try {
+    await turn();
+    const pending = reader.submit("mutation", { name: "save", args: {} });
+    assert.equal(signals.length, 2);
+    browser.dispatchEvent(new Event("beforeunload"));
+    assert.equal(signals[0].aborted, true);
+    assert.equal(signals[1].aborted, false);
+    await turn();
+    t.mock.timers.tick(8_000);
+    await turn();
+    browser.dispatchEvent(new Event("pagehide"));
+    commit();
+    assert.equal(await pending, "ok");
+    await turn();
+    assert.equal(signals.length, 2);
+    assert.equal(reader.warned, false);
+    browser.dispatchEvent(new Event("pageshow"));
+    await turn();
+    assert.equal(signals.length, 3);
+    assert.equal(reader.items.get(entry)?.data, "latest");
+  } finally {
+    leave();
+    disconnect();
+    t.mock.timers.reset();
+    Reflect.deleteProperty(globalThis, "window");
+    Object.defineProperty(globalThis, "document", originalDocument);
+  }
+});

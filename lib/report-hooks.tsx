@@ -36,6 +36,10 @@ const id = (ref: Ref, args: Args) =>
 
 class InvalidQuery extends Error {}
 
+// The records endpoint allows 60 seconds. Give it time to answer, but
+// never leave an editor or a background refresh waiting indefinitely.
+const responseWindow = 65_000;
+
 // Subscriptions belong to a single signed-in account. Only operation names
 // and arguments go over the wire. The server verifies the session again on
 // each request and rejects a tab that still refers to a previous account.
@@ -46,16 +50,15 @@ export class Reader {
   channel?: BroadcastChannel;
   generation = 0;
   warned = false;
-  private reading = 0;
+  private readonly reads = new Set<AbortController>();
+  private paused = false;
   constructor(readonly account: string) {}
-  private async send(body: Body) {
+  private async send(body: Body, signal = AbortSignal.timeout(responseWindow)) {
     const response = await fetch("/api/records", {
       method: "POST",
       credentials: "same-origin",
       cache: "no-store",
-      // The records endpoint allows up to 60 seconds. Give it time to
-      // answer, but never leave a save button waiting indefinitely.
-      signal: AbortSignal.timeout(65_000),
+      signal,
       headers: {
         "Content-Type": "application/json",
         "X-Reports-Account": this.account,
@@ -97,12 +100,15 @@ export class Reader {
     });
   }
   private async refresh(keys: string[], generation: number) {
-    this.reading++;
+    if (this.paused || generation !== this.generation) return;
+    const request = new AbortController();
+    this.reads.add(request);
+    const timeout = setTimeout(() => request.abort(), responseWindow);
     try {
-      const values = await this.send({
-        kind: "query",
-        calls: keys.map((k) => JSON.parse(k)),
-      });
+      const values = await this.send(
+        { kind: "query", calls: keys.map((k) => JSON.parse(k)) },
+        request.signal,
+      );
       if (generation !== this.generation) return;
       keys.forEach((key, i) => this.change(key, values[i]));
       this.warned = false;
@@ -125,7 +131,8 @@ export class Reader {
           .catch(() => { this.warned = false; });
       }
     } finally {
-      this.reading--;
+      clearTimeout(timeout);
+      this.reads.delete(request);
     }
   }
   subscribe(key: string, notify: () => void) {
@@ -151,24 +158,47 @@ export class Reader {
   };
   connect() {
     const visible = () => {
-      if (document.visibilityState === "visible") this.invalidate();
+      if (!this.paused && document.visibilityState === "visible") this.invalidate();
     };
+    // WebKit can tick the polling timer after starting a document navigation
+    // but before hiding the old page. Cancel only reads, never pending writes.
+    const pause = () => {
+      this.paused = true;
+      this.generation++;
+      this.pending.clear();
+      for (const request of this.reads) request.abort();
+    };
+    const resume = () => {
+      this.paused = false;
+      visible();
+    };
+    const restore = () => {
+      if (this.paused) resume();
+    };
+    restore();
     if (typeof BroadcastChannel !== "undefined") {
       this.channel = new BroadcastChannel("reports-sync");
       this.channel.onmessage = visible;
     }
-    window.addEventListener("focus", visible);
+    window.addEventListener("beforeunload", pause, { passive: true });
+    window.addEventListener("pagehide", pause);
+    window.addEventListener("pageshow", restore);
+    window.addEventListener("focus", resume);
     document.addEventListener("visibilitychange", visible);
     // A routine poll cannot invalidate a still-pending answer. Otherwise
     // a connection slower than the interval never shows the first result.
     // Writes and cross-tab changes must still supersede stale reads.
     const timer = setInterval(() => {
-      if (!this.reading) visible();
+      if (!this.reads.size) visible();
     }, 8000);
     return () => {
+      pause();
       this.channel?.close();
       clearInterval(timer);
-      window.removeEventListener("focus", visible);
+      window.removeEventListener("beforeunload", pause);
+      window.removeEventListener("pagehide", pause);
+      window.removeEventListener("pageshow", restore);
+      window.removeEventListener("focus", resume);
       document.removeEventListener("visibilitychange", visible);
     };
   }
