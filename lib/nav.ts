@@ -90,11 +90,15 @@ export const LEARNING: NavSection[] = [
   },
 ];
 
+export const ACCOUNT_LINKS: NavItem[] = [
+  { href: "/agents", label: "Agent connections", icon: Plug, keywords: "mcp keys access" },
+  { href: "/settings", label: "Settings", icon: Settings2, keywords: "account profile password" },
+];
+
 export const UTILITIES: NavItem[] = [
   { href: "/search", label: "Search", keywords:"reports study notes pages evidence", icon: Search },
-  { href: "/agents", label: "Connections", icon: Plug, keywords: "mcp agent keys" },
-  { href: "/customize", label: "Preferences", icon: SlidersHorizontal },
-  { href: "/settings", label: "Settings", icon: Settings2, keywords: "account profile password" },
+  { href: "/customize", label: "Writing preferences", icon: SlidersHorizontal, keywords: "customize questions" },
+  ...ACCOUNT_LINKS,
 ];
 
 export const EXAMPLE: NavSection[] = [

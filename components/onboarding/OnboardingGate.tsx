@@ -57,7 +57,7 @@ export function OnboardingGate({ children, initialZone, initialDay }: {
   // Applied IQ has its own data service. The shared authenticated layout
   // and AccountBoundary still protect it if the report store is offline.
   if (!learning && (isLoading || !isAuthenticated || !convexUser || convexUser.authId !== account?.id))
-    return <Opening error={Boolean(createError)} />;
+    return <><title>Reports</title><Opening error={Boolean(createError)} /></>;
   return (
     <CalendarProvider initialDay={initialDay} preference={zone ?? initialZone}>
       {children}

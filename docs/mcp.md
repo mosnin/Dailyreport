@@ -2,7 +2,7 @@
 
 ## Create a connection
 
-Open [**Connections**](https://www.reports.quest/agents) or **Settings → Agent connections**. Use a separate name for each assistant. All permissions start off. Select the smallest set you need, choose **Create token**, then **Test connection**. Copy the token to your client’s secret store before choosing **Done**. It is only shown once and expires after 90 days.
+Open [**Agent connections**](https://www.reports.quest/agents) or **Settings → Agent connections**. Use a separate name for each assistant. All permissions start off. Select the smallest set you need, choose **Create token**, then **Test connection**. Copy the token to your client’s secret store before choosing **Done**. It is only shown once and expires after 90 days.
 
 | Area | Read | Additional permissions |
 | --- | --- | --- |

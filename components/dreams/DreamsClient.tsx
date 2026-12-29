@@ -178,7 +178,7 @@ export function DreamsClient({ userId }: { userId: Id<"users"> }) {
         title="Visualization"
         action={
           <Link href={"/calendar?date=" + day + "&view=rituals"} className="rq-text-link min-h-11">
-            History
+            View history
             <ArrowUpRight />
           </Link>
         }
@@ -233,7 +233,7 @@ export function DreamsClient({ userId }: { userId: Id<"users"> }) {
               {count ? (
                 <Confirm
                   title="Replace today’s guided scenes?"
-                  detail="This replaces today’s guided scenes and clears their progress. Personal practices and previous days stay in History."
+                  detail="This replaces today’s guided scenes and clears their progress. Your personal practice and earlier sessions stay on your calendar."
                   action="Replace scenes"
                   onConfirm={create}
                   disabled={pending}

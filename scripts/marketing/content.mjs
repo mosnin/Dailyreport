@@ -1,8 +1,8 @@
 // Reports copy for the owner's Poggle theme. Keep all article and example data public and fictional.
 export const hero = ["Keep a daily report.", "See what changes."];
 export const lead = [
-  "Keep a streak, build a study map and test",
-  "what you can do without your notes.",
+  "Track your habits, map what you learn",
+  "and test yourself without notes.",
 ];
 export const story =
   "You practiced French for 90 minutes this week. Can you give a stranger directions without looking at your notes?";

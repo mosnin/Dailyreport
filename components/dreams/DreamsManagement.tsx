@@ -147,7 +147,7 @@ export function DreamsManagement({ userId, completed, open }: ManagementProps) {
                       label={"Remove " + name}
                       action="Remove vision"
                       title="Remove this vision?"
-                      detail="This permanently removes your vision. Completed practices stay in History."
+                      detail="This permanently removes your vision. Completed sessions stay on your calendar."
                       onConfirm={async () => {
                         await remove({ dreamId: item._id, expectedTitle: item.title });
                         toast.success("Vision removed.");

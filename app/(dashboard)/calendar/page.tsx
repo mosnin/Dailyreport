@@ -82,7 +82,7 @@ function DailyReportView({ userId, date }: { userId: Id<"users">; date: string }
         {canCatchUp && (
           <Link
             href={`/reports/daily?date=${date}`}
-            className="mt-1 inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:text-primary/80 transition-colors"
+            className="rq-text-link min-h-11"
           >
             Write daily report
           </Link>
@@ -639,8 +639,7 @@ function CalendarContent() {
   return (
     <div className="max-w-5xl space-y-4 pb-6">
       <PageHeader
-        eyebrow="Reflect"
-        title="History"
+        title="Calendar"
         action={
           <Link className="rq-text-link min-h-11" href="/search">
             Search

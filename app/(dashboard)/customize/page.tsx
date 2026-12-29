@@ -121,7 +121,7 @@ function Editor({ profile, start }: { profile: Doc<"users">; start: Tab }) {
   }
   return (
     <div className="rq-reflect rq-preferences max-w-2xl mx-auto grid gap-4">
-      <PageHeader title="Writing preferences" eyebrow="Practice" />
+      <PageHeader title="Writing preferences" />
       <Segments label="Writing preferences" value={tab} options={tabs} onChange={select} />
       <Form className="rq-entry grid gap-4" onSubmit={save}>
         <BentoCard className="grid gap-5">

@@ -16,9 +16,9 @@ import { ReportsMark } from "@/components/ReportsMark";
 import { signOut } from "@/lib/auth-client";
 import {
   Search, BookOpen, NotebookPen, X, Menu, ChevronDown, ChevronRight, PanelClose, PanelOpen,
-  LogOut, ShieldCheck, ArrowRight, Settings2, Plug, CalendarDays, PenLine, SlidersHorizontal,
+  LogOut, ShieldCheck, ArrowRight, CalendarDays, PenLine, SlidersHorizontal,
 } from "@/components/icons";
-import { NAV, LEARNING, EXAMPLE, UTILITIES, BOTTOM_TABS, LEARN_TABS, mobileLocation, type NavItem, type NavSection } from "@/lib/nav";
+import { NAV, LEARNING, EXAMPLE, UTILITIES, ACCOUNT_LINKS, BOTTOM_TABS, LEARN_TABS, mobileLocation, type NavItem, type NavSection } from "@/lib/nav";
 import { useConvexUser } from "@/hooks/useConvexUser";
 
 type FrameProps = {
@@ -190,7 +190,8 @@ function Frame({ children, name, admin, preview, learning }: FrameProps) {
     const update = () => {
       const url = new URL(location.href);
       const { searchParams } = url;
-      const view = url.hash.slice(1);
+      const hash = url.hash.slice(1);
+      const view = hash === "tree" || hash === "mermaid" ? "pages" : hash === "mastery" ? "graph" : hash;
       if (url.pathname !== "/learn" || view) return setSection(view);
       setSection(searchParams.has("layout") ? "graph" :
         searchParams.has("topic") || searchParams.has("field") ? "pages" : "");
@@ -210,6 +211,10 @@ function Frame({ children, name, admin, preview, learning }: FrameProps) {
   const groups = learning ? LEARNING : preview ? EXAMPLE : NAV;
   const title = [...groups.flatMap(g => g.items), ...UTILITIES].find(i => navHere(current, i.href))?.label ||
     (path === "/admin" ? "Administration" : "Reports");
+  // Name the location for the tab and the route announcer without putting
+  // report text, tracker names or private lesson titles into browser history.
+  const product = learning ? "Applied IQ" : "Reports";
+  const tabTitle = title === "Reports" ? product : title + " · " + product;
   const sideSections = learning && preview ? LEARNING.map(group => ({ ...group,
     items: group.items.filter(i => i.href.startsWith("/learn#")).map(i => ({ ...i, href: i.href.replace("/learn", path) }))
   })) : groups;
@@ -240,6 +245,7 @@ function Frame({ children, name, admin, preview, learning }: FrameProps) {
 
   return (
     <>
+      {!preview && <title>{tabTitle}</title>}
       <a className="rq-skip" href="#workspace-content" onClick={(e) => { e.preventDefault(); document.getElementById("workspace-content")?.focus(); }}>Skip to content</a>
       <Sidebar className="rq-side" contentClassName="rq-side-inner" fullScreenOnMobile={false}>
         <SidebarHeader className="rq-side-top">
@@ -268,8 +274,7 @@ function Frame({ children, name, admin, preview, learning }: FrameProps) {
         <SidebarFooter className="rq-side-foot">
           {preview ? <Link className="rq-destination" href="/sign-in" aria-label="Sign in">
             <ArrowRight /><span>Sign in</span></Link> : <>
-            <SideItem item={{ href: "/agents", label: "Connections", icon: Plug }} {...navProps} />
-            <SideItem item={{ href: "/settings", label: "Settings", icon: Settings2 }} {...navProps} />
+            {ACCOUNT_LINKS.map(item => <SideItem key={item.href} item={item} {...navProps} />)}
             {small ? <Pressable type="button" className="rq-destination" title="Sign out" aria-label="Sign out"
               disabled={leaving} onClick={async () => { setLeaving(true); if (!await signOut()) setLeaving(false); }}>
               <LogOut />

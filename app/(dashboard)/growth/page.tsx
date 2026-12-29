@@ -137,7 +137,7 @@ export default function GrowthPage() {
     <div className="rq-reflect max-w-4xl mx-auto">
       <PageHeader
         title="Skills & fears"
-        eyebrow="Practice"
+        eyebrow="Journal"
         action={
           <Button onClick={() => create(true)} disabled={!userId}>
             <Plus size={16} />

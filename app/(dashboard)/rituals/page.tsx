@@ -62,7 +62,7 @@ export default function RitualsPage() {
         eyebrow={format(parseISO(today), "EEEE, MMMM d")}
         action={
           <Link className="rq-text-link min-h-11" href={"/calendar?view=rituals&date=" + today}>
-            History <ArrowUpRight />
+            View history <ArrowUpRight />
           </Link>
         }
       />
@@ -189,7 +189,7 @@ export default function RitualsPage() {
                               detail={
                                 "“" +
                                 r.title +
-                                "” will be removed from your daily list. Past check-ins stay in History."
+                                "” will be removed from your daily list. Past check-ins stay on your calendar."
                               }
                               onConfirm={async () => {
                                 await remove({ ritualId: r._id, expectedTitle: r.title });

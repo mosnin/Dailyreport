@@ -125,7 +125,7 @@ function Row({ item }: { item: Item }) {
           title="Remove this affirmation?"
           label={"Remove " + title}
           className="rq-icon"
-          detail="This permanently removes the affirmation from your list. Completed rounds stay in History."
+          detail="This permanently removes the affirmation from your list. Completed rounds stay on your calendar."
           onConfirm={async () => {
             await remove(identity);
             toast.success("Affirmation removed.");

@@ -32,6 +32,7 @@ with sync_playwright() as p:
         path = "/sign-up" if signup else "/sign-in"
         page.wait_for_url(origin + path + "**")
         page.locator("input[type=email]").first.wait_for()
+        expect(page).to_have_title("Create your account · Reports" if signup else "Sign in · Reports")
         expect(page.locator(".accountCard h1").first).to_have_text("Create your account" if signup else "Sign in")
         if destination:
             target = parse_qs(urlsplit(page.url).query)["redirect_url"][0]

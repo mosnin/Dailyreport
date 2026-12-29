@@ -11,7 +11,7 @@ import { ScoreRing } from "@/components/bento/ScoreRing";
 import { LineTrend } from "@/components/charts/Charts";
 import {
   ArrowRight, ArrowUpRight, BookOpen, CalendarDays, Check, CircleCheck, EditBook, Flag, Library,
-  LineChart, Medal, NotebookPen, PenLine, SlidersHorizontal,
+  LineChart, Medal, NotebookPen, PenLine, Plug,
 } from "@/components/icons";
 import type { Item } from "@/lib/desk";
 
@@ -212,7 +212,7 @@ export function Overview({ day, progress, items, areas, focus, demo, credit, str
       <CircleCheck /><span>Daily rituals</span><strong>{practice.status}</strong><ArrowUpRight />
     </Link>}
 
-    {!demo && <Link href="/agents"><SlidersHorizontal /><span>Connections</span><ArrowUpRight /></Link>}
+    {!demo && <Link href="/agents"><Plug /><span>Agent connections</span><ArrowUpRight /></Link>}
   </BentoCard>;
   // Pair journal and learning by default. Match an explicit section order
   // and put the user's chosen area first when a focus is set.
