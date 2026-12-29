@@ -337,3 +337,7 @@ svg[data-jiggicon] { flex-shrink:0; }
 .rq-segments button:hover { color:#fff; background:#141414; }
 .rq-segments button[aria-pressed=true] { background:#23241f; color:var(--ivory); }
 .rq-segments button:focus-visible { outline:1px solid var(--ivory); }
+
+.rq-review-choice { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px 20px; padding:14px 16px; background:#101010; border:1px solid #292929; border-radius:12px; }
+.rq-review-choice > p { font-size:13px; color:#b9b9b8; line-height:1.5; flex:1 1 250px; text-wrap:pretty; }
+.rq-review-choice button { min-height:36px; flex-shrink:0; }

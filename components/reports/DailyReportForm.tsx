@@ -172,11 +172,15 @@ function SavedReflection({
   const goals = review?.goals;
   const empty = !review?.note && !goals?.touched.length && !goals?.dark.length && !goals?.encouragement;
   return (
-    <details onToggle={(event) => { if (event.currentTarget.open) void load(); }}>
+    <details>
       <summary>Reflection and goals</summary>
+      {!review && <div className="rq-review-choice mt-3">
+        <p>Share this reflection and your goals with OpenAI to review how your day went.</p>
+        <Button type="button" onClick={load} disabled={loading}>{loading ? "Reviewing…" : "Review with AI"}</Button>
+      </div>}
       <div aria-live="polite">
-        {loading && <small>Checking goals…</small>}
-        {review && empty && <p>No reflection available.</p>}
+        {loading && <small className="sr-only">Checking goals…</small>}
+        {review && empty && <p>No review available. <Pressable onClick={() => setReview(undefined)}>Try again</Pressable></p>}
         {review?.note && <p>{review.note}</p>}
         {goals?.touched.map((g, i) => (
           <p key={i}>
@@ -198,11 +202,13 @@ export function DailyReportForm({
   submittedAt,
   onSuccess,
   date: dateProp,
+  question,
 }: {
   userId: Id<"users">;
   initialResponses?: Record<string, unknown>;
   submittedAt: number | null;
   onSuccess?: () => void;
+  question?: string;
   date?: string;
 }) {
   const reportDate = dateProp ?? todayString();
@@ -290,6 +296,7 @@ export function DailyReportForm({
       )}
       <ReportEditor
         key={editor}
+        question={question}
         initialResponses={initialResponses}
         draftKey={draftKey}
         layoutKey={"reports-quest:questions:v1:" + userId}
@@ -327,6 +334,7 @@ function focusQuestion(root: HTMLDivElement | null) {
 }
 
 export function ReportEditor({
+  question,
   onDirty,
   saved = false,
   earned = false,
@@ -340,6 +348,7 @@ export function ReportEditor({
   preview = false,
 }: {
   initialResponses?: Record<string, unknown>;
+  question?: string;
   draftKey?: string;
   layoutKey?: string;
   saving?: boolean;
@@ -359,8 +368,8 @@ export function ReportEditor({
     return defaultReport;
   });
   const [customize, open] = useWorkspaceDialog("#questions", !preview);
-  const [active, choose] = useState("1");
-  const [expanded, expand] = useState<Record<string, boolean>>({});
+  const [active, choose] = useState(question ?? "1");
+  const [expanded, expand] = useState<Record<string, boolean>>(() => question ? { [question]:true } : {});
   const [volatile, warn] = useState(false);
   function update(next: ReportOptions) {
     configure(next);
@@ -390,6 +399,14 @@ export function ReportEditor({
     prompt,
     storageError,
   } = useReportDraft(draftKey, initialResponses, hydrateResponses, defaultResponses, onDirty);
+  const needsRestore = Boolean(prompt);
+  useLayoutEffect(() => {
+    if (!question || needsRestore || !/^[1-7]$/.test(question)) return;
+    const selected = top.current?.querySelector<HTMLElement>('[data-report-id="' + question + '"]');
+    const field = selected?.querySelector<HTMLElement>("textarea, input, button");
+    selected?.scrollIntoView({block:"center"});
+    field?.focus({preventScroll:true});
+  }, [question,needsRestore]);
   if (prompt) return prompt;
 
   function set<K extends keyof DailyReportResponses>(key: K, value: DailyReportResponses[K]) {
@@ -503,7 +520,7 @@ export function ReportEditor({
                     <Input
                       value={person.name}
                       onChange={(e) => updatePerson(person.id, { name: e.target.value })}
-                      placeholder="Name"
+                      aria-label="Person’s name" placeholder="Name"
                       className="flex-1 text-sm bg-transparent border-0 border-b border-border/40 focus:border-foreground/50 focus:outline-none pb-1 transition-colors"
                     />
                     <div className="flex items-center gap-1 shrink-0">
@@ -533,7 +550,7 @@ export function ReportEditor({
                     <Input
                       value={person.notes}
                       onChange={(e) => updatePerson(person.id, { notes: e.target.value })}
-                      placeholder="Notes (optional)"
+                      aria-label="Notes about this person" placeholder="Notes (optional)"
                       className="w-full text-xs bg-transparent border-0 border-b border-border/30 focus:border-foreground/40 focus:outline-none pb-1 text-muted-foreground placeholder:text-muted-foreground/30 transition-colors"
                     />
                   )}
@@ -760,7 +777,7 @@ export function ReportEditor({
         </>
       ),
     },
-  ].filter((item) => !options.hidden.includes(Number(item.id)) || item.filled);
+  ].filter((item) => item.id === question || !options.hidden.includes(Number(item.id)) || item.filled);
   const index = Math.max(
     0,
     sections.findIndex((item) => item.id === active),
@@ -828,7 +845,7 @@ export function ReportEditor({
                     aria-label={s.title} className="journal-prompt">
                     <div className="journal-prompt-heading">
                       <span><Icon size={16} />{topicNames[s.id] ?? "Personal question"}</span>
-                      {s.filled ? <span aria-label="Answered"><Check size={16} /></span> : required ? <small>Required</small> : null}
+                      {s.filled ? <span role="img" aria-label="Answered"><Check size={16} /></span> : required ? <small>Required</small> : null}
                     </div>
                     <h2>{s.title}</h2>
                     {s.content}
@@ -847,7 +864,7 @@ export function ReportEditor({
                       onOpenChange={next => expand(current => ({ ...current, [s.id]: next }))}>
                       <Collapsible.Trigger type="button" aria-label={topicNames[s.id]} aria-description={s.filled ? "Answered" : undefined}>
                         <Icon size={17} />{topicNames[s.id]}
-                        {s.filled && <span aria-label="Answered"><Check size={15} /></span>}
+                        {s.filled && <span role="img" aria-label="Answered"><Check size={15} /></span>}
                         <ChevronDown size={15} />
                       </Collapsible.Trigger>
                       <Collapsible.Panel className="journal-extra">

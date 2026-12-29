@@ -400,11 +400,6 @@ export default function AffirmationsPage() {
     api.affirmations.getTodaySession,
     convexUserId ? { userId: convexUserId, date: todayStr } : "skip"
   );
-  const generatedToday = useQuery(
-    api.affirmations.wasGeneratedToday,
-    convexUserId ? { userId: convexUserId } : "skip"
-  );
-
   const addAffirmation = useMutation(api.affirmations.add).withOptimisticUpdate(
     (localStore, args) => {
       if (!convexUserId) return;
@@ -467,27 +462,28 @@ export default function AffirmationsPage() {
   const [staging, setStaging] = useState<StagingItem[]>([]);
   const [visionText, setVisionText] = useState("");
   const [visionParsing, setVisionParsing] = useState(false);
-  const [visionAdded, setVisionAdded] = useState(0);
-
+  const suggestions = useRef<HTMLDivElement>(null);
+  const hasSuggestions = staging.length > 0;
   useEffect(() => {
-    if (visionAdded === 0) return;
-    const t = setTimeout(() => setVisionAdded(0), 3000);
-    return () => clearTimeout(t);
-  }, [visionAdded]);
+    if (hasSuggestions) suggestions.current?.focus();
+  }, [hasSuggestions]);
 
+  function stage(results: string[]) {
+    const items = results.slice(0,5).map((text, i) => ({
+      id:"proposal-" + i, text:text.trim(), status:"pending" as const,
+    })).filter(item => item.text);
+    if (!items.length) throw Error();
+    setStaging(items);
+  }
   async function handleParseVision(e: React.FormEvent) {
     e.preventDefault();
     const text = visionText.trim();
-    if (!text || !convexUserId) return;
+    if (!text || !convexUserId || generating || visionParsing || hasSuggestions) return;
     setVisionParsing(true);
-    setVisionAdded(0);
     try {
-      const result = await parseVision({ userId: convexUserId, text });
-      setVisionAdded(result.length);
-      setVisionText("");
-    } finally {
-      setVisionParsing(false);
-    }
+      stage(await parseVision({ userId: convexUserId, text }));
+    } catch { toast.error("Couldn’t make suggestions. Your text is still here."); }
+    finally { setVisionParsing(false); }
   }
 
   const rounds = session?.rounds ?? 0;
@@ -511,31 +507,12 @@ export default function AffirmationsPage() {
   }
 
   async function handleGenerate() {
-    if (!convexUserId || generating || staging.length > 0) return;
+    if (!convexUserId || generating || visionParsing || hasSuggestions) return;
     setGenerating(true);
     try {
-      const results = await generateAffirmations({ userId: convexUserId, count: 5 });
-      if (Array.isArray(results) && results.length > 0) {
-        const items: StagingItem[] = (results as string[])
-          .map((text, i) => ({
-            id: `s-${Date.now()}-${i}`,
-            text: String(text).trim(),
-            status: "pending" as const,
-          }))
-          .filter((s) => s.text.length > 0);
-        if (items.length > 0) {
-          setStaging(items);
-        } else {
-          toast.error("Couldn't generate affirmations. Try adding more reports first.");
-        }
-      } else {
-        toast.error("Couldn't generate affirmations. Try adding more reports first.");
-      }
-    } catch {
-      toast.error("Generation failed. Please try again.");
-    } finally {
-      setGenerating(false);
-    }
+      stage(await generateAffirmations({ userId:convexUserId, count:5 }));
+    } catch { toast.error("Couldn’t make suggestions. Try later or write your own."); }
+    finally { setGenerating(false); }
   }
 
   async function handleAccept(id: string) {
@@ -553,19 +530,6 @@ export default function AffirmationsPage() {
   function handleDismiss(id: string) {
     setStaging((prev) => prev.map((s) => s.id === id ? { ...s, status: "dismissed" } : s));
   }
-
-  // Auto-stage 5 fresh AI suggestions on the first daily visit. Fires once
-  // when generatedToday resolves to false; subsequent visits skip until a new
-  // day rolls over (rateLimitUsage row keys by date).
-  const autoStaged = useRef(false);
-  useEffect(() => {
-    if (autoStaged.current) return;
-    if (!convexUserId || generatedToday !== false) return;
-    if (generating || staging.length > 0) return;
-    autoStaged.current = true;
-    handleGenerate();
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [convexUserId, generatedToday]);
 
   if (isLoading || !convexUserId) {
     return (
@@ -661,7 +625,7 @@ export default function AffirmationsPage() {
         )}
       </motion.div>
 
-      {/* Staging area */}
+      <div ref={suggestions} tabIndex={-1} className="scroll-mt-16 outline-none">
       <AnimatePresence>
         {staging.length > 0 && (
           <StagingArea
@@ -673,6 +637,7 @@ export default function AffirmationsPage() {
           />
         )}
       </AnimatePresence>
+      </div>
 
       {/* Your affirmations */}
       <motion.section {...fadeUp(0.12)}>
@@ -688,7 +653,7 @@ export default function AffirmationsPage() {
             <div className="py-6 text-center">
               <p className="text-sm text-muted-foreground">No affirmations yet</p>
               <p className="text-xs text-muted-foreground/60 mt-1">
-                Add one below or generate with AI
+                Write one below to start a round.
               </p>
             </div>
           ) : (
@@ -722,65 +687,28 @@ export default function AffirmationsPage() {
         </BentoCard>
       </motion.section>
 
-      {/* Generate with AI */}
-      <motion.div {...fadeUp(0.18)} className="flex justify-center pt-1">
-        <MotionButton
-          whileTap={{ scale: 0.97 }}
-          onClick={handleGenerate}
-          disabled={generating || staging.length > 0}
-          className="flex items-center gap-1.5 mx-auto text-xs text-muted-foreground hover:text-foreground transition-colors disabled:opacity-40"
-        >
-          {generating ? "Generating..." : "Generate with AI"}
-        </MotionButton>
-      </motion.div>
-
-      {/* From a vision */}
-      <motion.div {...fadeUp(0.24)}>
-        <div className="border-t border-border/40 pt-6">
-          <p className="text-[11px] font-semibold tracking-[0.16em] uppercase text-muted-foreground/40 mb-3">
-            From a vision
-          </p>
-          <Form onSubmit={handleParseVision} className="rounded-2xl border border-border bg-card shadow-sm overflow-hidden">
-            <div className="px-4 pt-4 pb-3">
-              <Textarea
-                value={visionText}
-                onChange={(e) => setVisionText(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" && !e.shiftKey) {
-                    e.preventDefault();
-                    handleParseVision(e as unknown as React.FormEvent);
-                  }
-                }}
-                placeholder="Describe the life you're building - the version of you that already exists on the other side."
-                rows={3}
-                className="w-full text-sm bg-transparent resize-none focus:outline-none placeholder:text-muted-foreground/40 leading-relaxed font-heading italic"
-              />
-            </div>
-            <div className="flex items-center justify-between px-4 pb-3">
-              <AnimatePresence>
-                {visionAdded > 0 && (
-                  <motion.span
-                    initial={{ opacity: 0, x: -4 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    exit={{ opacity: 0 }}
-                    className="flex items-center gap-1 text-xs text-primary font-medium"
-                  >
-                    {visionAdded} affirmation{visionAdded === 1 ? "" : "s"} added
-                  </motion.span>
-                )}
-                {visionAdded === 0 && <span />}
-              </AnimatePresence>
-              <Pressable
-                type="submit"
-                disabled={!visionText.trim() || visionParsing}
-                className="flex items-center gap-1.5 text-xs font-semibold text-primary disabled:opacity-30 hover:opacity-80 transition-opacity"
-              >
-                {visionParsing ? "Transforming..." : "Transform"}
-              </Pressable>
-            </div>
-          </Form>
+      <motion.details {...fadeUp(0.18)} className="border-t border-border pt-3">
+        <summary className="cursor-pointer min-h-11 py-3 text-sm font-medium">Draft affirmations with AI</summary>
+        <div className="rq-review-choice mt-2">
+          <p>Share recent reports, goals and dreams with OpenAI to draft five suggestions.</p>
+          <Pressable type="button" onClick={handleGenerate} disabled={generating || visionParsing || hasSuggestions}
+            className="rq-text-link min-h-11 disabled:opacity-50">
+            {generating ? "Drafting…" : "Suggest from reports"}
+          </Pressable>
         </div>
-      </motion.div>
+        <Form onSubmit={handleParseVision} className="rq-entry mt-4 space-y-3">
+          <label>Write a vision
+            <Textarea value={visionText} onChange={e => setVisionText(e.target.value)} required maxLength={4000}
+              placeholder="What do you want a typical day to look like?" rows={3} disabled={visionParsing} />
+          </label>
+          <p className="text-sm text-muted-foreground">Share just this text with OpenAI. Choose which suggestions to keep.</p>
+          <Pressable type="submit" disabled={!visionText.trim() || generating || visionParsing || hasSuggestions}
+            className="rq-text-link min-h-11 disabled:opacity-50">
+            {visionParsing ? "Drafting…" : "Suggest from vision"}
+          </Pressable>
+        </Form>
+        {hasSuggestions && <p role="status" className="text-sm text-muted-foreground">Review the suggestions above before making more.</p>}
+      </motion.details>
     </div>
 
     <AnimatePresence>

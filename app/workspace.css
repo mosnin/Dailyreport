@@ -461,7 +461,8 @@
   width: 57%;
   text-overflow: ellipsis;
 }
-.quest-editor input {
+.quest-editor input[type=text] { min-height:44px; font-size:16px; background:#0a0a0a; color:#eee; }
+.quest-editor input[type=checkbox] {
   accent-color: #cdcdcd;
   width: 16px;
   height: 16px;
@@ -900,3 +901,11 @@
   .rq-overview .report-surface > div { padding:13px; }
   .rq-journal-foot .rq-text-link { padding:7px 10px; }
 }
+
+@media (max-width: 800px), (pointer: coarse) {
+  .rq-trend-controls select,.rq-continue select { min-height:42px; font-size:16px; }
+  .quest .q-link,.quest .q-action,.quest .q-layout,.quest-editor .q-action { display:inline-flex; align-items:center; min-height:44px; }
+  .rq-segments button { min-height:38px; }
+}
+.quest-editor .q-layout { padding:8px 14px; min-height:40px; border-radius:8px; }
+.quest-editor .quest-setting button, .quest-editor .q-between > button { min-height:40px; }

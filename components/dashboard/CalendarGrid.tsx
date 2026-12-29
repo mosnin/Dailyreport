@@ -236,7 +236,7 @@ export function CalendarGrid({
               <MotionButton
                 key={day.toISOString()}
                 type="button"
-                aria-label={key + " · " + status}
+                data-date={key} aria-label={format(day, "EEEE, MMMM d, yyyy") + " · " + status}
                 aria-current={isToday(day) ? "date" : undefined}
                 aria-description={[weeklyDone && "Weekly review saved", ritualsAllDone ? "All rituals complete" : ritualsSomeDone && "Some rituals complete"].filter(Boolean).join(". ") || undefined}
                 aria-pressed={selectedDate === key}

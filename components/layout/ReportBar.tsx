@@ -166,8 +166,8 @@ function Frame({ children, name, admin, preview, learning }: FrameProps) {
           </div>
           {!isMobile && <WorkspaceSwitch {...{ preview, learning, small, close }} />}
           {(!preview || learning) && (
-            <Pressable type="button" aria-label="Search workspace" title="Search workspace" className="rq-search" onClick={search}>
-              <Search /><span>Search</span><kbd>⌘ K</kbd>
+            <Pressable type="button" aria-label="Search workspace" aria-keyshortcuts="Meta+K Control+K" title="Search workspace" className="rq-search" onClick={search}>
+              <Search /><span>Search</span><kbd aria-hidden="true" />
             </Pressable>
           )}
         </SidebarHeader>

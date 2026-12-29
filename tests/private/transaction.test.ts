@@ -9,6 +9,7 @@ import { inspectAccounts } from "../../lib/private/identity";
 import { save, required, Conflict } from "../../lib/private/storage";
 import {
   activityHistory,
+  searchHistory,
   agentRequest,
   connection,
   lookup,
@@ -98,6 +99,18 @@ test("matches the verified inventory and preserves the source and stable IDs", a
   const profile = await query((r) => r.profile(primary));
   assert.equal(profile?.clerkId, "user_TestA");
   assert.equal(profile?._id, "originalA");
+});
+test("searches imported reports without exposing a direct endpoint or writing data", async () => {
+  const before = await required("updates");
+  const through = "2026-01-01";
+  const hits = await searchHistory(primary, "originalA", through, "kept");
+  assert.equal(hits.length, 1);
+  assert.equal(hits[0].href, "/reports/daily?date=2025-01-02");
+  await assert.rejects(searchHistory(secondary, "originalA", through, "kept"));
+  await assert.rejects(queries(primary, [
+    {name: "reports:findEntries", args: {userId:"originalA", text:"kept", through, first:true}},
+  ]));
+  assert.deepEqual((await required("updates")).bytes, before.bytes);
 });
 test("progress includes an imported reflection without exposing another account or its text", async () => {
   const through = "2026-02-01";

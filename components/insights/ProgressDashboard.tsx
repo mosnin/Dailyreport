@@ -5,7 +5,9 @@ import { Meter } from "@/components/charts/Meter";
 import { useQuery, useAction } from "@/lib/report-hooks";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
-import { useEffect, useRef } from "react";
+import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import Link from "next/link";
 import { LineTrend } from "@/components/charts/Charts";
 import { TrendingUp, TrendingDown, Minus } from "@/components/icons";
 import { cn } from "@/lib/utils";
@@ -67,14 +69,20 @@ function ScoreBar({ label, value }: { label: string; value: number }) {
 export function ProgressDashboard({ userId }: { userId: Id<"users"> }) {
   const history = useQuery(api.aiInternal.getProgressHistory, { userId });
   const analyzeProgress = useAction(api.ai.analyzeProgress);
-  const analyzed = useRef(false);
-
-  useEffect(() => {
-    if (history === undefined) return;
-    if (analyzed.current) return;
-    analyzed.current = true;
-    analyzeProgress({ userId }).catch(() => {});
-  }, [history, userId, analyzeProgress]);
+  const [busy,setBusy] = useState(false);
+  const [message,notify] = useState("");
+  async function review() {
+    if (busy) return;
+    setBusy(true);
+    notify("");
+    try {
+      const result = await analyzeProgress({userId});
+      notify(result === "empty" ? "Save a daily or weekly report to start a review." :
+        result === "current" ? "Your weekly scores are up to date." :
+        result === "updated" ? "Weekly review saved." : "Couldn’t update your review. Try again later.");
+    } catch { notify("Couldn’t update your review. Try again later."); }
+    finally { setBusy(false); }
+  }
 
   if (history === undefined) {
     return (
@@ -91,15 +99,17 @@ export function ProgressDashboard({ userId }: { userId: Id<"users"> }) {
   }
 
   const scored = (history as Insight[]).filter((i) => i.scores);
-  if (scored.length === 0) {
-    return (
-      <div className="rounded-2xl border border-dashed border-border/50 bg-muted/10 px-5 py-8 text-center">
-        <p className="text-sm text-muted-foreground">
-          Progress scores will appear after your first weekly insight is generated.
-        </p>
-      </div>
-    );
-  }
+  const controls = <div className="space-y-3">
+    <div className="rq-review-choice">
+      <p>Share recent daily and weekly reports and previous scores with OpenAI for a weekly review.</p>
+      <Button disabled={busy} onClick={review}>{busy ? "Reviewing…" : "Review with AI"}</Button>
+    </div>
+    {message && <p role="status" className="text-sm text-muted-foreground">{message}</p>}
+  </div>;
+  if (scored.length === 0) return <div className="space-y-4">
+    <Link href="/progress" className="rq-text-link min-h-11">View your activity and streaks</Link>
+    {controls}
+  </div>;
 
   const latest = scored[scored.length - 1].scores!;
   const chartData = scored.map((i) => ({
@@ -113,6 +123,7 @@ export function ProgressDashboard({ userId }: { userId: Id<"users"> }) {
 
   return (
     <div className="rounded-2xl border border-border/50 bg-card p-5 space-y-5">
+      {controls}
       {/* Headline metric */}
       <MomentumDisplay value={latest.momentum} />
 

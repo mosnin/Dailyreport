@@ -90,7 +90,7 @@ export const LEARNING: NavSection[] = [
 ];
 
 export const UTILITIES: NavItem[] = [
-  { href: "/search", label: "Search reports", icon: Search },
+  { href: "/search", label: "Search", keywords:"reports study notes pages evidence", icon: Search },
   { href: "/agents", label: "Connections", icon: Plug, keywords: "mcp agent keys" },
   { href: "/customize", label: "Preferences", icon: SlidersHorizontal },
   { href: "/settings", label: "Settings", icon: Settings2, keywords: "account profile password" },

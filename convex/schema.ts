@@ -47,6 +47,8 @@ export default defineSchema({
     creemSubscriptionId: v.optional(v.string()),
     planUpdatedAt: v.optional(v.number()),
     emailOptOut: v.optional(v.boolean()),
+    // Only an explicit account preference permits background analysis.
+    automaticAI: v.optional(v.boolean()),
     createdAt: v.number(),
   })
     .index("by_auth_id", ["authId"])

@@ -110,8 +110,8 @@ export function Curricula({ graph, state, read, go, historical, roots }) {
       <div className="iq-bookcase">
         {visible.map((f, i) => (
           <Surface key={f.id} render={<article />} className="iq-volume">
-            <Pressable className="iq-cover" onClick={() => read(f)} aria-label={'Open ' + f.title}>
-              <span className="iq-plate">
+            <Pressable className="iq-cover" onClick={() => read(f)}>
+              <span className="iq-plate" aria-hidden="true">
                 <span className="iq-number">{pad(i + 1)}</span>
                 <FieldPrint graph={graph} state={state} field={f} />
                 <ArrowUpRight />

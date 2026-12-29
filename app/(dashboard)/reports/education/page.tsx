@@ -1,7 +1,8 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { Suspense, useMemo, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { format, subDays } from "date-fns";
 import type { Doc } from "@/convex/_generated/dataModel";
 import { api } from "@/convex/_generated/api";
@@ -63,6 +64,30 @@ function EntryForm({ onSave, busy }: {
       </details>
       <Button disabled={busy} type="submit" className="justify-self-end">{busy ? "Saving…" : "Save session"}</Button>
     </Form>
+  );
+}
+
+function SelectedSession() {
+  const entry = useSearchParams().get("entry");
+  const { convexUserId } = useConvexUser();
+  const session = useQuery(api.education.session, entry && convexUserId ? {entry, userId:convexUserId} : "skip");
+  if (!entry) return null;
+  if (session === undefined) return <Skeleton className="h-40" />;
+  return (
+    <BentoCard>
+      <div className="rq-section-head">
+        <h2 className="rq-h2 break-words min-w-0">{session?.skill || "Study session"}</h2>
+        <Link className="rq-text-link min-h-10" href="/reports/education" replace>View study log</Link>
+      </div>
+      {session ? <article className="rq-study-entry">
+        <p className="text-sm text-muted-foreground">{formatDateLabel(session.date)} · {duration(session.minutes)}
+          {session.mastery != null && " · Self-assessment " + session.mastery + "%"}</p>
+        {session.whatLearned && <ReadingText text={session.whatLearned} />}
+        {session.notes && <div className="mt-3 text-sm text-muted-foreground"><ReadingText text={session.notes} /></div>}
+        {session.topicId && <Link href={"/learn?topic=" + encodeURIComponent(session.topicId) + "#pages"}
+          className="rq-text-link mt-3 min-h-10">Open learning page<ArrowUpRight /></Link>}
+      </article> : <p role="status">This session isn’t available in your study log.</p>}
+    </BentoCard>
   );
 }
 
@@ -131,6 +156,7 @@ export default function StudyLog() {
   return (
     <div className="rq-study flex flex-col gap-5">
       <PageHeader title="Study log" action={<Link className="rq-text-link" href="/learn"><Library />Curricula<ArrowUpRight /></Link>} />
+      <Suspense><SelectedSession /></Suspense>
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
         <BentoCard><EntryForm onSave={save} busy={busy || !convexUserId} /></BentoCard>
         <BentoCard>

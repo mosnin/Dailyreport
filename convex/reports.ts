@@ -1,4 +1,5 @@
-import { hasReflection } from "../lib/progress";
+import { collectText, finder, type Matches } from "../lib/find";
+import { hasReflection, isDay, shiftDay } from "../lib/progress";
 import { requireOwner } from "./ownership";
 import type { MutationCtx } from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
@@ -39,6 +40,8 @@ export async function saveDaily(ctx: MutationCtx, args: {
     });
   }
 
+  // Applies equally to browser and scoped MCP writes, including migrated users.
+  if ((await ctx.db.get("users",args.userId))?.automaticAI !== true) return { reportId, submittedAt };
   await ctx.scheduler.runAfter(0, internal.ai.embedDailyReport, {
     reportId,
   });
@@ -104,6 +107,7 @@ export const submitWeekly = mutation({
       });
     }
 
+    if ((await ctx.db.get("users",args.userId))?.automaticAI !== true) return reportId;
     await ctx.scheduler.runAfter(0, internal.ai.embedWeeklyReport, {
       reportId,
     });
@@ -190,6 +194,19 @@ export const getCalendarData = query({
     }
 
     return { daily: dailyMap, weekly: weeklyMap, userCreatedAt: user.createdAt };
+  },
+});
+
+export const energyEntries = query({
+  args: { userId:v.id("users") },
+  handler: async (ctx,{userId}) => {
+    await requireOwner(ctx,userId);
+    const rows = await ctx.db.query("dailyReports").withIndex("by_user_date",q=>q.eq("userId",userId))
+      .order("desc").take(90);
+    return rows.flatMap(r=>{
+      const note:unknown = r.responses?.emotionalDrain;
+      return typeof note === "string" && note.trim() ? [{date:r.date,note:note.trim()}] : [];
+    });
   },
 });
 
@@ -366,5 +383,36 @@ export const addProblemToToday = mutation({
         submittedAt: Date.now(),
       });
     }
+  },
+});
+
+// Date windows keep report text and embedding fields server-side. A seek on
+// each index skips gaps when an older account has only a few saved months.
+export const findEntries = query({
+  args: {userId:v.id("users"), text:v.string(), through:v.string(), first:v.boolean()},
+  handler:async(ctx,{userId,text,through,first}):Promise<Matches>=>{
+    await requireOwner(ctx,userId);
+    if (!isDay(through)) throw Error("Invalid search window");
+    const from=shiftDay(through,-59);
+    const {consider,hits}=finder(text);
+    const [daily,weekly,notes,trackers,priorDaily,priorWeekly,priorNote] = await Promise.all([
+      ctx.db.query("dailyReports").withIndex("by_user_date",q=>q.eq("userId",userId)
+        .gte("date",from).lte("date",through)).collect(),
+      ctx.db.query("weeklyReports").withIndex("by_user_week",q=>q.eq("userId",userId)
+        .gte("weekStartDate",from).lte("weekStartDate",through)).collect(),
+      ctx.db.query("educationLogs").withIndex("by_user_date",q=>q.eq("userId",userId)
+        .gte("date",from).lte("date",through)).collect(),
+      first ? ctx.db.query("trackers").withIndex("by_user",q=>q.eq("userId",userId)).collect() : [],
+      ctx.db.query("dailyReports").withIndex("by_user_date",q=>q.eq("userId",userId).lt("date",from)).order("desc").first(),
+      ctx.db.query("weeklyReports").withIndex("by_user_week",q=>q.eq("userId",userId).lt("weekStartDate",from)).order("desc").first(),
+      ctx.db.query("educationLogs").withIndex("by_user_date",q=>q.eq("userId",userId).lt("date",from)).order("desc").first(),
+    ]);
+    for (const r of daily) if (isDay(r.date)) consider("daily","Daily report","/reports/daily?date="+encodeURIComponent(r.date),collectText(r.responses),r.date);
+    for (const r of weekly) if (isDay(r.weekStartDate)) consider("weekly","Weekly review","/reports/weekly?date="+encodeURIComponent(r.weekStartDate),collectText(r.responses),r.weekStartDate);
+    for (const r of notes) if (isDay(r.date)) consider("note",r.skill,"/reports/education?entry="+encodeURIComponent(r._id),collectText([r.whatLearned,r.notes]),r.date);
+    for (const t of trackers) if (!t.archived) consider("tracker",t.name,"/trackers/"+encodeURIComponent(t._id),collectText([t.description,t.fields.map(f=>f.label)]));
+    const previous=[priorDaily?.date,priorWeekly?.weekStartDate,priorNote?.date]
+      .filter((d):d is string=>!!d && isDay(d)).sort().at(-1) ?? null;
+    return {hits,previous};
   },
 });

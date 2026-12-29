@@ -1,6 +1,7 @@
 "use client";
 
 import { Input, Picker, Textarea } from "@/components/ui/fields";
+import { Switch } from "@cloudflare/kumo/components/switch";
 import { Pressable } from "@/components/ui/button";
 import { useState, useEffect, useRef } from "react";
 import { useQuery, useMutation } from "@/lib/report-hooks";
@@ -65,36 +66,15 @@ function Row({ label, sub, children }: { label: string; sub?: string; children: 
   );
 }
 
-// ── Toggle ────────────────────────────────────────────────────────────────
-
-function Toggle({ on, onToggle }: { on: boolean; onToggle: () => void }) {
-  return (
-    <Pressable
-      role="switch"
-      aria-label="Email digest"
-      aria-checked={on}
-      onClick={onToggle}
-      className={cn(
-        "relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-primary",
-        on ? "bg-primary" : "bg-muted"
-      )}
-    >
-      <motion.span
-        layout
-        animate={{ x: on ? 24 : 4 }}
-        transition={{ type: "spring", damping: 20, stiffness: 300 }}
-        className="inline-block h-4 w-4 rounded-full bg-white shadow"
-      />
-    </Pressable>
-  );
-}
-
 // ── Page ──────────────────────────────────────────────────────────────────
 
 export default function SettingsPage() {
   const { convexUserId, convexUser, account, isLoading } = useConvexUser();
   const { subscribe, subscribed } = usePushSubscription(convexUserId);
   const updateTimezone = useMutation(api.users.updateTimezone);
+  const updateAnalysis = useMutation(api.users.updateAnalysis);
+  const [savingAI, setSavingAI] = useState(false);
+  const [savingDigest, setSavingDigest] = useState(false);
   const updateEmailOptOut = useMutation(api.users.updateEmailOptOut);
   const updateProfile = useMutation(api.users.updateProfile);
   const saveIntegration = useMutation(api.integrations.saveIntegration);
@@ -279,6 +259,27 @@ export default function SettingsPage() {
         </BentoCard>
       </motion.div>
 
+      <motion.div {...fadeUp(0.16)}>
+        <SectionLabel>Privacy</SectionLabel>
+        <BentoCard className="!py-1">
+          <Row label="Automatic AI analysis"
+            sub={deliveryPaused
+              ? "Send new and edited reports, that week’s entries and prior scores to OpenAI for search and weekly insights. Leave this off to use keyword search and request reviews yourself."
+              : "Share reports, scores, goals and calendar context with OpenAI for search, briefs, drafts and visualizations. You can still request individual reviews when off."}>
+            <Switch variant="neutral" aria-label="Automatic AI analysis" checked={convexUser?.automaticAI === true}
+              disabled={savingAI} onCheckedChange={async enabled => {
+                if (savingAI) return;
+                setSavingAI(true);
+                try {
+                  await updateAnalysis({userId:convexUserId,enabled});
+                  toast.success(enabled ? "Automatic analysis on." : "Automatic analysis off.");
+                } catch { toast.error("Couldn’t update automatic analysis. Try again."); }
+                finally { setSavingAI(false); }
+              }} />
+          </Row>
+        </BentoCard>
+      </motion.div>
+
       {/* ── Notifications section ── */}
       <motion.div {...fadeUp(0.19)}>
         <SectionLabel>Notifications</SectionLabel>
@@ -302,12 +303,16 @@ export default function SettingsPage() {
             )}
           </Row>
           <Row label="Email digest" sub={deliveryPaused ? "Delivery paused" : "Monday summary and Sunday reminder"}>
-            <Toggle
-              on={!emailOptOut}
-              onToggle={async () => {
-                if (!convexUserId) return;
-                await updateEmailOptOut({ userId: convexUserId, optOut: !emailOptOut });
-                toast.success(deliveryPaused ? "Email preference saved." : emailOptOut ? "Emails re-enabled." : "Emails turned off.");
+            <Switch variant="neutral" aria-label="Email digest"
+              checked={!emailOptOut} disabled={savingDigest}
+              onCheckedChange={async enabled => {
+                if (savingDigest) return;
+                setSavingDigest(true);
+                try {
+                  await updateEmailOptOut({ userId: convexUserId, optOut: !enabled });
+                  toast.success(deliveryPaused ? "Email preference saved." : enabled ? "Emails enabled." : "Emails turned off.");
+                } catch { toast.error("Couldn’t save the email preference. Try again."); }
+                finally { setSavingDigest(false); }
               }}
             />
           </Row>

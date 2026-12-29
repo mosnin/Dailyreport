@@ -42,18 +42,18 @@ function Journal({ report, date, demo, saved }: { report:Item; date:Date; demo:b
       <h2><NotebookPen />Daily report</h2>
       {!demo && <Link className="rq-icon" href="/calendar" aria-label="Report calendar" title="Report calendar"><CalendarDays /></Link>}
     </div>
-    <div className="rq-dates" aria-label="Reports from the past seven days">
+    <div className="rq-dates" role="group" aria-label="Reports from the past seven days">
       {days.map(day => {
         const description = format(day.value,"EEEE, MMMM d") + (day.submitted ? ", saved" : ", no report");
         const number = <>
-          <span>{format(day.value,"EEE")}</span>
+          <span>{format(day.value,"EEE")}</span>{" "}
           <b>{format(day.value,"d")}</b>
           {day.submitted ? <Check size={14} /> : <i />}
         </>;
         return demo
-          ? <span key={day.iso} aria-label={description} data-today={day.today} data-done={day.submitted}>{number}</span>
+          ? <span key={day.iso} role="img" aria-label={description} data-today={day.today} data-done={day.submitted}>{number}</span>
           : <Link key={day.iso} prefetch={false} href={day.today ? report.href : "/reports/daily?date=" + day.iso}
-              aria-label={description} aria-current={day.today ? "date" : undefined} title={description}
+              aria-label={format(day.value,"EEE d") + ", " + description} aria-current={day.today ? "date" : undefined} title={description}
               data-today={day.today} data-done={day.submitted}>{number}</Link>;
       })}
     </div>

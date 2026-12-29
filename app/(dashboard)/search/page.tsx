@@ -1,301 +1,231 @@
 "use client";
 
-import { MotionForm } from "@/components/ui/motion";
-
-import { Meter } from "@/components/charts/Meter";
-
-import { Input } from "@/components/ui/fields";
-import { Pressable } from "@/components/ui/button";
-import { useState, useRef } from "react";
+import Link from "next/link";
+import { useRef, useState } from "react";
+import { format, parseISO } from "date-fns";
+import { useConvexUser } from "@/hooks/useConvexUser";
+import { useFind } from "@/hooks/useFind";
 import { useAction } from "@/lib/report-hooks";
 import { api } from "@/convex/_generated/api";
-import { useConvexUser } from "@/hooks/useConvexUser";
-import { Search, BookOpen, NotepadText, Loader2 } from "@/components/icons";
-import { motion, AnimatePresence } from "motion/react";
-import { fadeUp } from "@/lib/motion";
-import { cn } from "@/lib/utils";
-import { format, parseISO } from "date-fns";
+import { collectText, type Hit } from "@/lib/find";
+import { kindIcon, kindLabel } from "@/components/workspace/find";
+import { Button, Pressable } from "@/components/ui/button";
+import { Form, Input } from "@/components/ui/fields";
+import { PageHeader } from "@/components/bento/PageHeader";
+import { ArrowUpRight, BookOpen, CalendarDays, Search, X } from "@/components/icons";
+import { Segments } from "@/components/ui/segments";
+import "./search.css";
 
-type SearchResult = {
-  _id: string;
-  type: "daily" | "weekly";
-  date?: string;
-  weekStartDate?: string;
-  responses: Record<string, unknown>;
-  score: number;
-};
+const sources = [
+  { value: "all", label: "All" },
+  { value: "reports", label: "Reports" },
+  { value: "study", label: "Study notes" },
+  { value: "learning", label: "Applied IQ" },
+] as const;
+type Source = (typeof sources)[number]["value"];
+const group = (hit: Hit): Source =>
+  hit.kind === "note" ? "study" : hit.kind === "page" || hit.kind === "evidence" ? "learning" : "reports";
 
-const SUGGESTED = [
-  "When was I most productive?",
-  "Times I felt drained or overwhelmed",
-  "What problems have I been solving?",
-  "Moments of progress on my goals",
-  "Who have I been spending time with?",
-];
-
-function extractPreview(responses: Record<string, unknown>): string {
-  const keys = [
-    "dayActivity",
-    "weekActivity",
-    "emotionalDrain",
-    "tomorrowPlan",
-    "nextWeekPlan",
-  ];
-  for (const key of keys) {
-    const val = responses[key];
-    if (typeof val === "string" && val.trim().length > 20) {
-      return val.trim().slice(0, 180);
-    }
-  }
-  const first = Object.values(responses).find(
-    (v) => typeof v === "string" && (v as string).trim().length > 10
+function Results({ hits }: { hits: Hit[] }) {
+  const [size, show] = useState(16);
+  return (
+    <>
+      <ul className="rq-matches">
+        {hits.slice(0, size).map((hit, i) => {
+          const Icon = kindIcon[hit.kind];
+          const date = hit.date ? format(parseISO(hit.date), "MMM d, yyyy") : "";
+          const report = hit.kind === "daily" || hit.kind === "weekly";
+          return (
+            <li key={i + hit.href}>
+              <Link href={hit.href} prefetch={false}>
+                <Icon size={19} />
+                <div>
+                  <small>
+                    {kindLabel[hit.kind]}
+                    {!report && date && " · " + date}
+                  </small>
+                  <h2>{report ? (hit.kind === "weekly" ? "Week of " : "") + date : hit.title}</h2>
+                  {hit.preview && <p>{hit.preview}</p>}
+                </div>
+                <ArrowUpRight size={16} />
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+      {hits.length > size && (
+        <Button variant="secondary" onClick={() => show((n) => n + 16)}>
+          Show more results
+        </Button>
+      )}
+    </>
   );
-  return typeof first === "string" ? first.trim().slice(0, 180) : "";
 }
 
-function formatDate(result: SearchResult): string {
-  try {
-    const d = result.date ?? result.weekStartDate;
-    if (!d) return "";
-    return format(
-      parseISO(d),
-      result.type === "weekly" ? "'Week of' MMM d, yyyy" : "EEEE, MMMM d, yyyy"
-    );
-  } catch {
-    return result.date ?? result.weekStartDate ?? "";
+function ByMeaning() {
+  const { convexUserId } = useConvexUser();
+  const semantic = useAction(api.ai.semanticSearch);
+  const [input, edit] = useState("");
+  const [busy, wait] = useState(false);
+  const [found, show] = useState<Hit[] | null>();
+  async function search() {
+    if (!input.trim() || !convexUserId || busy) return;
+    wait(true);
+    try {
+      const res = await semantic({ userId: convexUserId, query: input.trim() });
+      show(
+        res.flatMap((item) => {
+          if (!item) return [];
+          const day = item.date;
+          return [
+            {
+              kind: item.type,
+              title: kindLabel[item.type],
+              href: "/reports/" + item.type + "?date=" + encodeURIComponent(day),
+              date: day,
+              preview: collectText(item.responses).slice(0, 180),
+              weight: 0,
+            },
+          ];
+        }),
+      );
+    } catch {
+      show(null);
+    } finally {
+      wait(false);
+    }
   }
+  return (
+    <details className="rq-by-meaning">
+      <summary>Search reports by meaning with AI</summary>
+      <p>
+        Send your question to OpenAI to match reports indexed while automatic analysis was on. For other
+        entries, use keyword search above.
+      </p>
+      <Form
+        onSubmit={(e) => {
+          e.preventDefault();
+          void search();
+        }}
+      >
+        <Input
+          value={input}
+          onChange={(e) => {
+            edit(e.target.value);
+            show(undefined);
+          }}
+          aria-label="Question about your reports"
+          maxLength={500}
+          disabled={busy}
+          required
+          placeholder="When did I work on my thesis?"
+        />
+        <Button disabled={busy} type="submit">
+          {busy ? "Searching…" : "Search with AI"}
+        </Button>
+      </Form>
+      {found === null ? (
+        <p role="alert">Couldn’t search by meaning. Try a keyword above.</p>
+      ) : (
+        found && (found.length ? <Results hits={found} /> : <p role="status">No indexed reports matched.</p>)
+      )}
+    </details>
+  );
 }
 
 export default function SearchPage() {
-  const { convexUserId } = useConvexUser();
-  const [query, setQuery] = useState("");
-  const [results, setResults] = useState<SearchResult[] | null>(null);
-  const [searching, setSearching] = useState(false);
-  const [searchError, setSearchError] = useState<string | null>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
-  const semanticSearch = useAction(api.ai.semanticSearch);
-
-  async function handleSearch(e: React.FormEvent) {
-    e.preventDefault();
-    if (!convexUserId || !query.trim()) return;
-    setSearching(true);
-    setSearchError(null);
-    try {
-      const res = await semanticSearch({ userId: convexUserId, query });
-      setResults(res as SearchResult[]);
-    } catch (err) {
-      setSearchError(
-        err instanceof Error ? err.message : "Search failed. Please try again."
-      );
-      setResults(null);
-    } finally {
-      setSearching(false);
-    }
-  }
-
-  function handleSuggestion(suggestion: string) {
-    setQuery(suggestion);
-    inputRef.current?.focus();
-    // Trigger search immediately
-    if (!convexUserId) return;
-    setSearching(true);
-    setSearchError(null);
-    semanticSearch({ userId: convexUserId, query: suggestion })
-      .then((res) => setResults(res as SearchResult[]))
-      .catch((err) => {
-        setSearchError(
-          err instanceof Error ? err.message : "Search failed. Please try again."
-        );
-        setResults(null);
-      })
-      .finally(() => setSearching(false));
-  }
-
-  const showInitialEmpty = results === null && !searching;
-  const showNoResults = results !== null && results.length === 0 && !searching;
+  const { account } = useConvexUser();
+  const [text, edit] = useState("");
+  const field = useRef<HTMLInputElement>(null);
+  const [source, setSource] = useState<Source>("all");
+  const { response, pending, retry } = useFind(account?.id, text);
+  const query = text.trim();
+  const hits = (response?.hits ?? []).filter((hit) => source === "all" || group(hit) === source);
 
   return (
-    <div className="max-w-2xl space-y-10">
-      {/* Header */}
-      <motion.div {...fadeUp(0)} className="space-y-1.5">
-        <p className="text-[11px] uppercase tracking-widest text-muted-foreground/60">
-          Search
-        </p>
-        <h1 className="font-heading text-[2rem] leading-tight">
-          What are you looking for?
-        </h1>
-        <p className="text-sm text-muted-foreground">
-          Every entry is here. Ask in plain language.
-        </p>
-      </motion.div>
-
-      {/* Search bar */}
-      <MotionForm {...fadeUp(0.06)} onSubmit={handleSearch}>
-        <div className="flex items-center gap-3 rounded-2xl border border-border bg-card shadow-sm px-5 py-4">
-          <Search className="w-4 h-4 shrink-0 text-muted-foreground/40" />
-          <Input
-            ref={inputRef}
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Ask anything about your past…"
-            className="flex-1 bg-transparent text-base placeholder:text-muted-foreground/40 focus:outline-none"
-          />
-          {searching && (
-            <Loader2 className="w-4 h-4 shrink-0 text-muted-foreground/40 animate-spin" />
+    <div className="rq-lookup">
+      <PageHeader title="Search" />
+      <div className="rq-find">
+        <Search size={20} />
+        <Input
+          ref={field}
+          autoComplete="off"
+          type="search"
+          aria-label="Search reports, notes and pages"
+          maxLength={160}
+          value={text}
+          placeholder="Search reports, notes and pages"
+          onChange={(e) => {
+            edit(e.target.value);
+            setSource("all");
+          }}
+        />
+        {text && (
+          <Pressable
+            type="button"
+            aria-label="Clear search"
+            onClick={() => {
+              edit("");
+              field.current?.focus();
+            }}
+          >
+            <X size={18} />
+          </Pressable>
+        )}
+      </div>
+      {!query ? (
+        <nav className="rq-browse" aria-label="Browse by">
+          <Link href="/calendar">
+            <CalendarDays />
+            Report calendar
+            <ArrowUpRight />
+          </Link>
+          <Link href="/learn#pages">
+            <BookOpen />
+            Learning pages
+            <ArrowUpRight />
+          </Link>
+        </nav>
+      ) : (
+        <>
+          <Segments value={source} onChange={setSource} label="Filter results" options={sources} />
+          {pending ? (
+            <p role="status">Searching…</p>
+          ) : response ? (
+            <>
+              {(!response.records || !response.learning) && (
+                <div className="rq-review-choice">
+                  <p role="status">
+                    {!response.records ? "Reports and study notes" : "Applied IQ pages and evidence"} couldn’t
+                    load.
+                  </p>
+                  <Button onClick={retry} variant="secondary">
+                    Try again
+                  </Button>
+                </div>
+              )}
+              <p role="status">
+                {hits.length
+                  ? hits.length +
+                    (hits.length === 1 ? " result" : " results") +
+                    (response.total > response.hits.length ? " shown · Narrow your search for more." : "")
+                  : source === "all"
+                    ? "No matches. Try a shorter phrase or a date."
+                    : "No matches here. Try All."}
+              </p>
+              <Results hits={hits} key={query + source} />
+            </>
+          ) : (
+            response === null && (
+              <div className="rq-review-choice">
+                <p role="alert">Couldn’t search your workspace.</p>
+                <Button onClick={retry}>Try again</Button>
+              </div>
+            )
           )}
-        </div>
-        {/* Hidden submit for Enter key */}
-        <Pressable type="submit" className="sr-only">Search</Pressable>
-      </MotionForm>
-
-      {/* Error */}
-      {searchError && (
-        <motion.p {...fadeUp(0)} className="text-sm text-destructive">
-          {searchError}
-        </motion.p>
+        </>
       )}
-
-      {/* Suggested queries - shown only when no results and not loading */}
-      <AnimatePresence>
-        {showInitialEmpty && !searching && (
-          <motion.div
-            key="suggestions"
-            initial={{ opacity: 0, y: 6 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -4 }}
-            transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
-            className="space-y-3"
-          >
-            <p className="text-[11px] uppercase tracking-widest text-muted-foreground/50">
-              Try asking
-            </p>
-            <div className="flex flex-wrap gap-2">
-              {SUGGESTED.map((s) => (
-                <Pressable
-                  key={s}
-                  type="button"
-                  onClick={() => handleSuggestion(s)}
-                  className="rounded-full border border-border/50 px-3 py-1.5 text-sm text-muted-foreground hover:text-foreground hover:border-border transition-colors cursor-pointer"
-                >
-                  {s}
-                </Pressable>
-              ))}
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* Initial empty state */}
-      <AnimatePresence>
-        {showInitialEmpty && (
-          <motion.div
-            key="initial-empty"
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
-            className="flex flex-col items-center gap-4 py-16 text-center"
-          >
-            <BookOpen className="w-8 h-8 text-muted-foreground/20" />
-            <p className="font-heading italic text-xl text-muted-foreground/30">
-              Your journal is waiting to be found.
-            </p>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* No-results state */}
-      <AnimatePresence>
-        {showNoResults && (
-          <motion.div
-            key="no-results"
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
-            className="flex flex-col items-center gap-2 py-16 text-center"
-          >
-            <p className="font-heading italic text-lg text-muted-foreground/50">
-              Nothing surfaced.
-            </p>
-            <p className="text-sm text-muted-foreground/40">
-              Try different words or phrases.
-            </p>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* Results */}
-      <AnimatePresence mode="wait">
-        {results !== null && results.length > 0 && (
-          <motion.div
-            key="results"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.2 }}
-          >
-            {results.map((r, index) => {
-              const preview = extractPreview(r.responses);
-              const dateLabel = formatDate(r);
-              const Icon = r.type === "daily" ? NotepadText : BookOpen;
-              const typeLabel = r.type === "daily" ? "Daily" : "Weekly Review";
-              // Score bar width - score is 0 to 1 (higher is more relevant)
-              const barWidth = Math.max(8, Math.round(r.score * 100));
-
-              return (
-                <motion.div
-                  key={r._id}
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{
-                    duration: 0.45,
-                    ease: [0.16, 1, 0.3, 1],
-                    delay: index * 0.06,
-                  }}
-                  className={cn(
-                    "py-5 space-y-2",
-                    index > 0 && "border-t border-border/40"
-                  )}
-                >
-                  {/* Meta row */}
-                  <div className="flex items-center gap-2">
-                    <Icon className="w-3.5 h-3.5 text-muted-foreground/40 shrink-0" />
-                    <span className="text-[10px] uppercase tracking-wider text-muted-foreground/50">
-                      {typeLabel}
-                    </span>
-                    {dateLabel && (
-                      <>
-                        <span className="text-muted-foreground/30 text-[10px]">
-                          ·
-                        </span>
-                        <span className="text-[10px] text-muted-foreground/50">
-                          {dateLabel}
-                        </span>
-                      </>
-                    )}
-                  </div>
-
-                  {/* Preview text */}
-                  {preview && (
-                    <p className="text-sm text-foreground/80 leading-relaxed line-clamp-3">
-                      {preview}
-                    </p>
-                  )}
-
-                  {/* Relevance bar */}
-                  <div className="flex items-center gap-2 pt-1">
-                    <Meter value={barWidth} label="Relevance" className="flex-1" height={3} />
-                    <span className="text-[10px] text-muted-foreground/30 tabular-nums shrink-0">
-                      {Math.round(r.score * 100)}%
-                    </span>
-                  </div>
-                </motion.div>
-              );
-            })}
-          </motion.div>
-        )}
-      </AnimatePresence>
+      <ByMeaning key={account?.id} />
     </div>
   );
 }

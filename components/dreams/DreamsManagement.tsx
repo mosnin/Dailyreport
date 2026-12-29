@@ -180,7 +180,7 @@ function DreamCategoryCard({
 
       <div className="space-y-0.5 min-h-[20px]">
         {dreams.length === 0 && !adding && (
-          <p className="text-xs text-muted-foreground/60 italic">No {meta.label.toLowerCase()} dreams yet.</p>
+          <p className="text-xs text-muted-foreground italic">No {meta.label.toLowerCase()} dreams yet.</p>
         )}
         <AnimatePresence mode="popLayout">
           {dreams.map((d) => (
@@ -205,7 +205,7 @@ function DreamCategoryCard({
             onKeyDown={(e) => { if (e.key === "Escape") { setAdding(false); setNewTitle(""); } }}
             placeholder={meta.placeholder}
             className={cn(
-              "flex-1 text-sm bg-transparent border-b border-primary focus:outline-none pb-1 placeholder:text-muted-foreground/50",
+              "flex-1 text-sm bg-transparent border-b border-primary focus:outline-none pb-1 placeholder:text-muted-foreground",
               meta.ring
             )}
           />

@@ -160,6 +160,11 @@ export const getLatestInsight = query({
   },
 });
 
+export const backgroundEnabled = internalQuery({
+  args: { userId:v.id("users") },
+  handler: async (ctx,{userId}) => (await ctx.db.get("users",userId))?.automaticAI === true,
+});
+
 export const getUserStyles = internalQuery({
   args: { userId: v.id("users") },
   handler: async (ctx, args) => {

@@ -1,7 +1,8 @@
 "use client";
 
+import { Confirm } from "@/components/ui/confirm";
 import { Pressable } from "@/components/ui/button";
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useQuery, useAction } from "@/lib/report-hooks";
 import { api } from "@/convex/_generated/api";
 import { useConvexUser } from "@/hooks/useConvexUser";
@@ -77,7 +78,7 @@ function StoryCard({
             </div>
             <p className="font-medium text-sm leading-snug">{story.title}</p>
           </div>
-          <span className="text-xs text-muted-foreground/50 shrink-0">{expanded ? "Hide" : "Read"}</span>
+          <span className="text-xs text-muted-foreground shrink-0">{expanded ? "Hide" : "Read"}</span>
         </div>
       </Pressable>
 
@@ -144,41 +145,15 @@ export default function InspirationPage() {
   const [generating, setGenerating] = useState(false);
   const [stories, setStories] = useState<{ title: string; principle: string; story: string }[] | null>(null);
 
-  // Auto-generate on first load if not yet generated today
-  useEffect(() => {
-    if (existing === undefined || generating) return;
-    if (existing !== null) {
-      setStories(existing.stories);
-      return;
-    }
-    if (!convexUserId) return;
-
-    let cancelled = false;
-    setGenerating(true);
-    generateInspirations({ userId: convexUserId, force: false })
-      .then((result) => {
-        if (!cancelled && Array.isArray(result)) setStories(result);
-      })
-      .catch(() => {
-        if (!cancelled) toast.error("Couldn't generate stories. Please try again.");
-      })
-      .finally(() => {
-        if (!cancelled) setGenerating(false);
-      });
-
-    return () => { cancelled = true; };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [existing === undefined, convexUserId]);
-
   async function handleRegenerate() {
     if (!convexUserId || generating) return;
     setGenerating(true);
     try {
-      const result = await generateInspirations({ userId: convexUserId, force: true });
+      const result = await generateInspirations({ userId: convexUserId, force: !!existing, date:today });
       if (Array.isArray(result) && result.length > 0) {
         setStories(result);
-        toast.success("New stories generated.");
-      }
+        toast.success("Stories saved.");
+      } else { toast.error("Couldn’t create stories. Try again later."); }
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Generation failed.";
       toast.error(msg.includes("Daily limit") ? msg : "Generation failed. Try again later.");
@@ -187,7 +162,7 @@ export default function InspirationPage() {
     }
   }
 
-  if (isLoading || !convexUserId) {
+  if (isLoading || !convexUserId || existing === undefined) {
     return (
       <div className="max-w-xl space-y-4">
         <Skeleton className="h-8 w-52" />
@@ -205,26 +180,25 @@ export default function InspirationPage() {
       {/* Header */}
       <PageHeader
         eyebrow="Practice"
-        title="Today's Coaching"
-        action={
-          <Pressable
-            onClick={handleRegenerate}
-            disabled={generating}
-            className={cn(
-              "shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-border text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-accent transition-colors",
-              generating && "opacity-50 cursor-not-allowed"
-            )}
-          >
-            {generating ? "Generating..." : "Regenerate"}
-          </Pressable>
-        }
+        title="Inspiration"
+        subtitle="Short stories for today’s practice."
       />
+      <div className="rq-review-choice">
+        <p>Share recent activity, energy notes, goals and problems with OpenAI to create stories for today.</p>
+        {displayStories?.length ? <Confirm title="Replace today’s stories?"
+          detail="You’ll get a new set for today. You won’t be able to reopen the current set."
+          action="Replace stories" disabled={generating} onConfirm={handleRegenerate} className="rq-text-link">
+          {generating ? "Creating…" : "Replace stories"}
+        </Confirm> : <Pressable onClick={handleRegenerate} disabled={generating} className="rq-primary-link">
+          {generating ? "Creating…" : "Create stories"}
+        </Pressable>}
+      </div>
 
       {/* Content */}
       {showSkeletons ? (
         <>
           <div className="text-sm text-muted-foreground animate-pulse text-center py-2">
-            Crafting your wisdom stories...
+            Creating stories…
           </div>
           {[0, 1, 2, 3, 4].map((i) => <StorySkeleton key={i} index={i} />)}
         </>
@@ -255,12 +229,6 @@ export default function InspirationPage() {
           <div>
             <p className="font-semibold">No stories yet</p>
           </div>
-          <Pressable
-            onClick={handleRegenerate}
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary text-primary-foreground text-sm font-medium hover:bg-primary/90 transition-colors"
-          >
-            Generate stories
-          </Pressable>
         </motion.div>
       ) : null}
     </div>

@@ -2,7 +2,8 @@
 
 import { Meter } from "@/components/charts/Meter";
 
-import { Pressable } from "@/components/ui/button";
+import { Confirm } from "@/components/ui/confirm";
+import { Button, Pressable } from "@/components/ui/button";
 import { ScoreRing } from "@/components/bento/ScoreRing";
 
 import { useEffect, useRef, useState } from "react";
@@ -97,83 +98,74 @@ export function DreamsClient({ userId }: { userId: Id<"users"> }) {
   const [generating, setGenerating] = useState(false);
   const [genError, setGenError] = useState<string | null>(null);
   const [activeIdx, setActiveIdx] = useState<number | null>(null);
-  const [phase, setPhase] = useState<"ready" | "timing" | "done">("ready");
+  const [phase, setPhase] = useState<"ready" | "timing" | "saving" | "done" | "retry">("ready");
   const [seconds, setSeconds] = useState(60);
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const session = useRef(0);
+  const revision = useRef(0);
+  const saving = useRef(false);
 
-  // Auto-generate on first load if no record exists
-  useEffect(() => {
-    if (viz === null && !generating) {
-      setGenerating(true);
-      generateVisualizations({ userId, date: todayStr, force: false })
-        .catch((err) => setGenError(err instanceof Error ? err.message : "Generation failed"))
-        .finally(() => setGenerating(false));
-    }
-  }, [viz]); // eslint-disable-line react-hooks/exhaustive-deps
+  function clearTimer() {
+    if (intervalRef.current) clearInterval(intervalRef.current);
+    intervalRef.current = null;
+  }
+  useEffect(() => () => { clearTimer(); }, []);
 
-  // Mark complete when phase reaches "done"
-  useEffect(() => {
-    if (phase === "done" && viz && activeIdx !== null) {
-      markCompleted({ vizId: viz._id, index: activeIdx }).catch(console.error);
-    }
-  }, [phase]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  function openVisualization(idx: number) {
+  function openVisualization(idx:number) {
+    clearTimer();
+    session.current++;
+    revision.current = viz?.generatedAt ?? 0;
+    saving.current = false;
     setActiveIdx(idx);
     setPhase("ready");
     setSeconds(60);
   }
-
+  async function finish() {
+    if (!viz || activeIdx == null || saving.current) return;
+    const id = session.current;
+    saving.current = true;
+    clearTimer();
+    setPhase("saving");
+    try {
+      await markCompleted({vizId:viz._id, index:activeIdx, generatedAt:revision.current});
+      if (id === session.current) setPhase("done");
+    } catch {
+      if (id === session.current) setPhase("retry");
+    } finally { if (id === session.current) saving.current = false; }
+  }
   function startTimer() {
+    if (intervalRef.current) return;
+    const end = Date.now()+60_000;
     setPhase("timing");
     setSeconds(60);
     intervalRef.current = setInterval(() => {
-      setSeconds((s) => {
-        if (s <= 1) {
-          clearInterval(intervalRef.current!);
-          intervalRef.current = null;
-          setPhase("done");
-          return 0;
-        }
-        return s - 1;
-      });
-    }, 1000);
+      const left = Math.max(0,Math.ceil((end-Date.now())/1000));
+      setSeconds(left);
+      if (left === 0) void finish();
+    },250);
   }
-
-  function skipTimer() {
-    if (intervalRef.current) {
-      clearInterval(intervalRef.current);
-      intervalRef.current = null;
-    }
-    setPhase("done");
-  }
-
   function closeDialog() {
-    if (intervalRef.current) {
-      clearInterval(intervalRef.current);
-      intervalRef.current = null;
-    }
+    session.current++;
+    clearTimer();
     setPhase("ready");
     setSeconds(60);
     setActiveIdx(null);
   }
-
   async function handleRegenerate() {
+    if (generating) return;
     setGenerating(true);
     setGenError(null);
     try {
-      await generateVisualizations({ userId, date: todayStr, force: true });
-    } catch (err) {
-      setGenError(err instanceof Error ? err.message : "Regeneration failed");
-    } finally {
-      setGenerating(false);
-    }
+      await generateVisualizations({userId, date:todayStr, force:!!viz});
+    } catch {
+      setGenError("Couldn’t create visualizations. Your goals are still here. Try again later.");
+    } finally { setGenerating(false); }
   }
 
   const scenarios = viz?.scenarios ?? [];
   const completedSet = new Set(viz?.completedIndexes ?? []);
   const completedCount = completedSet.size;
-  const totalCount = scenarios.length || 10;
+  const totalCount = scenarios.length;
   const allDone = scenarios.length > 0 && completedCount >= scenarios.length;
 
   const activeScenario = activeIdx !== null ? scenarios[activeIdx] : null;
@@ -189,7 +181,7 @@ export function DreamsClient({ userId }: { userId: Id<"users"> }) {
           <PageHeader eyebrow="Practice" title="Today's Visualizations" />
           <div className="flex flex-col items-center justify-center py-16 gap-4">
             <p className="text-sm text-muted-foreground">
-              Generating your visualizations...
+              {generating ? "Creating visualizations…" : "Loading your practice…"}
             </p>
           </div>
         </div>
@@ -224,19 +216,19 @@ export function DreamsClient({ userId }: { userId: Id<"users"> }) {
             >
               Style →
             </Link>
-            <Pressable
-              onClick={handleRegenerate}
-              disabled={generating}
-              className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border border-neutral-200 dark:border-white/10 text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white hover:bg-neutral-50 dark:hover:bg-white/5 transition-colors disabled:opacity-50"
-            >
-              Regenerate
-            </Pressable>
           </div>
         }
       />
 
-      {/* ── Progress ── */}
-      <div className="mb-8">
+      <div className="rq-review-choice mb-6">
+        <p>Share your goals, open problems and visualization preferences with OpenAI to create scenes for practice.</p>
+        {scenarios.length ? <Confirm title="Replace today’s scenes?"
+          detail="This removes today’s scenes and resets their completions. Your goals and other days stay unchanged."
+          action="Replace scenes" onConfirm={handleRegenerate} disabled={generating} className="rq-text-link">
+          {generating ? "Creating…" : "Replace scenes"}
+        </Confirm> : <Button disabled={generating} onClick={handleRegenerate}>Create scenes</Button>}
+      </div>
+      {totalCount>0 && <div className="mb-8">
         <div className="flex items-center justify-between mb-2">
           <span className="text-xs font-medium text-neutral-500 dark:text-neutral-400">
             <span className="numeral">{completedCount}</span> of <span className="numeral">{totalCount}</span> visualized
@@ -247,8 +239,8 @@ export function DreamsClient({ userId }: { userId: Id<"users"> }) {
             </span>
           )}
         </div>
-        <Meter value={completedCount} max={totalCount} label="Dreams completed" />
-      </div>
+        <Meter value={completedCount} max={totalCount} label="Visualizations completed" />
+      </div>}
 
       {genError && (
         <p className="text-sm text-destructive mb-6">{genError}</p>
@@ -258,7 +250,7 @@ export function DreamsClient({ userId }: { userId: Id<"users"> }) {
       {allDone && (
         <div className="mb-8 rounded-2xl border border-primary dark:border-neutral-500/50 bg-neutral-900 dark:bg-neutral-950/20 p-6 text-center">
           <p className="font-semibold text-primary dark:text-primary">
-            All 10 visualizations complete.
+            All {totalCount} visualizations complete.
           </p>
           <p className="text-sm text-primary dark:text-primary mt-1">
             Come back tomorrow for a fresh set.
@@ -282,15 +274,15 @@ export function DreamsClient({ userId }: { userId: Id<"users"> }) {
         </div>
       ) : (
         !generating && (
-          <div className="text-center py-16 text-neutral-400 dark:text-neutral-600">
-            <p className="text-sm">No visualizations generated yet.</p>
+          <div className="text-center py-16 text-neutral-400 dark:text-neutral-400">
+            <p className="text-sm">Your scenes will appear here.</p>
           </div>
         )
       )}
 
       {/* ── Visualization dialog ── */}
       <Dialog open={activeIdx !== null} onOpenChange={(open) => !open && closeDialog()}>
-        <DialogContent className="max-w-md gap-0 p-0 overflow-hidden">
+        <DialogContent className="max-w-md max-h-[88dvh] gap-0 p-0 sm:p-0 overflow-y-auto">
           <DialogTitle className="sr-only">
             {activeScenario?.title ?? "Visualization"}
           </DialogTitle>
@@ -339,15 +331,19 @@ export function DreamsClient({ userId }: { userId: Id<"users"> }) {
                       Close your eyes. Breathe slowly. See it clearly.
                     </p>
                     <Pressable
-                      onClick={skipTimer}
+                      onClick={finish}
                       className="text-xs text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-300 transition-colors"
                     >
-                      Skip timer
+                      Finish early and save
                     </Pressable>
                   </div>
                 )}
 
-                {/* Phase: done */}
+                {phase === "saving" && <p role="status">Saving…</p>}
+                {phase === "retry" && <div role="alert" className="grid gap-3">
+                  <p>Couldn’t save your practice. Retry or reopen today’s scenes.</p>
+                  <Button onClick={finish}>Try again</Button>
+                </div>}
                 {phase === "done" && (
                   <div className="flex flex-col items-center gap-4 pt-2">
                     <p className="text-sm font-medium text-neutral-700 dark:text-neutral-300">
@@ -364,8 +360,7 @@ export function DreamsClient({ userId }: { userId: Id<"users"> }) {
                         <Pressable
                           onClick={() => {
                             const nextIdx = activeIdx + 1;
-                            closeDialog();
-                            setTimeout(() => openVisualization(nextIdx), 50);
+                            openVisualization(nextIdx);
                           }}
                           className="flex items-center gap-1.5 px-4 py-2 rounded-full bg-primary hover:bg-white text-primary-foreground text-sm font-medium transition-colors"
                         >

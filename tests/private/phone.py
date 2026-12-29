@@ -75,8 +75,9 @@ with sync_playwright() as driver:
     expect(page.locator(".saveReceipt details")).not_to_have_attribute("open", "")
     assert "ai:generateSubmitCallback" not in actions and "ai:analyzeGoalHealth" not in actions
     print(engine, "registered and saved without mail or automatic coaching", flush=True)
-    page.get_by_label("Calendar", exact=True).first.tap()
-    chosen = button(day + " · submitted")
+    button("Open navigation").tap()
+    page.get_by_role("link", name="Calendar", exact=True).tap()
+    chosen = page.locator(f'button[data-date="{day}"][aria-label$=" · submitted"]')
     expect(chosen).to_have_attribute("aria-pressed", "true", timeout=20000)
     chosen.tap()
     expect(chosen).to_have_attribute("aria-pressed", "true")

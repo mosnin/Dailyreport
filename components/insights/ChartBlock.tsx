@@ -2,18 +2,8 @@
 
 import { CategoryChart, LineTrend, PieBreakdown, RadarComparison } from "@/components/charts/Charts";
 
-export type ChartSpec = {
-  type: "bar" | "line" | "pie" | "radar";
-  title: string;
-  description?: string;
-  data: Record<string, unknown>[];
-  xKey?: string;
-  dataKeys?: string[];
-  nameKey?: string;
-  valueKey?: string;
-  radarKeys?: string[];
-  radarNameKey?: string;
-};
+import type { ChartSpec } from "@/lib/insight-answer";
+export type { ChartSpec } from "@/lib/insight-answer";
 
 function Breakdown({ chart }: { chart: ChartSpec }) {
   const { title, data, xKey, dataKeys, nameKey, valueKey, radarKeys, radarNameKey } = chart;

@@ -290,3 +290,81 @@ describe("Progress across Reports and Applied IQ", () => {
     expect(learningProgress({events:events.slice(0,3)},"UTC",now).demonstrated).toEqual(0);
   });
 });
+
+describe("Optional reviews", () => {
+  it("keeps daily and weekly saves private unless their owner opts in", async () => {
+    const {owner,other,userId,store} = await fixture();
+    const daily = {userId,date,responses:{...entry,emotionalDrain:"A walk helped."}};
+    const weekly = {userId,weekStartDate:"2026-09-14",responses:{notes:"Fieldwork"}};
+    const jobs = () => store.run(ctx=>ctx.db.system.query("_scheduled_functions").collect());
+    await owner.mutation(api.reports.submitDaily,daily);
+    await owner.mutation(api.reports.submitWeekly,weekly);
+    expect(await jobs()).toHaveLength(0);
+    expect(await owner.query(api.reports.energyEntries,{userId})).toEqual([{date,note:"A walk helped."}]);
+    await expect(other.query(api.reports.energyEntries,{userId})).rejects.toThrow();
+    await expect(other.mutation(api.users.updateAnalysis,{userId,enabled:true})).rejects.toThrow();
+    expect(await store.query(internal.aiInternal.backgroundEnabled,{userId})).toBe(false);
+    await owner.mutation(api.users.updateAnalysis,{userId,enabled:true});
+    expect(await store.query(internal.aiInternal.backgroundEnabled,{userId})).toBe(true);
+    await owner.mutation(api.reports.submitDaily,daily);
+    await owner.mutation(api.reports.submitWeekly,weekly);
+    expect(await jobs()).toHaveLength(4);
+    await owner.mutation(api.users.updateAnalysis,{userId,enabled:false});
+    await owner.mutation(api.reports.submitDaily,daily);
+    expect(await jobs()).toHaveLength(4);
+    expect(await store.query(internal.aiInternal.backgroundEnabled,{userId})).toBe(false);
+  });
+
+  it("rejects an invalid or replaced practice before it can add to a streak",async()=>{
+    const {owner,userId,store} = await fixture();
+    const vizId=await store.run(ctx=>ctx.db.insert("visualizations",{userId,date,scenarios:[{title:"Scene",description:"Practice"}],
+      completedIndexes:[],generatedAt:100}));
+    const mark=(index,generatedAt=100)=>owner.mutation(api.visualizations.markCompleted,{vizId,index,generatedAt});
+    await expect(mark(1)).rejects.toThrow();
+    await expect(mark(-1)).rejects.toThrow();
+    await expect(mark(0,99)).rejects.toThrow();
+    expect((await owner.query(api.analytics.activity,{userId,through:date})).days).toEqual([]);
+    await mark(0);
+    await mark(0);
+    expect((await owner.query(api.visualizations.getForDate,{userId,date})).completedIndexes).toEqual([0]);
+  });
+});
+
+describe("Workspace search", () => {
+  it("includes old notes and reviews, excludes other accounts, and verifies the selected session", async () => {
+    const { owner, userId, other, peerId } = await fixture();
+    await owner.mutation(api.reports.submitDaily,{userId,date,responses:entry});
+    await owner.mutation(api.reports.submitWeekly,{userId,weekStartDate:"2026-09-14",responses:{notes:"Controller gains"}});
+    await other.mutation(api.reports.submitDaily,{userId:peerId,date,responses:entry});
+    const id=await owner.mutation(api.education.log,{
+      userId, date:"2018-01-01", skill:"Controller course", whatLearned:"Overshoot", minutes:12,
+    });
+    const args={userId,through:date,text:"controller",first:true};
+    const result=await owner.query(api.reports.findEntries,args);
+    expect(result.hits.map(r=>r.kind)).toEqual(["daily","weekly"]);
+    expect(result.previous).toBe("2018-01-01");
+    const history=await owner.query(api.reports.findEntries,{...args,through:result.previous,first:false});
+    expect(history.hits[0]).toMatchObject({kind:"note",title:"Controller course",href:"/reports/education?entry="+id});
+    expect(history.previous).toBeNull();
+    expect(await owner.query(api.education.session,{userId,entry:id})).toMatchObject({whatLearned:"Overshoot"});
+    expect(await owner.query(api.education.session,{userId,entry:"invalid"})).toBeNull();
+    expect(await other.query(api.education.session,{userId:peerId,entry:id})).toBeNull();
+    await expect(other.query(api.education.session,{userId,entry:id})).rejects.toThrow();
+    await expect(other.query(api.reports.findEntries,args)).rejects.toThrow();
+  });
+  it("searches the current revision and omits rejected evidence", async()=>{
+    const {searchKnowledge}=await import("../lib/knowledge-search");
+    const events=[
+      {kind:"add",data:{nodes:[{id:"n",title:"Old title",context:"Limits"}]}},
+      {kind:"edit",data:{id:"n",changes:{title:"Sequences"}}},
+      {kind:"assess",id:"a",at:1,data:{node:"n",task:"Explain",evidence:"An unsupported claim"}},
+      {kind:"assess",id:"b",at:2,data:{node:"n",task:"Explain",evidence:"An independent proof"}},
+      {kind:"review",data:{attempt:"a",decision:"reject"}},
+    ];
+    const match=q=>searchKnowledge({events},q,"UTC");
+    expect(match("claim")).toEqual([]);
+    expect(match("old title")).toEqual([]);
+    expect(match("independent")[0]).toMatchObject({kind:"evidence",title:"Sequences",href:"/learn?topic=n#pages"});
+    expect(match("limits")[0]).toMatchObject({kind:"page",title:"Sequences"});
+  });
+});

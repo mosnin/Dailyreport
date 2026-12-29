@@ -7,12 +7,15 @@ import { DialogTitle } from "@/components/ui/dialog";
 import { Pressable } from "@/components/ui/button";
 import { LayoutGrid, Library, Search, X } from "@/components/icons";
 import { useConvexUser } from "@/hooks/useConvexUser";
+import { useFind } from "@/hooks/useFind";
+import { kindIcon, kindLabel } from "@/components/workspace/find";
+import { format, parseISO } from "date-fns";
 import { useLearningFields } from "@/hooks/useLearningFields";
 import { useQuery } from "@/lib/report-hooks";
 import { api } from "@/convex/_generated/api";
 import { LEARNING, NAV, UTILITIES, type NavItem } from "@/lib/nav";
 
-type Result = NavItem & { group: string };
+type Result = NavItem & { group: string; preview?:string };
 const destinations: Result[] = [
   ...NAV.flatMap(s => s.items.map(i => ({ ...i, group: s.label }))),
   ...LEARNING.flatMap(s => s.items.filter(i => i.href.startsWith("/learn")).map(i => ({ ...i, group:"Applied IQ" }))),
@@ -25,6 +28,7 @@ export function CommandPalette() {
   const [query, setQuery] = useState("");
   const list = useRef<HTMLDivElement>(null);
   const { account, convexUserId } = useConvexUser();
+  const { response, pending } = useFind(open && query.trim().length >= 2 ? account?.id : undefined, query, 360);
   const fields = useLearningFields(open ? account?.id : undefined);
   const overview = useQuery(
     api.trackers.getOverview,
@@ -38,11 +42,24 @@ export function CommandPalette() {
       ...(fields || []).map(f => ({ label:f.title, href:"/learn?field=" + encodeURIComponent(f.id) + "#pages",
         group:"Curriculum", keywords:"learn applied iq", icon:Library })),
     ];
-    return items.filter(i => {
+    const options = items.filter(i => {
       const text = [i.group,i.label,i.keywords,i.href].join(" ").toLowerCase();
       return terms.every(t => text.includes(t));
     }).sort((a,b) => Number(b.label.toLowerCase().startsWith(terms[0])) - Number(a.label.toLowerCase().startsWith(terms[0])));
-  }, [overview, fields, query]);
+    const used = new Set(options.map(o=>o.href));
+    for (const hit of response?.hits || []) {
+      if (used.has(hit.href)) continue;
+      used.add(hit.href);
+      const when = hit.date ? format(parseISO(hit.date),"MMM d, yyyy") : "";
+      const label = hit.kind==="daily" ? when : hit.kind==="weekly" ? "Week of "+when : hit.title;
+      options.push({href:hit.href,label,icon:kindIcon[hit.kind],group:kindLabel[hit.kind],preview:hit.preview});
+      if (options.length >= 28) break;
+    }
+    if (response && (response.total>options.length || !response.learning || !response.records) && !used.has("/search")) {
+      options.push({href:"/search",label:"Search workspace",icon:Search,group:"Filters"});
+    }
+    return options;
+  }, [overview, fields, query, response]);
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -76,11 +93,9 @@ export function CommandPalette() {
   return (
     <Palette.Root<Result> open={open} onOpenChange={setOpen} items={results}
       onOpenChangeComplete={active => { if (!active) setQuery(""); }}
-      value={query} onValueChange={setQuery} itemToStringValue={item => item.label}
-      getSelectableItems={items => items}
-      onSelect={(item, { newTab }) => go(item, newTab)}>
+      value={query} onValueChange={setQuery} itemToStringValue={item => item.label}>
       <DialogTitle className="sr-only">Search Reports and Applied IQ</DialogTitle>
-      <Palette.Input placeholder="Find pages, trackers and curricula" aria-label="Find pages, trackers and curricula"
+      <Palette.Input maxLength={160} autoComplete="off" placeholder="Search your workspace" aria-label="Search your workspace"
         onKeyDown={event => {
           if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
           event.preventDefault();
@@ -92,10 +107,12 @@ export function CommandPalette() {
       <Palette.List className="rq-palette" ref={list}>
         {results.map((item,index) => (
           <Palette.Item key={item.href} value={item} className="rq-choice" onClick={() => go(item)}>
-            <item.icon /><span data-index={index} className="truncate">{item.label}</span><small>{item.group}</small>
+            <item.icon /><span data-index={index} className="min-w-0"><span className="block truncate">{item.label}</span>
+              {item.preview && <span className="block truncate text-xs text-muted-foreground">{item.preview}</span>}</span><small>{item.group}</small>
           </Palette.Item>
         ))}
-        <Palette.Empty>No results. Try a shorter name.</Palette.Empty>
+        <Palette.Empty>{pending ? "Searching…" : response === null ? "Couldn’t load your entries. Try again." :
+          response && (!response.learning || !response.records) ? "Some results couldn’t load." : "No matches. Try a shorter phrase."}</Palette.Empty>
       </Palette.List>
     </Palette.Root>
   );

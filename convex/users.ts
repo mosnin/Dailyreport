@@ -304,6 +304,14 @@ export const updateProfile = mutation({
   },
 });
 
+export const updateAnalysis = mutation({
+  args: { userId:v.id("users"), enabled:v.boolean() },
+  handler: async (ctx, {userId, enabled}) => {
+    await requireOwner(ctx,userId);
+    await ctx.db.patch("users",userId,{automaticAI:enabled});
+  },
+});
+
 export const updateEmailOptOut = mutation({
   args: { userId: v.id("users"), optOut: v.boolean() },
   handler: async (ctx, args) => {

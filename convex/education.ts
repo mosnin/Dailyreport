@@ -133,3 +133,14 @@ export const reviseNote = mutation({
     await ctx.db.patch("educationLogs", id, { ...changes, editedAt: Math.max(Date.now(), expected + 1) });
   },
 });
+
+export const session = query({
+  args:{userId:v.id("users"), entry:v.string()},
+  handler: async (ctx,{userId,entry}) => {
+    await requireOwner(ctx,userId);
+    const id = ctx.db.normalizeId("educationLogs",entry);
+    if (!id) return null;
+    const record = await ctx.db.get("educationLogs",id);
+    return record?.userId === userId ? record : null;
+  },
+});

@@ -140,3 +140,4 @@ button.rq-group-title { width:100%; margin:0; color:#a8a8a8; font-size:12px; hei
 .rq-shell [data-sidebar=viewport] { height:100%; overflow:auto; overscroll-behavior:contain; }
 .rq-shell [data-sidebar=viewport]>div { min-width:100%; }
 .rq-shell .rq-side-top .rq-search { width:100%; }
+.rq-search kbd::before { content:"⌘ K"; }

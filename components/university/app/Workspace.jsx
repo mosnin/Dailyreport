@@ -545,7 +545,7 @@ export default function Workspace({ reports = false, preview = false }) {
   const pageRoots = roots.filter((n) => net.visible.has(n.id))
   return (
     <div className="studio university" data-account={reports ? 'reports' : 'independent'}>
-      <header className={'mast' + (indexOnly ? '' : ' iq-toolbar')}>
+      <div role="group" aria-label="Learning tools" className={'mast' + (indexOnly ? '' : ' iq-toolbar')}>
         <div className="row headleft" data-picker="">
           {indexOnly ? <Pressable className="workspace" aria-expanded={pop === 'fields'}
             aria-label="Select a field" onClick={() => toggle('fields')}>
@@ -643,7 +643,7 @@ export default function Workspace({ reports = false, preview = false }) {
             <Plus /><span>New curriculum</span>
           </Pressable>}
         </div>
-      </header>
+      </div>
       <main className="surface">
         <section
           ref={stageRef}

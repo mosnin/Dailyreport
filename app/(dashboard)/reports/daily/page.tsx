@@ -30,6 +30,8 @@ function DailyReportContent() {
   const stats = useQuery(api.users.getStats, convexUserId ? {userId:convexUserId,clientDate:today} : "skip");
   const streak = stats?.streak;
   const selected = search.get("date") || "";
+  const requested = search.get("prompt") ?? "";
+  const question = /^[1-7]$/.test(requested) ? requested : undefined;
   const date =
     /^\d{4}-\d{2}-\d{2}$/.test(selected) && selected <= today && isValid(parseISO(selected))
       ? selected
@@ -84,7 +86,8 @@ function DailyReportContent() {
         </div>
       </header>
       <DailyReportForm
-        key={convexUserId + date}
+        key={convexUserId + date + (question ?? "")}
+        question={question}
         userId={convexUserId}
         date={date}
         submittedAt={existing?.submittedAt ?? null}

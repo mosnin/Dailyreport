@@ -2,7 +2,7 @@
 
 import { MotionButton } from "@/components/ui/motion";
 
-import { EnergyHeatmap } from "@/components/charts/CalendarTrend";
+import { EnergyPanel } from "@/components/insights/EnergyPanel";
 import { Meter } from "@/components/charts/Meter";
 
 import { Input, Form } from "@/components/ui/fields";
@@ -50,142 +50,6 @@ function LoadingSkeleton() {
   );
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// ENERGY TAB - all logic and sub-components from energy/page.tsx
-// ─────────────────────────────────────────────────────────────────────────────
-
-type Factor = { factor: string; count: number };
-
-function FactorList({ factors, label, variant }: {
-  factors: Factor[];
-  label: string;
-  variant: "drain" | "recharge";
-}) {
-  const max = factors[0]?.count ?? 1;
-
-  return (
-    <motion.div {...fadeUp(variant === "drain" ? 0.2 : 0.25)} className="rounded-2xl border border-border bg-card p-5 space-y-4">
-      <div>
-        <p className="text-[10px] font-semibold tracking-[0.14em] uppercase text-muted-foreground/40">{label}</p>
-      </div>
-
-      {factors.length === 0 ? (
-        <p className="text-sm text-muted-foreground italic">No patterns detected yet.</p>
-      ) : (
-        <motion.ul
-          variants={listVariants}
-          initial="hidden"
-          animate="visible"
-          className="space-y-3"
-        >
-          {factors.map(({ factor, count }) => (
-            <motion.li key={factor} variants={itemVariants} className="space-y-1.5">
-              <div className="flex items-center justify-between">
-                <span className="text-sm text-foreground/90">{factor}</span>
-                <span className="text-xs text-muted-foreground tabular-nums font-medium">{count}×</span>
-              </div>
-              <Meter value={count} max={max} label={factor} height={4} />
-            </motion.li>
-          ))}
-        </motion.ul>
-      )}
-    </motion.div>
-  );
-}
-
-function EnergyTab({ userId }: { userId: Id<"users"> }) {
-  const analyzeEnergy = useAction(api.ai.analyzeEnergy);
-  const analysis = useQuery(
-    api.aiInternal.getEnergyAnalysisPublic,
-    { userId }
-  );
-  const [loading, setLoading] = useState(false);
-
-  useEffect(() => {
-    if (analysis === null) {
-      setLoading(true);
-      analyzeEnergy({ userId })
-        .catch(console.error)
-        .finally(() => setLoading(false));
-    }
-  }, [analysis, analyzeEnergy, userId]);
-
-  const handleReanalyze = async () => {
-    setLoading(true);
-    try {
-      await analyzeEnergy({ userId });
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-end">
-        <MotionButton
-          whileTap={{ scale: 0.95 }}
-          onClick={handleReanalyze}
-          disabled={loading}
-          className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors disabled:opacity-40"
-        >
-          {loading ? "Analyzing..." : "Re-analyze"}
-        </MotionButton>
-      </div>
-
-      <AnimatePresence mode="wait">
-        {(loading && !analysis) || analysis === undefined ? (
-          <motion.div
-            key="loading"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="rounded-2xl border border-border bg-card p-5 space-y-4"
-          >
-            <Skeleton className="h-4 w-40" />
-            <div className="grid grid-cols-7 gap-1.5">
-              {Array.from({ length: 63 }).map((_, i) => (
-                <Skeleton key={i} className="aspect-square rounded-lg" />
-              ))}
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-4">
-              <Skeleton className="h-40 rounded-2xl" />
-              <Skeleton className="h-40 rounded-2xl" />
-            </div>
-          </motion.div>
-        ) : analysis ? (
-          <motion.div key="data" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-6">
-            <motion.div {...fadeUp(0.08)} className="rounded-2xl border border-border bg-card p-5 space-y-4">
-              <p className="text-[10px] font-semibold tracking-[0.16em] uppercase text-muted-foreground/40">
-                60-Day Energy Heatmap
-              </p>
-              <EnergyHeatmap dayScores={analysis.dayScores} />
-            </motion.div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <FactorList factors={analysis.drainFactors}    label="Drain Triggers"    variant="drain"    />
-              <FactorList factors={analysis.rechargeFactors} label="Recharge Patterns" variant="recharge" />
-            </div>
-
-            <motion.p {...fadeUp(0.3)} className="text-xs text-muted-foreground/50 text-center">
-              Last analyzed {new Date(analysis.analyzedAt).toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" })}
-            </motion.p>
-          </motion.div>
-        ) : (
-          <motion.div key="empty" {...fadeUp(0.1)}>
-            <div className="py-16 text-center space-y-3">
-              <p className="font-heading text-lg text-muted-foreground/50 italic">No energy data yet.</p>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </div>
-  );
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// PEOPLE TAB - all logic and sub-components from people/page.tsx
-// ─────────────────────────────────────────────────────────────────────────────
-
 function PeopleEmptyState({ icon: Icon, headline, body, cta }: {
   icon: React.ComponentType<{ className?: string }>;
   headline: string;
@@ -200,7 +64,7 @@ function PeopleEmptyState({ icon: Icon, headline, body, cta }: {
       className="py-16 flex flex-col items-center text-center gap-4"
     >
       <div className="w-14 h-14 rounded-2xl bg-muted/60 flex items-center justify-center">
-        <Icon className="w-6 h-6 text-muted-foreground/50" />
+        <Icon className="w-6 h-6 text-muted-foreground" />
       </div>
       <div className="space-y-1.5 max-w-xs">
         <p className="font-semibold text-foreground">{headline}</p>
@@ -263,7 +127,7 @@ function PeopleTab({ userId }: { userId: Id<"users"> }) {
 
           {data.allPeople.length > 0 && (
             <motion.section {...fadeUp(0.12)}>
-              <p className="text-[10px] font-semibold tracking-[0.16em] uppercase text-muted-foreground/40 mb-3">
+              <p className="text-[10px] font-semibold tracking-[0.16em] uppercase text-muted-foreground mb-3">
                 Top Connections
               </p>
               <div className="rounded-2xl border border-border bg-card overflow-hidden">
@@ -298,7 +162,7 @@ function PeopleTab({ userId }: { userId: Id<"users"> }) {
 
           {data.recentPeople.length > 0 && (
             <motion.section {...fadeUp(0.18)}>
-              <p className="text-[10px] font-semibold tracking-[0.16em] uppercase text-muted-foreground/40 mb-3">
+              <p className="text-[10px] font-semibold tracking-[0.16em] uppercase text-muted-foreground mb-3">
                 Last 7 Days
               </p>
               <div className="rounded-2xl border border-border bg-card overflow-hidden">
@@ -332,7 +196,7 @@ function PeopleTab({ userId }: { userId: Id<"users"> }) {
 
           {data.allPeople.length === 0 && (
             <div className="py-16 text-center space-y-3">
-              <p className="font-heading text-lg text-muted-foreground/50 italic">No connections tracked yet.</p>
+              <p className="font-heading text-lg text-muted-foreground italic">No connections tracked yet.</p>
             </div>
           )}
         </>
@@ -417,7 +281,7 @@ function ProblemCard({
               "mt-0.5 shrink-0 text-xs font-medium transition-colors",
               solved
                 ? "text-primary hover:text-muted-foreground"
-                : "text-muted-foreground/40 hover:text-primary"
+                : "text-muted-foreground hover:text-primary"
             )}
             title={solved ? "Mark as open" : "Mark as resolved"}
           >
@@ -597,7 +461,7 @@ function ProblemsTab({ userId }: { userId: Id<"users"> }) {
         </div>
       ) : problems.length === 0 ? (
         <div className="py-16 text-center space-y-3">
-          <p className="font-heading text-lg text-muted-foreground/50 italic">No problems logged.</p>
+          <p className="font-heading text-lg text-muted-foreground italic">No problems logged.</p>
         </div>
       ) : (
         <div className="space-y-4">
@@ -793,7 +657,7 @@ function AddRow({ onAdd }: { onAdd: (text: string) => void }) {
           onBlur={() => { if (!text.trim()) setAdding(false); }}
           onKeyDown={(e) => { if (e.key === "Escape") { setAdding(false); setText(""); } }}
           placeholder="How did you give or add value today?"
-          className="flex-1 text-sm bg-transparent border-b border-primary focus:outline-none pb-0.5 placeholder:text-muted-foreground/50"
+          className="flex-1 text-sm bg-transparent border-b border-primary focus:outline-none pb-0.5 placeholder:text-muted-foreground"
         />
         <Pressable type="submit" disabled={!text.trim()} className="text-xs font-medium text-primary disabled:opacity-40">
           Add
@@ -979,7 +843,7 @@ function GivingTab({ userId }: { userId: Id<"users"> }) {
             {[0, 1, 2].map((i) => <Skeleton key={i} className="h-8 w-full" />)}
           </div>
         ) : entries.length === 0 ? (
-          <p className="text-sm text-muted-foreground/60 italic px-2 py-1">
+          <p className="text-sm text-muted-foreground italic px-2 py-1">
             {isToday ? "Nothing yet - how have you given value today?" : "No entries for this day."}
           </p>
         ) : (
@@ -1033,7 +897,7 @@ function GivingTab({ userId }: { userId: Id<"users"> }) {
 
       {pastDates.length === 0 && entries !== undefined && entries.length === 0 && (
         <div className="py-16 text-center space-y-3">
-          <p className="font-heading text-lg text-muted-foreground/50 italic">No giving entries yet.</p>
+          <p className="font-heading text-lg text-muted-foreground italic">No giving entries yet.</p>
         </div>
       )}
     </div>
@@ -1087,7 +951,7 @@ export default function PatternsPage() {
           exit={{ opacity: 0 }}
           transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
         >
-          {activeTab === "energy"   && <EnergyTab   userId={convexUserId} />}
+          {activeTab === "energy"   && <EnergyPanel userId={convexUserId} />}
           {activeTab === "people"   && <PeopleTab   userId={convexUserId} />}
           {activeTab === "problems" && <ProblemsTab userId={convexUserId} />}
           {activeTab === "giving"   && <GivingTab   userId={convexUserId} />}

@@ -18,14 +18,17 @@ export const getForDate = query({
 });
 
 export const markCompleted = mutation({
-  args: { vizId: v.id("visualizations"), index: v.number() },
+  args: { vizId: v.id("visualizations"), index: v.number(), generatedAt:v.optional(v.number()) },
   handler: async (ctx, args) => {
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) throw new Error("Not authenticated");
     const viz = await ctx.db.get(args.vizId);
-    if (!viz) return;
+    if (!viz) throw Error("Visualization unavailable");
     const user = await ctx.db.get(viz.userId);
     if (!user || user.authId !== identity.subject) throw new Error("Unauthorized");
+    if (!Number.isInteger(args.index) || args.index < 0 || args.index >= viz.scenarios.length
+      || (args.generatedAt !== undefined && viz.generatedAt !== args.generatedAt))
+      throw Error("This visualization has changed");
     if (!viz.completedIndexes.includes(args.index)) {
       await ctx.db.patch(args.vizId, {
         completedIndexes: [...viz.completedIndexes, args.index],
