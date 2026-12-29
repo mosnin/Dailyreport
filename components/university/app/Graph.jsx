@@ -724,7 +724,7 @@ function mount(el, net, opt, pick, zoom, tip, panMode, previous, onSlice, initia
     if (dir === 'fly') {
       cancel()
       const path = flight(net, hover || focus || priority[0])
-      tone = opt.sound ? cue() : null
+      tone = opt.sound && !reduced ? cue() : null
       function step() {
         const a = path.shift()
         if (!a || document.hidden || dead) {

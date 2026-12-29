@@ -46,12 +46,16 @@ export class Reader {
   channel?: BroadcastChannel;
   generation = 0;
   warned = false;
+  private reading = 0;
   constructor(readonly account: string) {}
   private async send(body: Body) {
     const response = await fetch("/api/records", {
       method: "POST",
       credentials: "same-origin",
       cache: "no-store",
+      // The records endpoint allows up to 60 seconds. Give it time to
+      // answer, but never leave a save button waiting indefinitely.
+      signal: AbortSignal.timeout(65_000),
       headers: {
         "Content-Type": "application/json",
         "X-Reports-Account": this.account,
@@ -93,6 +97,7 @@ export class Reader {
     });
   }
   private async refresh(keys: string[], generation: number) {
+    this.reading++;
     try {
       const values = await this.send({
         kind: "query",
@@ -119,6 +124,8 @@ export class Reader {
           .then(({ toast }) => toast.error("Some entries couldn’t refresh. Reports will retry."))
           .catch(() => { this.warned = false; });
       }
+    } finally {
+      this.reading--;
     }
   }
   subscribe(key: string, notify: () => void) {
@@ -152,7 +159,12 @@ export class Reader {
     }
     window.addEventListener("focus", visible);
     document.addEventListener("visibilitychange", visible);
-    const timer = setInterval(visible, 8000);
+    // A routine poll cannot invalidate a still-pending answer. Otherwise
+    // a connection slower than the interval never shows the first result.
+    // Writes and cross-tab changes must still supersede stale reads.
+    const timer = setInterval(() => {
+      if (!this.reading) visible();
+    }, 8000);
     return () => {
       this.channel?.close();
       clearInterval(timer);

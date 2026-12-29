@@ -4,7 +4,7 @@ import { studyCase } from "../components/university/lib/studies.mjs";
 import { studyDestinations, studyPlan } from "../components/university/lib/schedule.mjs";
 import { subjects, template, sample } from "../components/university/lib/examples.mjs";
 import { analyze, day, replay } from "../components/university/lib/model.mjs";
-import { clearStudyDrafts, readStudy, saveStudy, studyKey } from "../lib/study-draft.ts";
+import { finishStudy, reserveStudy, clearStudyDrafts, readStudy, saveStudy, studyKey } from "../lib/study-draft.ts";
 
 test("every starter objective has a practice case, a checked reading, and its own task", () => {
   const tasks = new Set();
@@ -131,6 +131,16 @@ test("tab recovery binds to account, page and revision, expires, clears only stu
     assert.equal(readStudy(studyKey("a", "p", "answer", "2")), null);
     assert.equal(saveStudy(studyKey(null, "p", "answer", "2"), { answer: "never" }), false);
     storage.set(id, JSON.stringify({ at: Date.now() - day - 1, fields: { answer: "too old" } }));
+    assert.equal(readStudy(id), null);
+    saveStudy(id, { answer: "My reasoning" });
+    const first = reserveStudy({text: "phase transition"}, "2026-01-01");
+    saveStudy(id, first);
+    assert.deepEqual(reserveStudy(readStudy(id), "2026-01-02"), first);
+    const updated = {...first, text:"latent heat"};
+    saveStudy(id, updated);
+    finishStudy(id, first);
+    assert.deepEqual(readStudy(id),updated);
+    finishStudy(id, updated);
     assert.equal(readStudy(id), null);
     saveStudy(id, { answer: "My reasoning" });
     clearStudyDrafts();

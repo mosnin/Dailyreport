@@ -5,12 +5,15 @@ import { useState } from "react";
 
 // New entries survive a browser restart. Once a report is on the server,
 // keep unfinished changes only in the current tab and ask before restoring.
-export function clearDraft(key: string) {
+export function clearDraft(key: string, submitted: unknown) {
+  // Another editor may already have changed this date while the request
+  // was in flight. Only remove the version acknowledged by the server.
+  const serialized = JSON.stringify(submitted);
   try {
-    localStorage.removeItem(key);
+    if (localStorage.getItem(key) === serialized) localStorage.removeItem(key);
   } catch {}
   try {
-    sessionStorage.removeItem(key);
+    if (sessionStorage.getItem(key) === serialized) sessionStorage.removeItem(key);
   } catch {}
 }
 function readDraft(key: string, editing: boolean) {
@@ -34,11 +37,11 @@ export function useReportDraft<T>(
     const local = key && readDraft(key, false);
     return local ? hydrate(local) : empty();
   });
-  const [recovery, setRecovery] = useState<T | null>(() => {
+  const [recovery, setRecovery] = useState<Record<string, unknown> | null>(() => {
     if (!key || !initial) return null;
     // A new draft may already exist when a different client saves this date.
     const edit = readDraft(key, true) ?? readDraft(key, false);
-    return edit ? hydrate(edit) : null;
+    return edit ?? null;
   });
   const [storageError, warn] = useState(false);
   function update(next: T) {
@@ -63,7 +66,17 @@ export function useReportDraft<T>(
             type="button"
             className="q-action"
             onClick={() => {
-              update(recovery);
+              // Move an interrupted new report to this tab once a server
+              // copy exists. A different tab's newer draft must survive.
+              const restored = hydrate(recovery);
+              update(restored);
+              try {
+                if (
+                  sessionStorage.getItem(key) === JSON.stringify(restored) &&
+                  localStorage.getItem(key) === JSON.stringify(recovery)
+                )
+                  localStorage.removeItem(key);
+              } catch {}
               setRecovery(null);
             }}
           >
@@ -73,7 +86,7 @@ export function useReportDraft<T>(
             type="button"
             className="q-link"
             onClick={() => {
-              clearDraft(key);
+              clearDraft(key, recovery);
               setData(hydrate(initial));
               setRecovery(null);
             }}

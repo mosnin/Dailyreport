@@ -1,6 +1,7 @@
 "use client";
 
 import { changedAnswers, changeAnswer, type CheckInDraft } from "@/lib/checkIn";
+import { WaitingForSave } from "@/components/ui/save-feedback";
 import { TrackerHistory } from "@/components/trackers/TrackerHistory";
 import { CheckInReview } from "@/components/trackers/CheckInReview";
 import { Meter } from "@/components/charts/Meter";
@@ -335,6 +336,7 @@ export default function TrackerDetailPage() {
                 {issue}
               </p>
             )}
+            {saving && <WaitingForSave />}
             {outcome === "unconfirmed" && !changed.length && (
               <p role="alert" className="mt-3 text-sm">
                 We couldn’t confirm the save. Check the latest entry before trying again. Your edits are still

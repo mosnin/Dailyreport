@@ -21,6 +21,11 @@ const queries = [
   "reports:reviewContext",
   "reports:getCalendarData",
   "education:getForDate",
+  "education:getRecent",
+  "education:getSkillSummary",
+  "education:session",
+  "goals:forLinks",
+  "growth:list",
   "integrations:getUserIntegrations",
   "trackers:getOverview",
   "trackers:getSeries",
@@ -32,7 +37,7 @@ const queries = [
   "trackerAI:getCoachInsight",
   "aiInternal:getWeekDraftPublic",
 ];
-const mutations = ["users:updateTimezone", "reports:submitDaily", "reports:submitWeekly", "rituals:toggle"];
+const mutations = ["users:updateTimezone", "reports:submitDaily", "reports:submitWeekly", "rituals:toggle", "education:log"];
 
 it("saves through the report UI and reopens the same journal across independent browser sessions", async () => {
   const store = convexTest(schema, modules);
@@ -87,7 +92,7 @@ it("saves through the report UI and reopens the same journal across independent 
       );
       return res.end(files.get(path));
     }
-    if (["/reports/daily", "/reports/weekly", "/calendar", "/today"].includes(path)) {
+    if (["/reports/daily", "/reports/weekly", "/reports/education", "/calendar", "/today"].includes(path)) {
       res.setHeader("Content-Type", "text/html; charset=utf-8");
       return res.end(html);
     }
@@ -126,6 +131,9 @@ it("saves through the report UI and reopens the same journal across independent 
     expect(issues).toEqual([]);
     const days = await store.run((ctx) => ctx.db.query("dailyReports").collect());
     const weeks = await store.run((ctx) => ctx.db.query("weeklyReports").collect());
+    const study = await store.run((ctx) => ctx.db.query("educationLogs").collect());
+    expect(study).toHaveLength(1);
+    expect(study[0]).toMatchObject({ skill: "Research design", minutes: 25, mastery: 5 });
     expect(weeks).toHaveLength(1);
     expect(weeks[0].responses.nextWeekPlan).toBe("Gather a second data set");
     expect(days).toHaveLength(2);

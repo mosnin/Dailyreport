@@ -50,3 +50,26 @@ export function saveStudy(key: string, fields: StudyDraft) {
     return false;
   }
 }
+
+// Attach the identity and date at the first submission, not when the user
+// opens the form. A second attempt after midnight still refers to that entry.
+export function reserveStudy(draft: StudyDraft, today: string) {
+  return {
+    ...draft,
+    saveId: draft.saveId || crypto.randomUUID(),
+    saveDate: draft.saveDate || today,
+  };
+}
+
+// A response may arrive after leaving a page and reopening its draft.
+// Only retire the exact text the user submitted.
+export function finishStudy(key: string, submitted: StudyDraft) {
+  const saved = readStudy(key);
+  if (
+    saved &&
+    Object.keys(saved).length === Object.keys(submitted).length &&
+    Object.entries(submitted).every(([field, value]) => saved[field] === value)
+  ) {
+    forgetStudy(key);
+  }
+}

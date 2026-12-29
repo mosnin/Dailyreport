@@ -1,9 +1,7 @@
-import { motionOff } from '@/lib/motion-preference'
-
 export function cue() {
   if (
     document.hidden ||
-    motionOff() ||
+    matchMedia('(prefers-reduced-motion: reduce)').matches ||
     navigator.connection?.saveData ||
     !window.AudioContext
   )

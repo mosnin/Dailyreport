@@ -280,6 +280,24 @@ describe("Better Auth profile migration", () => {
 });
 
 describe("Applied IQ study notes", () => {
+  it("counts each submitted study draft once after a lost reply, including simultaneous retries", async () => {
+    const { owner, userId, other, peerId } = await fixture();
+    const session = {userId, date, minutes: 13, skill: "Sociology", whatLearned: "Cohorts",
+      topicId: "population", saveId:"study-2026-session-1"};
+    const save = (args) => owner.mutation(api.education.log, args);
+    const ids = await Promise.all([save(session),save(session)]);
+    expect(ids[0]).toBe(ids[1]);
+    expect(await save({...session, skill:" Sociology "})).toBe(ids[0]);
+    await expect(save({...session,minutes:14})).rejects.toThrow(/already/);
+    await expect(save({...session,topicId:"different"})).rejects.toThrow(/already/);
+    await expect(save({...session,saveId:""})).rejects.toThrow();
+    await expect(other.mutation(api.education.log, session)).rejects.toThrow();
+    expect(await other.mutation(api.education.log, {...session,userId:peerId})).not.toBe(ids[0]);
+    expect(await owner.query(api.education.getForDate,{userId,date})).toHaveLength(1);
+    expect(await save({...session, saveId:"study-2026-session-2"})).not.toBe(ids[0]);
+    expect(await owner.query(api.education.getForDate,{userId,date})).toHaveLength(2);
+  });
+
   it("keeps topic notes inside their owner's log and requires a current revision to edit", async () => {
     const { owner, userId, other, peerId } = await fixture();
     const topicId = "retrieval";

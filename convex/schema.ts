@@ -345,6 +345,8 @@ export default defineSchema({
 
   // Education / skill-learning sessions
   educationLogs: defineTable({
+    // One id for a draft, including retries after the response is lost.
+    saveId: v.optional(v.string()),
     // Stable node identity, independent of field renames in Applied IQ.
     topicId: v.optional(v.string()),
     editedAt: v.optional(v.number()),
@@ -361,7 +363,8 @@ export default defineSchema({
   })
     .index("by_user", ["userId"])
     .index("by_user_date", ["userId", "date"])
-    .index("by_user_topic", ["userId", "topicId"]),
+    .index("by_user_topic", ["userId", "topicId"])
+    .index("by_user_save", ["userId", "saveId"]),
 
   // Skills to learn + fears to overcome
   growthItems: defineTable({

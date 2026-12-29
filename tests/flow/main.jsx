@@ -5,10 +5,15 @@ import { ReportBar } from "@/components/layout/ReportBar";
 import Daily from "@/app/(dashboard)/reports/daily/page";
 import Calendar from "@/app/(dashboard)/calendar/page";
 import Today from "@/app/(dashboard)/today/page";
+import StudyLog from "@/app/(dashboard)/reports/education/page";
 import Weekly from "@/app/(dashboard)/reports/weekly/page";
-const Page = { "/today": Today, "/calendar": Calendar, "/reports/daily": Daily, "/reports/weekly": Weekly }[
-  location.pathname
-];
+const Page = {
+  "/today": Today,
+  "/calendar": Calendar,
+  "/reports/daily": Daily,
+  "/reports/weekly": Weekly,
+  "/reports/education": StudyLog,
+}[location.pathname];
 createRoot(document.getElementById("root")).render(
   <>
     <OnboardingGate>

@@ -11,6 +11,7 @@ export const log = mutation({
     skill: v.string(),
     minutes: v.number(),
     topicId: v.optional(v.string()),
+    saveId: v.optional(v.string()),
     whatLearned: v.optional(v.string()),
     mastery: v.optional(v.number()),
     linkedGoalId: v.optional(v.id("goals")),
@@ -23,6 +24,22 @@ export const log = mutation({
     if (!Number.isInteger(args.minutes) || args.minutes < 1 || args.minutes > 1440)
       throw Error("Enter between 1 and 1,440 minutes.");
     if (args.mastery !== undefined) percent(args.mastery);
+    if (args.saveId !== undefined) {
+      if (!/^[a-zA-Z0-9_-]{16,64}$/.test(args.saveId)) throw Error("Invalid study session identifier.");
+      const existing = await ctx.db
+        .query("educationLogs")
+        .withIndex("by_user_save", q => q.eq("userId", args.userId).eq("saveId", args.saveId))
+        .unique();
+      if (existing) {
+        // The lookup and insert run in one transaction. Only the same
+        // answers can acknowledge an earlier write. Edits need a revision.
+        const fields = ["date", "minutes", "topicId", "whatLearned", "notes", "linkedGoalId",
+          "linkedGrowthId", "mastery"] as const;
+        if (existing.skill !== args.skill.trim() || fields.some(key => args[key] !== existing[key]))
+          throw Error("This session is already in the study log with different details.");
+        return existing._id;
+      }
+    }
     await requireLinkedGoal(ctx, args.userId, args.linkedGoalId);
     if (args.linkedGrowthId && (await ctx.db.get("growthItems", args.linkedGrowthId))?.userId !== args.userId)
       throw Error("Choose a skill from this account.");

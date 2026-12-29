@@ -1,5 +1,6 @@
 "use client";
 
+import { WaitingForSave } from "@/components/ui/save-feedback";
 import { DisclosureTitle } from "@/components/ui/disclosure";
 import { Collapsible } from "@cloudflare/kumo/primitives/collapsible";
 import { useRef, useState, type ReactNode } from "react";
@@ -274,7 +275,7 @@ function Editor({
       });
       if (typeof result !== "string") setRevision(result.submittedAt);
       if (current === version.current) {
-        clearDraft(draftKey);
+        clearDraft(draftKey, r);
         mark("saved");
       }
     } catch {
@@ -543,11 +544,11 @@ function Editor({
             </Optional>
           </section>
           <div className="journal-actions">
-            <div className="journal-state" role="status">
+            {saving ? <WaitingForSave /> : <div className="journal-state" role="status">
               {saved
                 ? "Review saved"
                 : status === "failed"
-                  ? "Couldn’t save. Your draft is here."
+                  ? "Save unconfirmed. Check Calendar or try again."
                   : conflict
                     ? "Review changes above"
                     : revision && status === "idle"
@@ -555,8 +556,8 @@ function Editor({
                       : status === "edited"
                         ? "Unsaved changes"
                         : ""}
-            </div>
-            <Button type="submit" disabled={saving || conflict || saved} data-saved={saved}>
+            </div>}
+            <Button type="submit" aria-busy={saving} disabled={saving || conflict || saved} data-saved={saved}>
               {saving ? (
                 "Saving…"
               ) : saved ? (

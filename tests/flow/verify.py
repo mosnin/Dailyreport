@@ -21,6 +21,8 @@ with sync_playwright() as p:
         )
         page = ctx.new_page()
         page.set_default_timeout(7500)
+        # Give a fresh browser process time to parse the unminified test bundle.
+        page.set_default_navigation_timeout(30000)
         page.on("pageerror", lambda e: errors.append(str(e)))
         page.goto(daily)
         return page
@@ -42,6 +44,29 @@ with sync_playwright() as p:
     def saved():
         expect(page.locator(".saveReceipt [role=status]")).to_contain_text("Report saved")
         expect(page.locator(".journal-actions [data-saved=true]")).to_be_disabled()
+
+    def edit_while_saving(name, field, newer):
+        # Hold exactly one reply after the backend has committed the first
+        # edit. A successful older write must not clear or confirm newer text.
+        page.evaluate("""() => {
+          const send = window.fetch;
+          window.fetch = async (url, init) => {
+            const response = await send(url, init);
+            if (url === "/fixture" && JSON.parse(init.body).method === "mutation") {
+              window.fetch = send;
+              await new Promise(resolve => { window.releaseSave = resolve; });
+            }
+            return response;
+          };
+        }""")
+        click(name)
+        page.wait_for_function("typeof window.releaseSave === 'function'")
+        expect(page.locator(".journal-actions [aria-busy=true]")).to_be_disabled()
+        field.fill(newer)
+        page.evaluate("() => { window.releaseSave(); delete window.releaseSave; }")
+        expect(page.get_by_role("button", name=name, exact=True)).to_be_enabled()
+        expect(field).to_have_value(newer)
+        expect(page.locator(".journal-actions [data-saved=true]")).to_have_count(0)
 
     page = enter(1350)
     expect(response(1)).to_be_visible()
@@ -68,12 +93,13 @@ with sync_playwright() as p:
 
     page.route("**/fixture", fail_once)
     click("Save report")
-    expect(page.get_by_role("alert")).to_contain_text("Could not save")
+    expect(page.get_by_role("alert")).to_contain_text("couldn’t confirm the save")
     expect(custom()).to_have_value("The loop oscillated")
     page.unroute("**/fixture")
     click("Save report")
     saved()
-    response(7).fill("Compare the phase margin")
+    response(7).fill("Inspect transient behavior")
+    edit_while_saving("Update report", response(7), "Compare the phase margin")
     page.reload()
     click("Restore edits")
     expect(response(7)).to_have_value("Compare the phase margin")
@@ -160,7 +186,8 @@ with sync_playwright() as p:
     expect(page.locator(".journal-actions [data-saved=true]")).to_be_disabled()
     page.reload()
     expect(current).to_have_value("Investigated nonlinear feedback")
-    future.fill("Gather a second data set")
+    future.fill("Choose another test series")
+    edit_while_saving("Update review", future, "Gather a second data set")
     page.reload()
     click("Restore edits")
     expect(future).to_have_value("Gather a second data set")
@@ -172,5 +199,39 @@ with sync_playwright() as p:
     page.get_by_label("Next week",exact=True).click()
     expect(future).to_have_value("Gather a second data set")
     print("Weekly save, edit, navigation, reload and isolation passed")
+    page.goto(base + "/reports/education")
+    skill, minutes = page.locator("[name=skill]"), page.locator("[name=minutes]")
+    study = page.locator("[name=what]")
+    skill.fill("Research design")
+    minutes.fill("25")
+    study.fill("Use a control group to isolate the effect.")
+    page.locator("form summary").first.click()
+    page.locator("#self-rating").press("ArrowRight")
+    expect(page.get_by_role("button", name="Clear 5%")).to_be_visible()
+
+    def drop_committed_reply(route):
+        if route.request.post_data_json["name"] == "education:log":
+            assert route.fetch().ok
+            route.abort()
+        else:
+            route.continue_()
+
+    page.route("**/fixture", drop_committed_reply)
+    click("Save session")
+    expect(page.locator("form [role=alert]")).to_contain_text("couldn’t confirm")
+    expect(page.locator(".rq-receipt")).to_have_count(0)
+    page.unroute("**/fixture")
+    page.reload()
+    expect(skill).to_have_value("Research design")
+    expect(minutes).to_have_value("25")
+    expect(study).to_have_value("Use a control group to isolate the effect.")
+    click("Save session")
+    expect(page.locator(".rq-receipt")).to_contain_text("Session saved")
+    expect(study).to_have_value("")
+    page.locator(".rq-receipt a").click()
+    expect(page.locator(".rq-study-entry").first).to_contain_text("Use a control group")
+    expect(page.locator("[name=skill]")).to_have_value("")
+    capture("studyLog")
+    print("Study draft, lost response, safe retry and saved session link passed")
     browser.close()
     assert not errors, errors

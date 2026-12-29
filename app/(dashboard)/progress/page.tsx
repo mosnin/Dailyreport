@@ -69,7 +69,7 @@ function PointsGuide() {
   const [open, set] = useState(false);
   return (
     <>
-      <Pressable className="rq-text-link" onClick={() => set(true)}>
+      <Pressable className="rq-text-link min-h-11" onClick={() => set(true)}>
         <InfoIcon />
         How points work
       </Pressable>
@@ -215,7 +215,7 @@ function Pattern({ stats }: { stats: Progress }) {
         ) : (
           <div className="quest-empty">
             <p>No activity in these two periods.</p>
-            <Link className="rq-text-link" href="/reports/daily">
+            <Link className="rq-text-link min-h-11" href="/reports/daily">
               Write a report
               <ArrowUpRight />
             </Link>
@@ -251,7 +251,7 @@ function Pattern({ stats }: { stats: Progress }) {
       <BentoCard className="quest-days">
         <div className="rq-section-head">
           <h2>Past 12 weeks</h2>
-          <Link className="rq-text-link" href="/calendar">
+          <Link className="rq-text-link min-h-11" href="/calendar">
             Calendar
             <ArrowUpRight />
           </Link>
@@ -331,7 +331,7 @@ function FirstSteps() {
           <NotebookPen size={16} />
           Write a report
         </Link>
-        <Link className="rq-text-link" href="/reports/education">
+        <Link className="rq-text-link min-h-11" href="/reports/education">
           <BookOpen />
           Log study time
         </Link>
@@ -368,7 +368,7 @@ function Practice({ stats: p }: { stats: Progress }) {
     <section aria-labelledby="quest-streaks">
       <div className="rq-section-head">
         <h2 id="quest-streaks">Streaks by activity</h2>
-        <Link href="/learn#analytics" className="rq-text-link">
+        <Link href="/learn#analytics" className="rq-text-link min-h-11">
           View mastery <ArrowUpRight />
         </Link>
       </div>

@@ -1,11 +1,22 @@
 "use client";
 
 import { DisclosureTitle } from "@/components/ui/disclosure";
-import { Suspense, useMemo, useState } from "react";
+import { Suspense, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { format, subDays } from "date-fns";
-import type { Doc } from "@/convex/_generated/dataModel";
+import { Confirm } from "@/components/ui/confirm";
+import { WaitingForSave, StudyReceipt } from "@/components/ui/save-feedback";
+import {
+  type StudyDraft,
+  studyKey,
+  saveStudy,
+  readStudy,
+  reserveStudy,
+  forgetStudy,
+  finishStudy,
+} from "@/lib/study-draft";
+import type { Doc, Id } from "@/convex/_generated/dataModel";
 import { api } from "@/convex/_generated/api";
 import { useConvexUser } from "@/hooks/useConvexUser";
 import { useQuery, useMutation } from "@/lib/report-hooks";
@@ -33,125 +44,219 @@ function duration(mins: number) {
 }
 
 function EntryForm({
-  onSave,
+  owner,
   busy,
   goals,
   growth,
   initial,
+  onSaved,
 }: {
+  owner: Id<"users">;
   goals?: GoalOption[];
   growth: Doc<"growthItems">[];
   initial?: Doc<"growthItems">;
-  onSave: (data: FormData) => Promise<boolean>;
   busy: boolean;
+  onSaved: () => void;
 }) {
-  const [rating, setRating] = useState("");
-  const [goal, choose] = useState<string>(initial?.linkedGoalId ?? "");
-  const [practice, setPractice] = useState<string>(initial?._id ?? "");
-  const [skill, subject] = useState(initial?.title ?? "");
+  const log = useMutation(api.education.log);
+  const key = studyKey(owner, initial?._id || "", "study-log");
+  const empty = {
+    skill: initial?.title ?? "",
+    practice: initial?._id ?? "",
+    goal: initial?.linkedGoalId ?? "",
+  };
+  const [restored] = useState(() => readStudy(key));
+  const [draft, setDraft] = useState<StudyDraft>(restored ?? empty);
+  const [feedback, report] = useState(restored ? "Draft restored in this tab." : "");
+  const [error, warn] = useState("");
+  const [receipt, confirm] = useState("");
+  const [pending, wait] = useState(false);
+  const writing = useRef(false);
+  const { skill = "", goal = "", practice = "", mastery = "" } = draft;
   const selected = growth.find((p) => p._id === practice);
+
+  function update(patch: StudyDraft) {
+    const next = { ...draft, ...patch };
+    confirm("");
+    warn("");
+    setDraft(next);
+    report(saveStudy(key, next) ? "Draft in this tab." : "Draft recovery unavailable. Keep this tab open.");
+  }
+  function clear(submitted?: StudyDraft) {
+    if (submitted) finishStudy(key, submitted);
+    else forgetStudy(key);
+    setDraft(empty);
+    report("");
+    warn("");
+  }
   function link(id: string) {
     const next = growth.find((g) => g._id === id);
-    setPractice(id);
-    if (!skill || skill === selected?.title) subject(next?.title ?? "");
-    if (!goal || goal === selected?.linkedGoalId) choose(next?.linkedGoalId ?? "");
+    update({
+      practice: id,
+      skill: !skill || skill === selected?.title ? (next?.title ?? "") : skill,
+      goal: !goal || goal === selected?.linkedGoalId ? (next?.linkedGoalId ?? "") : goal,
+    });
+  }
+  async function submit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (writing.current || busy) return;
+    if (!skill.trim()) return warn("Enter a subject or skill.");
+    const linkedGoalId = goals?.find((g) => g._id === goal)?._id;
+    if ((practice && !selected) || (goal && !linkedGoalId))
+      return warn("Choose an available practice and goal, or remove the links.");
+    const intent = reserveStudy(draft, todayString());
+    writing.current = true;
+    wait(true);
+    warn("");
+    setDraft(intent);
+    if (!saveStudy(key, intent)) report("Draft recovery unavailable. Keep this tab open.");
+    try {
+      const id = await log({
+        userId: owner,
+        saveId: intent.saveId,
+        date: intent.saveDate,
+        skill: skill.trim(),
+        minutes: Number(draft.minutes),
+        linkedGrowthId: selected?._id,
+        linkedGoalId,
+        whatLearned: draft.what?.trim() || undefined,
+        mastery: mastery ? Number(mastery) : undefined,
+        notes: draft.notes?.trim() || undefined,
+      });
+      clear(intent);
+      confirm(id);
+      onSaved();
+    } catch {
+      warn("We couldn’t confirm the save. Check your study log or retry with the same details.");
+    } finally {
+      writing.current = false;
+      wait(false);
+    }
   }
   return (
-    <Form
-      className="rq-entry grid gap-4"
-      onSubmit={async (e) => {
-        e.preventDefault();
-        const form = e.currentTarget;
-        if (await onSave(new FormData(form))) {
-          form.reset();
-          subject(initial?.title ?? "");
-          choose(initial?.linkedGoalId ?? "");
-          setPractice(initial?._id ?? "");
-          setRating("");
-        }
-      }}
-    >
-      <h2 className="rq-h2">Log a study session</h2>
-      {!!growth.length && (
-        <label>
-          Practice
-          <Picker value={practice} onChange={(e) => link(e.target.value)}>
-            <option value="">No link</option>
-            {growth.map((g) => (
-              <option key={g._id} value={g._id}>
-                {g.title}
-              </option>
-            ))}
-          </Picker>
-        </label>
-      )}
-      <Input type="hidden" name="practice" value={practice} />
-      <Input type="hidden" name="goal" value={goal} />
-      <div className="grid grid-cols-[minmax(0,1fr)_96px] gap-3">
-        <label>
-          Subject or skill
-          <Input
-            name="skill"
-            value={skill}
-            onChange={(e) => subject(e.target.value)}
-            required
-            maxLength={160}
-            placeholder="e.g. Spanish"
-          />
-        </label>
-        <label>
-          Minutes
-          <Input
-            name="minutes"
-            type="number"
-            inputMode="numeric"
-            step={1}
-            min={1}
-            max={1440}
-            required
-            placeholder="30"
-          />
-        </label>
-      </div>
-      <label>
-        What did you learn?
-        <Textarea
-          name="what"
-          maxLength={6000}
-          rows={3}
-          placeholder="Write a short explanation or a question to revisit."
-        />
-      </label>
-      <GoalPicker selected={goal} options={goals} change={choose} />
-      <details>
-        <DisclosureTitle className="cursor-pointer text-sm min-h-11 py-3">Source and self-assessment</DisclosureTitle>
-        <label className="mt-3">
-          Notes or source
-          <Textarea name="notes" rows={2} maxLength={2000} />
-        </label>
-        <div className="mt-3 flex items-center justify-between gap-2">
-          <label htmlFor="self-rating">How well do you know this?</label>
-          {rating !== "" && (
-            <Pressable onClick={() => setRating("")} type="button" className="text-xs">
-              Clear {rating}%
-            </Pressable>
-          )}
+    <Form className="rq-entry" onSubmit={submit}>
+      <fieldset className="grid gap-4 min-w-0" disabled={busy || pending}>
+        <h2 className="rq-h2">Log a study session</h2>
+        {(growth.length > 0 || practice) && (
+          <label>
+            Practice
+            <Picker value={practice} onChange={(e) => link(e.target.value)}>
+              <option value="">No link</option>
+              {practice && !selected && <option value={practice}>Previous practice</option>}
+              {growth.map((g) => (
+                <option key={g._id} value={g._id}>
+                  {g.title}
+                </option>
+              ))}
+            </Picker>
+          </label>
+        )}
+        <div className="grid grid-cols-[minmax(0,1fr)_96px] gap-3">
+          <label>
+            Subject or skill
+            <Input
+              name="skill"
+              value={skill}
+              onChange={(e) => update({ skill: e.target.value })}
+              required
+              maxLength={160}
+              placeholder="e.g. Spanish"
+            />
+          </label>
+          <label>
+            Minutes
+            <Input
+              name="minutes"
+              type="number"
+              inputMode="numeric"
+              step={1}
+              min={1}
+              max={1440}
+              required
+              placeholder="30"
+              value={draft.minutes ?? ""}
+              onChange={(e) => update({ minutes: e.target.value })}
+            />
+          </label>
         </div>
-        <Input
-          id="self-rating"
-          type="range"
-          min={0}
-          max={100}
-          step={5}
-          value={rating || "0"}
-          onChange={(e) => setRating(e.target.value)}
-          className="w-full"
-        />
-        <Input type="hidden" name="mastery" value={rating} />
-      </details>
-      <Button disabled={busy} type="submit" className="justify-self-end">
-        {busy ? "Saving…" : "Save session"}
-      </Button>
+        <label>
+          What did you learn?
+          <Textarea
+            name="what"
+            maxLength={6000}
+            rows={3}
+            placeholder="Write a short explanation or a question to revisit."
+            value={draft.what ?? ""}
+            onChange={(e) => update({ what: e.target.value })}
+          />
+        </label>
+        <GoalPicker selected={goal} options={goals} change={(goal) => update({ goal })} />
+        <details>
+          <DisclosureTitle className="cursor-pointer text-sm min-h-11 py-3">
+            Source and self-assessment
+          </DisclosureTitle>
+          <label className="mt-3">
+            Notes or source
+            <Textarea
+              name="notes"
+              rows={2}
+              maxLength={2000}
+              value={draft.notes ?? ""}
+              onChange={(e) => update({ notes: e.target.value })}
+            />
+          </label>
+          <div className="mt-3 flex items-center justify-between gap-2">
+            <label htmlFor="self-rating">How well do you know this?</label>
+            {mastery !== "" && (
+              <Pressable type="button" onClick={() => update({ mastery: "" })} className="text-xs min-h-11">
+                Clear {mastery}%
+              </Pressable>
+            )}
+          </div>
+          <Input
+            id="self-rating"
+            type="range"
+            min={0}
+            max={100}
+            step={5}
+            aria-valuetext={mastery ? mastery + "%" : "Not rated"}
+            value={mastery || "0"}
+            onChange={(e) => update({ mastery: e.target.value })}
+            className="w-full min-h-11 cursor-pointer"
+          />
+        </details>
+        {error && (
+          <p role="alert" className="text-sm">
+            {error}
+          </p>
+        )}
+        {receipt && <StudyReceipt id={receipt} label="Session saved" />}
+        {pending ? (
+          <WaitingForSave />
+        ) : (
+          feedback && (
+            <small role="status" className="text-muted-foreground">
+              {feedback}
+            </small>
+          )
+        )}
+        <div className="flex flex-wrap items-center justify-end gap-3">
+          {feedback && (
+            <Confirm
+              title="Discard this draft?"
+              detail="This clears the form in this tab. Saved sessions stay in your log."
+              action="Discard draft"
+              onConfirm={() => clear()}
+              className="rq-text-link min-h-11"
+            >
+              Discard draft
+            </Confirm>
+          )}
+          <Button aria-busy={pending} disabled={pending || busy || (!!goal && !goals)} type="submit">
+            {pending ? "Saving…" : "Save session"}
+          </Button>
+        </div>
+      </fieldset>
     </Form>
   );
 }
@@ -219,7 +324,6 @@ function StudyLog() {
   const goals = useGoalLinks(convexUserId);
   const chosen = growth?.find((g) => g._id === practice);
   const summary = useQuery(api.education.getSkillSummary, args || "skip");
-  const log = useMutation(api.education.log);
   const remove = useMutation(api.education.remove);
   const [busy, setBusy] = useState(false);
   const [deleting, confirm] = useState<Session | null>(null);
@@ -246,37 +350,6 @@ function StudyLog() {
     return { trend, filtered, days: totals.size, minutes: trend.reduce((sum, day) => sum + day.minutes, 0) };
   }, [sessions, query, today]);
 
-  async function save(form: FormData) {
-    if (!convexUserId || busy) return false;
-    const field = (key: string) => String(form.get(key) || "").trim();
-    if (!field("skill")) {
-      toast.error("Add a subject or skill to save your session.");
-      return false;
-    }
-    setBusy(true);
-    try {
-      await log({
-        userId: convexUserId,
-        date: today,
-        skill: field("skill"),
-        minutes: Number(field("minutes")),
-        linkedGrowthId: growth?.find((g) => g._id === field("practice"))?._id,
-        linkedGoalId: goals?.find((g) => g._id === field("goal"))?._id,
-        whatLearned: field("what") || undefined,
-        mastery: field("mastery") ? Number(field("mastery")) : undefined,
-        notes: field("notes") || undefined,
-      });
-      setQuery("");
-      setLimit(8);
-      toast.success("Session saved.");
-      return true;
-    } catch {
-      toast.error("Couldn’t save the session. Your text is still here.");
-      return false;
-    } finally {
-      setBusy(false);
-    }
-  }
   async function removeEntry() {
     if (!deleting || busy) return;
     setBusy(true);
@@ -308,16 +381,20 @@ function StudyLog() {
       </Suspense>
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
         <BentoCard>
-          {practice && !growth ? (
+          {!convexUserId || (practice && !growth) ? (
             <Skeleton className="w-full h-44" />
           ) : (
             <EntryForm
-              key={practice ?? "new"}
+              key={JSON.stringify([convexUserId, practice])}
+              owner={convexUserId}
               initial={chosen}
               goals={goals}
               growth={growth ?? []}
-              onSave={save}
-              busy={busy || !convexUserId}
+              onSaved={() => {
+                setLimit(8);
+                setQuery("");
+              }}
+              busy={busy}
             />
           )}
         </BentoCard>

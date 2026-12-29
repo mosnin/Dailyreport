@@ -301,6 +301,7 @@ body {
 svg[data-jiggicon] { flex-shrink:0; }
 .rq-button { border-radius:7px; font-size:13px; font-weight:540; min-height:34px; letter-spacing:-.014em; }
 .rq-button:disabled { cursor:not-allowed; }
+@media (max-width:900px), (pointer:coarse) { .rq-button { min-height:44px; } }
 .rq-dialog { background:#0c0c0c; color:#f4f4f4; border:1px solid #2b2b2b; border-radius:14px; font-size:14px; }
 .rq-close { position:absolute; right:10px; top:10px; width:34px; height:34px; display:grid; place-items:center; }
 .rq-notices { position:fixed; inset:auto 18px calc(20px + env(safe-area-inset-bottom)) auto; z-index:200; display:flex; flex-direction:column; gap:6px; width:min(340px, calc(100vw - 36px)); }

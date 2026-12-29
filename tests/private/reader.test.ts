@@ -78,3 +78,53 @@ test("a failed write reconciles the affected reports with the server", async () 
   await turn();
   assert.equal(reader.items.get(key("report"))?.data, 2);
 });
+
+test("a slow read survives the next poll but never overwrites a concurrent save", async (t) => {
+  const reader = new Reader("fixture");
+  const originalDocument = Object.getOwnPropertyDescriptor(globalThis, "document")!;
+  const browser = new EventTarget();
+  Object.defineProperty(globalThis, "window", { configurable: true, value: browser });
+  Object.defineProperty(globalThis, "document", {
+    configurable: true,
+    value: Object.assign(new EventTarget(), { visibilityState: "visible" }),
+  });
+  t.mock.timers.enable({ apis: ["setInterval"] });
+  const requests: Array<(answer: number) => void> = [];
+  globalThis.fetch = async (_, init) => {
+    assert.ok(init?.signal);
+    if (JSON.parse(String(init.body)).kind === "mutation") return Response.json({ value: 1 });
+    return new Promise<Response>((resolve) => {
+      requests.push((n) => resolve(Response.json({ value: [n] })));
+    });
+  };
+  const disconnect = reader.connect();
+  const entry = key("study");
+  const leave = reader.subscribe(entry, () => {});
+  try {
+    await turn();
+    t.mock.timers.tick(16_000);
+    await turn();
+    assert.equal(requests.length, 1);
+    requests[0](1);
+    await turn();
+    assert.equal(reader.items.get(entry)?.data, 1);
+
+    t.mock.timers.tick(8_000);
+    await turn();
+    assert.equal(requests.length, 2);
+    await reader.submit("mutation", { name: "save", args: {} });
+    await turn();
+    assert.equal(requests.length, 3);
+    requests[2](3);
+    await turn();
+    requests[1](2);
+    await turn();
+    assert.equal(reader.items.get(entry)?.data, 3);
+  } finally {
+    leave();
+    disconnect();
+    t.mock.timers.reset();
+    Reflect.deleteProperty(globalThis, "window");
+    Object.defineProperty(globalThis, "document", originalDocument);
+  }
+});

@@ -1,5 +1,6 @@
 "use client";
 
+import { WaitingForSave } from "@/components/ui/save-feedback";
 import { DisclosureTitle } from "@/components/ui/disclosure";
 import Link from "next/link";
 import { Input, Form, Textarea } from "@/components/ui/fields";
@@ -234,7 +235,7 @@ export function DailyReportForm({
     setReviewText("");
   }
 
-  async function save(r: DailyReportResponses) {
+  async function save(r: DailyReportResponses, draft: DailyReportResponses) {
     if (writing.current || changed) return;
     writing.current = true;
     const request = ++version.current;
@@ -252,7 +253,7 @@ export function DailyReportForm({
       setSaving(false);
     }
     if (request !== version.current) return;
-    clearDraft(draftKey);
+    clearDraft(draftKey, draft);
     setEarned(!hasReflection(initialResponses) && revision === submittedAt && reportDate <= todayString());
     setStatus("saved");
     setReviewText("");
@@ -312,7 +313,7 @@ export function DailyReportForm({
       />
       {status === "failed" && !changed && (
         <p role="alert" className="mt-4 text-sm text-neutral-300">
-          Could not save this report. Your answers are still here. Please try again.
+          We couldn’t confirm the save. Your answers are here. Check Calendar or try again.
         </p>
       )}
       {status === "saved" && !changed && (
@@ -357,7 +358,7 @@ export function ReportEditor({
   layoutKey?: string;
   saving?: boolean;
   changed?: boolean;
-  save: (r: DailyReportResponses) => void;
+  save: (r: DailyReportResponses, draft: DailyReportResponses) => void;
   onDirty?: () => void;
   saved?: boolean;
   earned?: boolean;
@@ -795,7 +796,7 @@ export function ReportEditor({
       else top.current?.querySelector<HTMLElement>('[data-report-id="' + missing + '"] textarea')?.focus();
       return;
     }
-    save({ ...r, additionalQuestions: extra.filter((q) => q.answer.trim()) });
+    save({ ...r, additionalQuestions: extra.filter((q) => q.answer.trim()) }, r);
   }
   return (
     <>
@@ -873,7 +874,7 @@ export function ReportEditor({
               </section>
             )}
             <div className="journal-actions">
-              {options.focus && index > 0 ? (
+              {saving ? <WaitingForSave /> : options.focus && index > 0 ? (
                 <Pressable type="button" className="q-layout" onClick={() => move(sections[index - 1].id)}>
                   <ChevronLeft size={14} />Previous
                 </Pressable>
@@ -884,7 +885,7 @@ export function ReportEditor({
                     : <span>{count} of {sections.length} answered</span>}
                 </div>
               )}
-              <Button type="submit" disabled={saving || ((saved || changed) && (!options.focus || last))} data-saved={saved && !changed && (!options.focus || last)}>
+              <Button type="submit" aria-busy={saving} disabled={saving || ((saved || changed) && (!options.focus || last))} data-saved={saved && !changed && (!options.focus || last)}>
                 {options.focus && !last
                   ? <>Next <ArrowRight size={15} /></>
                   : changed
