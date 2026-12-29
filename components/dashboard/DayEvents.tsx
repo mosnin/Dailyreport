@@ -73,7 +73,7 @@ function CalendarRead({ userId, date }: { userId: Id<"users">; date: string }) {
           ) : status?.status === "disconnected" ? (
             <p>
               Reconnect Google Calendar in{" "}
-              <Link className="underline" href="/settings#tools">
+              <Link className="rq-text-link min-h-11 underline" href="/settings#tools">
                 Settings
               </Link>
               .

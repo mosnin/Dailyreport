@@ -1,6 +1,7 @@
 "use client";
 
 import { changedAnswers, changeAnswer, type CheckInDraft } from "@/lib/checkIn";
+import { TrackerHistory } from "@/components/trackers/TrackerHistory";
 import { CheckInReview } from "@/components/trackers/CheckInReview";
 import { Meter } from "@/components/charts/Meter";
 
@@ -14,6 +15,7 @@ import type { Id } from "@/convex/_generated/dataModel";
 import { useConvexUser } from "@/hooks/useConvexUser";
 import { Skeleton } from "@/components/ui/skeleton";
 import { BentoCard } from "@/components/bento/BentoCard";
+import { TrackerMark } from "@/components/trackers/TrackerMark";
 import { ScoreRing } from "@/components/bento/ScoreRing";
 import { PageHeader } from "@/components/bento/PageHeader";
 import { AreaTrend } from "@/components/charts/Charts";
@@ -27,18 +29,11 @@ import {
   hasTrackerData,
   trackerIssue,
   type TrackerDraft,
-  type TrackerField,
 } from "@/lib/trackers";
 import { todayString } from "@/lib/utils";
 import { toast } from "@/components/ui/notifications";
 import { Flame } from "@/components/icons";
 import Link from "next/link";
-
-function formatValue(field: TrackerField, v: unknown): string {
-  if (v === undefined || v === null || v === "") return "-";
-  if (field.type === "boolean") return v === true || v === "true" ? "Yes" : "No";
-  return `${v}${field.unit ? " " + field.unit : ""}`;
-}
 
 export default function TrackerDetailPage() {
   const params = useParams();
@@ -127,9 +122,17 @@ export default function TrackerDetailPage() {
   const avg7 = average(measured.filter((e) => e.date >= since(7)));
   const avgPrev7 = average(measured.filter((e) => e.date >= since(14) && e.date < since(7)));
   const momentum = avg7 != null && avgPrev7 != null ? Math.round(avg7 - avgPrev7) : null;
-  const history = [...rows].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 21);
-  const scoredFields = tracker.fields.filter((f) => f.type !== "text");
-
+  const scored = breakdown.length > 0;
+  const periodLabel = tracker.cadence === "weekly" ? "8-week average" : "14-day average";
+  const samples = summary?.samples;
+  const history = (
+    <TrackerHistory
+      key={trackerId}
+      trackerId={trackerId}
+      fields={tracker.fields}
+      today={overview?.asOf ?? todayString()}
+    />
+  );
   const draft: TrackerDraft = {
     name: tracker.name,
     color: tracker.color,
@@ -166,7 +169,7 @@ export default function TrackerDetailPage() {
   }
 
   return (
-    <div className="space-y-4 pb-6">
+    <div className="rq-tracker-view space-y-4 pb-6">
       <PageHeader
         eyebrow={tracker.cadence === "weekly" ? "Weekly tracker" : "Daily tracker"}
         title={tracker.name}
@@ -254,38 +257,44 @@ export default function TrackerDetailPage() {
         </BentoCard>
       )}
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-        {/* Score */}
-        <BentoCard className="flex flex-col items-center justify-center text-center" delay={0.02}>
-          <ScoreRing value={(tracker.archived ? avg30 : score) ?? 0} color={color} size={104}>
+      {tracker.archived ? (
+        history
+      ) : (
+        <div className="rq-tracker-focus">
+          <BentoCard className="rq-tracker-mean">
+            {scored && score !== null ? (
+              <ScoreRing value={score} size={80} stroke={6} label={periodLabel}>
+                <span className="text-xl font-semibold numeral">{score}</span>
+              </ScoreRing>
+            ) : (
+              <TrackerMark name={tracker.name} color={tracker.color} size={48} />
+            )}
             <div>
-              <div className="text-2xl font-bold numeral leading-none">
-                {(tracker.archived ? avg30 : score) ?? "—"}
-              </div>
-              <div className="text-[10px] uppercase tracking-wide text-muted-foreground mt-1">
-                {tracker.archived ? "30-day average" : "Score"}
-              </div>
+              <h2 className="font-semibold">{scored ? periodLabel : "Last 30 days"}</h2>
+              <p className="text-sm text-muted-foreground">
+                {!scored
+                  ? logged30 + (logged30 === 1 ? " check-in" : " check-ins")
+                  : !samples
+                    ? "No scores yet"
+                    : samples + (samples === 1 ? " scored entry" : " scored entries")}
+              </p>
+              {streak > 1 && (
+                <p className="mt-1 flex items-center gap-1 text-xs font-medium text-muted-foreground">
+                  <Flame className="h-3.5 w-3.5" style={{ color }} />
+                  {streak}-{tracker.cadence === "weekly" ? "week" : "day"} streak
+                </p>
+              )}
             </div>
-          </ScoreRing>
-          <p className="text-xs text-muted-foreground mt-3">
-            {tracker.archived ? "Archived" : score === null ? "Log to start scoring" : scoreLabel(score)}
-          </p>
-          {streak > 1 && (
-            <p className="mt-2 flex items-center gap-1 text-xs font-medium text-muted-foreground">
-              <Flame className="h-3.5 w-3.5" style={{ color }} />
-              {streak}-{tracker.cadence === "weekly" ? "week" : "day"} streak
-            </p>
-          )}
-        </BentoCard>
+          </BentoCard>
 
-        {/* Log form */}
-        {!tracker.archived && (
-          <BentoCard className="col-span-2 lg:col-span-2" delay={0.05}>
+          {/* Log form */}
+          <BentoCard className="rq-log-box" delay={0.05}>
             <div className="flex items-center justify-between mb-4">
               <h2 className="font-semibold">Log {tracker.cadence === "weekly" ? "this week" : "today"}</h2>
               {liveScore != null && (
                 <span className="text-sm numeral text-muted-foreground">
-                  Score <span className="font-semibold text-foreground">{liveScore}</span>
+                  {edits ? "Estimate" : "Score"}{" "}
+                  <span className="font-semibold text-foreground">{liveScore}</span>
                 </span>
               )}
             </div>
@@ -322,139 +331,117 @@ export default function TrackerDetailPage() {
               {saving ? "Saving..." : todayEntry ? "Update entry" : "Save entry"}
             </Pressable>
           </BentoCard>
-        )}
 
-        {/* Score breakdown - legible scoring */}
-        <BentoCard className="flex flex-col gap-3" delay={0.08}>
-          <h2 className="font-semibold">Score breakdown</h2>
-          {breakdown.length === 0 ? (
-            <p className="text-sm text-muted-foreground">This tracker has no scored fields.</p>
-          ) : (
-            <div className="space-y-2.5">
-              {breakdown.map((b) => (
-                <div key={b.key}>
-                  <div className="flex items-center gap-2 justify-between text-xs mb-1">
-                    <span className="text-muted-foreground">{b.label}</span>
-                    <span className="numeral shrink-0">
-                      {b.score === null ? "—" : Math.round(b.score)}{" "}
-                      <span className="text-muted-foreground/60">· {b.weightPct}%</span>
-                    </span>
+          {/* Score breakdown - legible scoring */}
+          <BentoCard className="flex flex-col gap-3" delay={0.08}>
+            <h2 className="font-semibold">{scored ? "Score breakdown" : "Notes"}</h2>
+            {breakdown.length === 0 ? (
+              <p className="text-sm text-muted-foreground">
+                Each check-in goes into your history without a score.
+              </p>
+            ) : (
+              <div className="space-y-4">
+                {breakdown.map((b) => (
+                  <div key={b.key}>
+                    <div className="flex items-center gap-2 justify-between text-xs mb-1">
+                      <span className="text-muted-foreground">{b.label}</span>
+                      <span className="numeral shrink-0">
+                        {b.score === null ? "—" : Math.round(b.score)}{" "}
+                        <span className="text-muted-foreground">· {b.weightPct}% weight</span>
+                      </span>
+                    </div>
+                    <Meter value={b.score} label={b.label} />
                   </div>
-                  <Meter value={b.score} label={b.label} />
-                </div>
-              ))}
-            </div>
-          )}
-        </BentoCard>
-      </div>
-
-      {/* Trend */}
-      <BentoCard delay={0.1}>
-        <h2 className="font-semibold mb-3">Score over time</h2>
-        {chartData.length >= 2 ? (
-          <AreaTrend
-            data={chartData}
-            dataKey="score"
-            name="Score"
-            color={color}
-            height={220}
-            domain={[0, 100]}
-          />
-        ) : (
-          <div className="grid h-[180px] place-items-center text-sm text-muted-foreground">
-            Log a few entries to see your trend.
-          </div>
-        )}
-      </BentoCard>
-
-      {/* Analytics */}
-      <div>
-        <p className="mb-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground/60">
-          Analytics
-        </p>
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-          <BentoCard delay={0.02}>
-            <p className="text-[11px] uppercase tracking-wide text-muted-foreground">30-day average</p>
-            <p className="mt-1 text-2xl font-bold numeral">{avg30 ?? "-"}</p>
-            <p className="text-xs text-muted-foreground">{avg30 != null ? scoreLabel(avg30) : "No data yet"}</p>
-          </BentoCard>
-          <BentoCard delay={0.04}>
-            <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Momentum</p>
-            <p
-              className="mt-1 text-2xl font-bold numeral"
-              style={{
-                color:
-                  momentum != null && momentum !== 0
-                    ? momentum > 0
-                      ? "var(--primary)"
-                      : "oklch(0.7 0.18 16)"
-                    : undefined,
-              }}
-            >
-              {momentum == null ? "-" : `${momentum > 0 ? "+" : ""}${momentum}`}
-            </p>
-            <p className="text-xs text-muted-foreground">vs the prior week</p>
-          </BentoCard>
-          <BentoCard delay={0.06}>
-            <p className="text-[11px] uppercase tracking-wide text-muted-foreground">
-              {tracker.cadence === "weekly" ? "Logged (30d)" : "Consistency"}
-            </p>
-            <p className="mt-1 text-2xl font-bold numeral">
-              {consistency != null ? `${consistency}%` : logged30}
-            </p>
-            <p className="text-xs text-muted-foreground">
-              {logged30} {logged30 === 1 ? "entry" : "entries"} in 30 days
-            </p>
-          </BentoCard>
-          <BentoCard delay={0.08}>
-            <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Best day</p>
-            <p className="mt-1 text-2xl font-bold numeral">{best ? best.score : "-"}</p>
-            <p className="text-xs text-muted-foreground">
-              {best
-                ? new Date(best.date + "T12:00:00").toLocaleDateString("en-US", {
-                    month: "short",
-                    day: "numeric",
-                  })
-                : "No data yet"}
-            </p>
+                ))}
+                <p className="text-xs leading-relaxed text-muted-foreground">
+                  Weights apply to a full entry. Blank fields don’t affect your score.
+                </p>
+              </div>
+            )}
           </BentoCard>
         </div>
-      </div>
+      )}
+      {scored && (!tracker.archived || chartData.length >= 2) && (
+        <>
+          {/* Trend */}
+          <BentoCard delay={0.1}>
+            <h2 className="font-semibold mb-3">Score over 90 days</h2>
+            {chartData.length >= 2 ? (
+              <AreaTrend
+                data={chartData}
+                dataKey="score"
+                name="Score"
+                color={color}
+                height={220}
+                domain={[0, 100]}
+              />
+            ) : (
+              <div className="grid min-h-20 place-items-center text-sm text-muted-foreground">
+                {chartData.length === 1
+                  ? "Add a second score to see the trend."
+                  : "Save two scored entries to see the trend."}
+              </div>
+            )}
+          </BentoCard>
 
-      {/* History */}
-      <BentoCard delay={0.12}>
-        <h2 className="font-semibold mb-3">History</h2>
-        {history.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No entries yet.</p>
-        ) : (
-          <div className="divide-y divide-border/40">
-            {history.map((e) => {
-              const preview = scoredFields
-                .filter((f) => e.values?.[f.key] !== undefined && e.values?.[f.key] !== "")
-                .slice(0, 4)
-                .map((f) => `${f.label} ${formatValue(f, e.values[f.key])}`)
-                .join("  ·  ");
-              return (
-                <div key={e._id} className="flex items-center gap-4 py-3 first:pt-0 last:pb-0">
-                  <div className="w-16 shrink-0 text-xs font-medium text-muted-foreground">
-                    {new Date(e.date + "T12:00:00").toLocaleDateString("en-US", {
-                      month: "short",
-                      day: "numeric",
-                    })}
-                  </div>
-                  <p className="flex-1 min-w-0 truncate text-xs text-muted-foreground">{preview || "Logged"}</p>
-                  <span
-                    className="shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold numeral"
-                    style={{ color, background: `color-mix(in oklch, ${color} 14%, transparent)` }}
-                  >
-                    {e.scored === false ? "Unscored" : e.score}
-                  </span>
-                </div>
-              );
-            })}
+          {/* Analytics */}
+          <div>
+            <p className="mb-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+              Analytics
+            </p>
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+              <BentoCard delay={0.02}>
+                <p className="text-[11px] uppercase tracking-wide text-muted-foreground">30-day average</p>
+                <p className="mt-1 text-2xl font-bold numeral">{avg30 ?? "-"}</p>
+                <p className="text-xs text-muted-foreground">
+                  {avg30 != null ? scoreLabel(avg30) : "No data yet"}
+                </p>
+              </BentoCard>
+              <BentoCard delay={0.04}>
+                <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Momentum</p>
+                <p
+                  className="mt-1 text-2xl font-bold numeral"
+                  style={{
+                    color:
+                      momentum != null && momentum !== 0
+                        ? momentum > 0
+                          ? "var(--primary)"
+                          : "var(--muted-foreground)"
+                        : undefined,
+                  }}
+                >
+                  {momentum == null ? "-" : `${momentum > 0 ? "+" : ""}${momentum}`}
+                </p>
+                <p className="text-xs text-muted-foreground">vs the prior week</p>
+              </BentoCard>
+              <BentoCard delay={0.06}>
+                <p className="text-[11px] uppercase tracking-wide text-muted-foreground">
+                  {tracker.cadence === "weekly" ? "Logged (30d)" : "Consistency"}
+                </p>
+                <p className="mt-1 text-2xl font-bold numeral">
+                  {consistency != null ? `${consistency}%` : logged30}
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  {logged30} {logged30 === 1 ? "entry" : "entries"} in 30 days
+                </p>
+              </BentoCard>
+              <BentoCard delay={0.08}>
+                <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Best in 90 days</p>
+                <p className="mt-1 text-2xl font-bold numeral">{best ? best.score : "-"}</p>
+                <p className="text-xs text-muted-foreground">
+                  {best
+                    ? new Date(best.date + "T12:00:00").toLocaleDateString("en-US", {
+                        month: "short",
+                        day: "numeric",
+                      })
+                    : "No data yet"}
+                </p>
+              </BentoCard>
+            </div>
           </div>
-        )}
-      </BentoCard>
+        </>
+      )}
+      {!tracker.archived && history}
     </div>
   );
 }

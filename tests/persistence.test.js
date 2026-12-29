@@ -150,6 +150,28 @@ describe("Daily Report transactions", () => {
     await expect(save({...local,base:{...local.base,date:"2026-09-14"}})).rejects.toThrow(/changed/);
   });
 
+  it("pages through older archived answers including written notes and never crosses accounts", async () => {
+    const { owner, other, userId } = await fixture();
+    const trackerId = await owner.mutation(api.trackers.create,{
+      userId, name:"Questions", cadence:"daily", color:"sky",
+      fields:[{key:"why",label:"Why?",type:"text",weight:0}],
+    });
+    for(let i=1;i<=14;i++) await owner.mutation(api.trackers.logEntry,{
+      userId, trackerId,date:"2024-09-"+String(i).padStart(2,"0"),values:{why:"Entry "+i}
+    });
+    const tracker=await owner.query(api.trackers.get,{trackerId});
+    await owner.mutation(api.trackers.update,{trackerId,archived:true,expectedUpdatedAt:tracker.updatedAt});
+    const read=through=>owner.query(api.trackers.history,{trackerId,through});
+    await expect(other.query(api.trackers.history,{trackerId,through:date})).rejects.toThrow();
+    const recent=await read(date);
+    expect(recent.rows).toHaveLength(12);
+    expect(recent.rows[0]).toMatchObject({values:{why:"Entry 14"},scored:false});
+    const older=await read(recent.next);
+    expect(older.rows.map(row=>row.values.why)).toEqual(["Entry 2","Entry 1"]);
+    expect(older.next).toBeNull();
+    expect(await read("2024-08-31")).toEqual({rows:[],next:null});
+  });
+
   it("logs a tracker, changes the score and reopens the same entry", async () => {
     const { owner, userId, other } = await fixture();
     const trackerId = await owner.mutation(api.trackers.create, {

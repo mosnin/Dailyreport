@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -39,7 +39,7 @@ export function ExampleBar({ children, learning }: FrameProps) {
 function AppFrame(props: FrameProps) {
   return (
     <SidebarProvider className="rq-shell" defaultWidth={238} minWidth={216}
-      mobileBreakpoint={900} collapsible="icon" peekable={false} animationDuration={195}>
+      mobileBreakpoint={901} collapsible="icon" peekable={false} animationDuration={195}>
       <Frame {...props} />
     </SidebarProvider>
   );
@@ -79,7 +79,6 @@ function Section({ section, current, small, close }: {
   const { items, label, collapsible } = section;
   const here = items.some(item => navHere(current, item.href));
   const links = items.map(item => <SideItem key={item.href} item={item} current={current} small={small} close={close} />);
-  if (small && collapsible && !here) return null;
   if (!collapsible || small) return <div className="rq-nav-group">
     <p className="rq-group-title">{label}</p>{links}
   </div>;
@@ -149,6 +148,27 @@ function Frame({ children, name, admin, preview, learning }: FrameProps) {
   const navProps = { current: learning && preview ? current.replace("/learn", path) : current, small, close };
   const label = isMobile ? "Close navigation" : open ? "Collapse sidebar" : "Expand sidebar";
   const account = name || "Account";
+  const menu = useRef<HTMLElement>(null);
+  // Keep the selected page in view on short displays and after a deep link.
+  // Scroll the navigation viewport alone so the document keeps its position.
+  useEffect(() => {
+    if (isMobile && !openMobile) return;
+    const viewport = menu.current?.closest<HTMLElement>('[data-sidebar="viewport"]');
+    if (!viewport) return;
+    const reveal = () => {
+      const selected = menu.current?.querySelector<HTMLElement>('[aria-current="page"]');
+      if (!selected) return;
+      const bounds = viewport.getBoundingClientRect();
+      const link = selected.getBoundingClientRect();
+      const dy = link.top < bounds.top ? link.top - bounds.top - 8 :
+        link.bottom > bounds.bottom ? link.bottom - bounds.bottom + 8 : 0;
+      if (dy) viewport.scrollTop += dy;
+    };
+    // Also covers rotating a phone, resizing a window or changing text size.
+    const observer = new ResizeObserver(reveal);
+    observer.observe(viewport);
+    return () => observer.disconnect();
+  }, [current, isMobile, openMobile, small]);
 
   return (
     <>
@@ -172,7 +192,7 @@ function Frame({ children, name, admin, preview, learning }: FrameProps) {
           )}
         </SidebarHeader>
         <SidebarContent className="rq-side-body">
-          <nav className="rq-destinations" aria-label={learning ? "Applied IQ navigation" : "Reports navigation"}>
+          <nav ref={menu} className="rq-destinations" aria-label={learning ? "Applied IQ navigation" : "Reports navigation"}>
             {sideSections.map(group => <Section key={group.label} section={group} {...navProps} />)}
             {admin && <SideItem {...navProps} item={{ href: "/admin", label: "Administration", icon: ShieldCheck }} />}
           </nav>

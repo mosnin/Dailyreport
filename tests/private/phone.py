@@ -48,6 +48,14 @@ with sync_playwright() as driver:
     def button(name):
         return page.get_by_role("button", name=name, exact=True).first
 
+    def navigation():
+        button("Open navigation").tap()
+        panel = page.locator(".rq-side[data-mobile]")
+        expect(panel).to_have_attribute("aria-hidden", "false")
+        expect(panel.get_by_role("link", name="Settings", exact=True)).to_be_in_viewport(ratio=0.95)
+        expect(panel.get_by_role("button", name="Sign out")).to_be_in_viewport(ratio=0.95)
+        return panel
+
     def capture(name):
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
         if shots:
@@ -75,8 +83,9 @@ with sync_playwright() as driver:
     expect(page.locator(".saveReceipt details")).not_to_have_attribute("open", "")
     assert "ai:generateSubmitCallback" not in actions and "ai:analyzeGoalHealth" not in actions
     print(engine, "registered and saved without mail or automatic coaching", flush=True)
-    button("Open navigation").tap()
-    page.get_by_role("link", name="Calendar", exact=True).tap()
+    panel = navigation()
+    panel.get_by_role("link", name="Calendar", exact=True).tap()
+    expect(panel).to_have_attribute("aria-hidden", "true")
     chosen = page.locator(f'button[data-date="{day}"][aria-label$=" · submitted"]')
     expect(chosen).to_have_attribute("aria-pressed", "true", timeout=20000)
     chosen.tap()
@@ -88,13 +97,14 @@ with sync_playwright() as driver:
     button("Update report").tap()
     expect(page.get_by_text("Compared two models and found a price ceiling.", exact=True)).to_be_visible(timeout=20000)
     print(engine, "opened and edited the selected calendar date", flush=True)
-    button("Workspace menu").tap()
-    button("Sign out").tap()
+    navigation().get_by_role("button", name="Sign out").tap()
     page.wait_for_url(origin + "/")
     page.goto(origin + "/reports/daily?date=" + day, wait_until="domcontentloaded")
     submit(False)
     expect(activity).to_have_value("Compared two models and found a price ceiling.", timeout=20000)
     capture("return")
+    expect(page.locator(".rq-mobile").get_by_role("link", name="Reports")).to_have_attribute("aria-current","page")
+    expect(page.locator(".rq-mobile").get_by_role("link", name="Applied IQ")).to_have_attribute("href","/learn")
     assert requests == ["/api/auth/sign-up/email", "/api/auth/sign-out", "/api/auth/sign-in/email"]
     assert not errors, errors
     print(engine, "signed back in and reopened the edited report on mobile", flush=True)

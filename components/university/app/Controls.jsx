@@ -302,7 +302,7 @@ export function StoredViews({ storage, save, restore }) {
   }
   return (
     <div className="deskFields">
-      <h3>Saved views</h3>
+      <h2>Saved views</h2>
       <p>Keep a field, layout, focus and camera together on this device.</p>
       <Form
         onSubmit={(e) => {

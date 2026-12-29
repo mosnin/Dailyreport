@@ -3,7 +3,7 @@
 import { Input, Textarea } from "@/components/ui/fields";
 import { Pressable } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import type { TrackerField } from "@/lib/trackers";
+import { fieldMeaning, type TrackerField } from "@/lib/trackers";
 
 /** Renders a log form dynamically from a tracker's field definitions. */
 export function TrackerLogForm({
@@ -21,14 +21,12 @@ export function TrackerLogForm({
     <div className="space-y-5">
       {fields.map((f) => (
         <div key={f.key} role="group" aria-label={f.label}>
-          <div className="mb-1.5 flex items-center justify-between text-sm font-medium">
+          <div className="mb-1.5 flex items-baseline justify-between gap-2 flex-wrap text-sm font-medium">
             <span>
               {f.label}
               {f.unit && <span className="ml-1 text-xs text-muted-foreground">({f.unit})</span>}
             </span>
-            {f.weight > 0 && (
-              <span className="text-[10px] uppercase tracking-wide text-muted-foreground">scored</span>
-            )}
+            {f.weight > 0 && <span className="text-xs text-muted-foreground">{fieldMeaning(f)}</span>}
           </div>
 
           {f.type === "boolean" ? (

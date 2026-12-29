@@ -20,7 +20,7 @@
   .iq-interval summary:hover { color:var(--paper); }
   .iq-interval p { max-width:68ch; }
   .iq-queue .rq-segments { width:max-content; max-width:100%; }
-  .iq-queue .rq-segments button { min-height:38px; padding:7px 16px; }
+  .iq-queue .rq-segments button { min-height:38px; min-width:max-content; flex:0 0 auto; white-space:nowrap; border-radius:7px; padding:7px 16px; }
   .iq-queue .iq-heading { margin:28px 0 14px; }
   .iq-queue-row {
     display:flex; align-items:center; gap:15px; text-align:left; width:100%;

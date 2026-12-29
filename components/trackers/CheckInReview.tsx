@@ -26,13 +26,13 @@ export function CheckInReview({
 }) {
   return (
     <div className="rq-check-review">
-      <h3 role="alert">
+      <p role="alert" className="font-semibold">
         {draft.base.date !== live.date
           ? "The current entry is now " + formatDateLabel(live.date) + "."
           : draft.base.trackerUpdatedAt !== live.trackerUpdatedAt
             ? "The tracker settings changed."
             : "This entry changed elsewhere."}
-      </h3>
+      </p>
       <p>Review the saved values below. Your edits are still in the form.</p>
       <dl>
         {fields

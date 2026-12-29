@@ -318,6 +318,23 @@ export const getEntries = query({
   },
 });
 
+// History is independent of the current score window. Each tracker has one
+// entry per date. Fetch one date beyond the page as the inclusive cursor.
+export const history = query({
+  args: { trackerId: v.id("trackers"), through: v.string() },
+  handler: async (ctx, { trackerId, through }) => {
+    const tracker = await ctx.db.get(trackerId);
+    if (!tracker || !isDay(through)) return { rows: [], next: null };
+    await requireOwner(ctx, tracker.userId);
+    const page = await ctx.db
+      .query("trackerEntries")
+      .withIndex("by_tracker_date", (q) => q.eq("trackerId", trackerId).lte("date", through))
+      .order("desc")
+      .take(13);
+    return { rows: page.slice(0, 12), next: page[12]?.date ?? null };
+  },
+});
+
 // Overview for the hub + dashboard: every tracker with its current score + composite.
 export async function trackerOverview(ctx: QueryCtx, args: { userId: Id<"users">; timeZone?: string }) {
   const trackers = (

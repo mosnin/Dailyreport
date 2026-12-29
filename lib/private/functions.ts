@@ -168,6 +168,7 @@ export const allowed = new Set([
   "trackers:get",
   "trackers:getDueToday",
   "trackers:getEntries",
+  "trackers:history",
   "trackers:getEntry",
   "trackers:getOverview",
   "trackers:getSeries",

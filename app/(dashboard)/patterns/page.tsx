@@ -109,7 +109,7 @@ export default function PatternsPage() {
                   <NotebookPen size={16} />
                   Write a report
                 </Link>
-                <Link href="/learn" className="rq-text-link">
+                <Link href="/learn" className="rq-text-link min-h-11">
                   <BookOpen />
                   Explore curricula
                 </Link>
@@ -177,11 +177,11 @@ export default function PatternsPage() {
             </section>
           )}
           <div className="mt-8 flex gap-5 flex-wrap items-center">
-            <Link href="/reports/weekly" className="rq-text-link">
+            <Link href="/reports/weekly" className="rq-text-link min-h-11">
               Write a weekly review
               <ArrowUpRight />
             </Link>
-            <Link href="/progress" className="rq-text-link">
+            <Link href="/progress" className="rq-text-link min-h-11">
               View progress
               <ArrowUpRight />
             </Link>

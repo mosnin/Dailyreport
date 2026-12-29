@@ -101,13 +101,13 @@ export default function TrackersPage() {
                 </div>
                 <div>
                   <div className="flex items-baseline gap-1.5">
-                    <span className="text-2xl font-bold numeral">{t.needsData ? "-" : t.score}</span>
+                    <span className="text-2xl font-bold numeral">{t.needsData ? "—" : t.score}</span>
                     {!t.needsData && <span className="text-xs text-muted-foreground">/ 100</span>}
                   </div>
                   <p className="text-sm font-medium mt-0.5 truncate">{t.name}</p>
                   <div className="flex items-center gap-2 mt-0.5">
                     <p className="text-xs text-muted-foreground">
-                      {t.needsData ? "No data yet" : scoreLabel(t.score)}
+                      {t.needsData ? (t.lastEntry ? "View history" : "No entries") : scoreLabel(t.score)}
                     </p>
                     {t.streak > 1 && (
                       <span className="flex items-center gap-0.5 text-xs text-muted-foreground numeral">

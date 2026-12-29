@@ -242,7 +242,7 @@ export function TrackerEditor({ draft, original, change }: Props) {
               <span className="text-muted-foreground">
                 {scored ? Math.round(normalized.fields[i].weight * 100) + "% of a full entry" : "Note only"}
               </span>
-              <div className="flex gap-3">
+              <div className="flex gap-2 rq-move-fields">
                 <Pressable
                   type="button"
                   disabled={!i}
