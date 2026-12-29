@@ -1,5 +1,6 @@
 "use client";
 
+import { Pressable } from "@/components/ui/button";
 import { useState } from "react";
 import { ReportEditor, type DailyReportResponses } from "@/components/reports/DailyReportForm";
 
@@ -16,9 +17,9 @@ export function ReportExample({ ready }: { ready: boolean }) {
     <>
       <div className="q-between flex-wrap">
         <h3>Daily report</h3>
-        <button className="q-link" onClick={() => edit(!editing)}>
+        <Pressable className="q-link" onClick={() => edit(!editing)}>
           {editing ? "Cancel" : "Try the report editor"}
-        </button>
+        </Pressable>
       </div>
       {editing ? (
         <div className="mt-5">
@@ -74,9 +75,9 @@ export function ReportExample({ ready }: { ready: boolean }) {
           <p className="q-label">What will you do tomorrow?</p>
           <p>{report.tomorrowPlan}</p>
           {saved && (
-            <button type="button" className="q-link mt-4" onClick={() => save(undefined)}>
+            <Pressable type="button" className="q-link mt-4" onClick={() => save(undefined)}>
               Restore example
-            </button>
+            </Pressable>
           )}
         </>
       )}

@@ -1,5 +1,8 @@
 "use client";
 
+import { MotionButton } from "@/components/ui/motion";
+
+import { Pressable } from "@/components/ui/button";
 import { useState, useMemo } from "react";
 import { useQuery, useMutation, useAction } from "@/lib/report-hooks";
 import { api } from "@/convex/_generated/api";
@@ -7,7 +10,7 @@ import { useConvexUser } from "@/hooks/useConvexUser";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { toast } from "sonner";
+import { toast } from "@/components/ui/notifications";
 import { format, parseISO } from "date-fns";
 import {
   CheckCircle2,
@@ -16,7 +19,7 @@ import {
   ChevronUp,
   ChevronRight,
   BrainCircuit,
-} from "lucide-react";
+} from "@/components/icons";
 import { cn } from "@/lib/utils";
 import { motion, AnimatePresence } from "motion/react";
 import { fadeUp, listVariants, itemVariants } from "@/lib/motion";
@@ -69,10 +72,10 @@ function statusLabel(p: Problem) {
 }
 
 function statusColor(p: Problem) {
-  if (p.solvedManually === true) return "text-green-600 dark:text-green-400";
-  if (p.solvedManually === false) return "text-red-500 dark:text-red-400";
-  if (p.aiResolved === true) return "text-emerald-500 dark:text-emerald-400";
-  if (p.aiResolved === false) return "text-amber-500 dark:text-amber-400";
+  if (p.solvedManually === true) return "text-primary dark:text-primary";
+  if (p.solvedManually === false) return "text-neutral-300 dark:text-neutral-300";
+  if (p.aiResolved === true) return "text-primary dark:text-primary";
+  if (p.aiResolved === false) return "text-neutral-200 dark:text-neutral-200";
   return "text-muted-foreground";
 }
 
@@ -90,14 +93,14 @@ function ProblemCard({
     <Card className={cn("transition-opacity", solved && "opacity-60")}>
       <CardHeader className="pb-2 pt-4 px-4">
         <div className="flex items-start gap-3">
-          <motion.button
+          <MotionButton
             whileTap={{ scale: 0.85 }}
             onClick={() => onToggle(problem.title, !solved)}
             className={cn(
               "mt-0.5 shrink-0 transition-colors",
               solved
-                ? "text-green-500 hover:text-muted-foreground"
-                : "text-muted-foreground/40 hover:text-green-500"
+                ? "text-primary hover:text-muted-foreground"
+                : "text-muted-foreground/40 hover:text-primary"
             )}
             title={solved ? "Mark as open" : "Mark as resolved"}
           >
@@ -106,7 +109,7 @@ function ProblemCard({
             ) : (
               <Circle className="w-5 h-5" />
             )}
-          </motion.button>
+          </MotionButton>
 
           <div className="flex-1 min-w-0">
             <CardTitle
@@ -119,7 +122,7 @@ function ProblemCard({
             </CardTitle>
             <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 mt-1">
               {solved && problem.resolvedAt ? (
-                <span className="text-xs text-emerald-600 dark:text-emerald-400 font-medium">
+                <span className="text-xs text-primary dark:text-primary font-medium">
                   Resolved {format(new Date(problem.resolvedAt), "MMM d, yyyy")}
                 </span>
               ) : (
@@ -146,13 +149,13 @@ function ProblemCard({
         <CardContent className="px-4 pb-4 pt-0 pl-12">
           {problem.solutions.length > 0 && (
             <div className="mt-1">
-              <button
+              <Pressable
                 onClick={() => setExpanded((v) => !v)}
                 className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors"
               >
                 {expanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
                 {expanded ? "Hide" : "Show"} proposed solutions
-              </button>
+              </Pressable>
               <AnimatePresence>
                 {expanded && (
                   <motion.div
@@ -279,8 +282,8 @@ export default function ProblemsPage() {
         >
           {([
             { label: "Total", count: problems.length, color: "text-foreground" },
-            { label: "Open", count: openProblems.length, color: "text-amber-500" },
-            { label: "Resolved", count: resolvedProblems.length, color: "text-emerald-500" },
+            { label: "Open", count: openProblems.length, color: "text-neutral-200" },
+            { label: "Resolved", count: resolvedProblems.length, color: "text-primary" },
           ]).map(({ label, count, color }) => (
             <motion.div
               key={label}
@@ -338,16 +341,16 @@ export default function ProblemsPage() {
           {/* Resolved section (collapsible) */}
           {resolvedProblems.length > 0 && (
             <div>
-              <button
+              <Pressable
                 aria-expanded={resolvedOpen}
                 onClick={() => setResolvedOpen((v) => !v)}
                 className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors py-2 w-full"
               >
                 <ChevronRight className={cn("w-4 h-4 transition-transform", resolvedOpen && "rotate-90")} />
-                <CheckCircle2 className="w-4 h-4 text-emerald-500" />
+                <CheckCircle2 className="w-4 h-4 text-primary" />
                 <span className="font-medium">Resolved</span>
                 <span className="text-xs bg-muted px-2 py-0.5 rounded-full">{resolvedProblems.length}</span>
-              </button>
+              </Pressable>
 
               <AnimatePresence>
                 {resolvedOpen && (

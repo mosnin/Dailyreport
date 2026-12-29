@@ -1,5 +1,5 @@
 import { createRoot } from "react-dom/client";
-import { Toaster } from "sonner";
+import { Toaster } from "@/components/ui/notifications";
 import { OnboardingGate } from "@/components/onboarding/OnboardingGate";
 import { ReportBar } from "@/components/layout/ReportBar";
 import Daily from "@/app/(dashboard)/reports/daily/page";
@@ -12,15 +12,14 @@ const Page = { "/today": Today, "/calendar": Calendar, "/reports/daily": Daily, 
 createRoot(document.getElementById("root")).render(
   <>
     <OnboardingGate>
-      <div className="reportsApp">
-        <ReportBar />
-        <main className="px-4 pb-14 md:px-8 pt-4 md:pt-7">
-          <div className="mx-auto w-full max-w-6xl">
+      <ReportBar>
+        <main className="rq-page">
+          <div className="rq-width">
             <Page />
           </div>
         </main>
-      </div>
+      </ReportBar>
     </OnboardingGate>
-    <Toaster theme="dark" />
+    <Toaster />
   </>,
 );

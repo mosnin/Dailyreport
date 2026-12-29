@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { Pressable } from "@/components/ui/button";
+import { useState } from "react";
 import { useQuery, useAction } from "@/lib/report-hooks";
 import { api } from "@/convex/_generated/api";
 import { useConvexUser } from "@/hooks/useConvexUser";
@@ -23,15 +24,18 @@ export default function AnalyticsPage() {
   const recommendations = useQuery(api.trackerAI.getRecommendations, convexUserId ? { userId: convexUserId, date: today } : "skip");
   const runRecommend = useAction(api.trackerAI.recommend);
 
-  // Generate today's cross-context recommendations once if missing and there's data.
-  const recKicked = useRef(false);
-  useEffect(() => {
-    if (recKicked.current) return;
-    if (!convexUserId || recommendations === undefined || recommendations !== null) return;
-    if (!overview?.trackers?.length) return;
-    recKicked.current = true;
-    runRecommend({ userId: convexUserId, date: today }).catch(() => {});
-  }, [convexUserId, recommendations, overview?.trackers?.length, runRecommend, today]);
+  const [reviewing, review] = useState(false);
+  const [error, setError] = useState("");
+  async function ask() {
+    if (reviewing || !convexUserId) return;
+    setError("");
+    review(true);
+    try {
+      const result = await runRecommend({ userId: convexUserId, date: today });
+      if (!result) setError("No recommendations available. Your saved entries are unchanged.");
+    } catch { setError("Couldn’t generate recommendations. Please try again."); }
+    finally { review(false); }
+  }
 
   if (!convexUserId || overview === undefined) {
     return (
@@ -64,13 +68,13 @@ export default function AnalyticsPage() {
   const rangeToggle = (
     <div className="flex gap-1">
       {RANGES.map((r) => (
-        <button
+        <Pressable
           key={r}
           onClick={() => setDays(r)}
           className={cn("rounded-full px-3 py-1.5 text-xs font-semibold", days === r ? "bg-primary text-primary-foreground" : "bg-accent text-muted-foreground")}
         >
           {r}d
-        </button>
+        </Pressable>
       ))}
     </div>
   );
@@ -79,18 +83,18 @@ export default function AnalyticsPage() {
     <div className="space-y-4 pb-6">
       <PageHeader title="Analytics" action={rangeToggle} />
 
-      {/* AI recommendations: cross-references trackers + daily reports */}
-      <BentoCard delay={0.01}>
-        <div className="flex items-center justify-between mb-1">
-          <h2 className="font-semibold">Recommendations</h2>
-          <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground/60">AI</span>
-        </div>
-        {recommendations === undefined || (recommendations === null && !recKicked.current) ? (
-          <p className="text-sm text-muted-foreground">Reading across your trackers and daily reports...</p>
-        ) : recommendations === null ? (
-          <p className="text-sm text-muted-foreground">Log a few trackers and daily reports and tailored recommendations appear here.</p>
-        ) : (
-          <>
+      {recommendations === null ? (
+        <details className="text-sm text-muted-foreground">
+          <summary className="w-fit py-1.5">Ask AI about these trends</summary>
+          <p>Share recent daily reports and tracker scores with OpenAI for recommendations.</p>
+          <Pressable type="button" disabled={reviewing} onClick={ask} className="rq-text-link py-2">
+            {reviewing ? "Reviewing trends…" : "Get recommendations"}
+          </Pressable>
+          {error && <p role="status">{error}</p>}
+        </details>
+      ) : recommendations && (
+        <BentoCard>
+          <h2 className="font-semibold mb-1">AI recommendations</h2>
             {recommendations.summary && <p className="text-sm text-muted-foreground mb-3">{recommendations.summary}</p>}
             <div className="space-y-2.5">
               {recommendations.items.map((it: any, i: number) => (
@@ -103,9 +107,8 @@ export default function AnalyticsPage() {
                 </div>
               ))}
             </div>
-          </>
-        )}
-      </BentoCard>
+        </BentoCard>
+      )}
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         {/* All trackers over time */}

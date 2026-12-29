@@ -1,13 +1,15 @@
 "use client";
 
+import { MotionButton } from "@/components/ui/motion";
+
 import { useState } from "react";
 import { useQuery, useAction } from "@/lib/report-hooks";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { Skeleton } from "@/components/ui/skeleton";
-import { BrainCircuit, RefreshCw } from "lucide-react";
+import { BrainCircuit, RefreshCw } from "@/components/icons";
 import Link from "next/link";
-import { toast } from "sonner";
+import { toast } from "@/components/ui/notifications";
 import { motion, AnimatePresence } from "motion/react";
 import { fadeUp } from "@/lib/motion";
 
@@ -39,11 +41,11 @@ export function InsightCard({ userId }: { userId: Id<"users"> }) {
             animate={regenerating ? { rotate: 360 } : { rotate: 0 }}
             transition={regenerating ? { repeat: Infinity, duration: 1.2, ease: "linear" } : { duration: 0 }}
           >
-            <BrainCircuit className="w-5 h-5 text-indigo-500" />
+            <BrainCircuit className="w-5 h-5 text-neutral-200" />
           </motion.div>
           <span className="text-sm font-semibold">Weekly AI Insight</span>
         </div>
-        <motion.button
+        <MotionButton
           onClick={handleRegenerate}
           disabled={regenerating}
           whileTap={{ scale: 0.9 }}
@@ -51,7 +53,7 @@ export function InsightCard({ userId }: { userId: Id<"users"> }) {
           title="Regenerate insight from this week's reports"
         >
           <RefreshCw className="w-3.5 h-3.5" />
-        </motion.button>
+        </MotionButton>
       </div>
 
       <AnimatePresence mode="wait">

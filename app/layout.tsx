@@ -4,8 +4,9 @@ import { GeistMono as geistMono } from "geist/font/mono";
 import "./globals.css";
 import "./workspace.css";
 import "./reports.css";
+import "./shell.css";
 import { ThemeProvider } from "@/components/ThemeProvider";
-import { Toaster } from "@/components/ui/sonner";
+import { Toaster } from "@/components/ui/notifications";
 
 export const metadata: Metadata = {
   title: "Reports · Daily reports, progress and Applied IQ",
@@ -28,7 +29,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html
       lang="en"
-      className={`dark ${geistMono.variable} h-full antialiased`}
+      data-mode="dark" className={`dark ${geistMono.variable} h-full antialiased`}
       style={{ colorScheme: "dark" }}
       suppressHydrationWarning
     >

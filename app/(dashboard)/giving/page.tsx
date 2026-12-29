@@ -1,5 +1,7 @@
 "use client";
 
+import { Input, Form } from "@/components/ui/fields";
+import { Pressable } from "@/components/ui/button";
 import { useState, useRef, useEffect } from "react";
 import { useQuery, useMutation } from "@/lib/report-hooks";
 import { api } from "@/convex/_generated/api";
@@ -7,8 +9,8 @@ import type { Id } from "@/convex/_generated/dataModel";
 import { useConvexUser } from "@/hooks/useConvexUser";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn, todayString } from "@/lib/utils";
-import { Heart, Plus, Trash2, Pencil, ChevronLeft, ChevronRight } from "lucide-react";
-import { toast } from "sonner";
+import { Heart, Plus, Trash2, Pencil, ChevronLeft, ChevronRight } from "@/components/icons";
+import { toast } from "@/components/ui/notifications";
 import { motion, AnimatePresence } from "motion/react";
 import { fadeUp, listVariants, itemVariants } from "@/lib/motion";
 
@@ -74,10 +76,10 @@ function EntryRow({
 
   return (
     <div className="group flex items-center gap-2.5 rounded-xl px-2 py-2 hover:bg-muted/50 transition-colors">
-      <Heart className="w-4 h-4 text-rose-400 shrink-0 fill-rose-400/30" />
+      <Heart className="w-4 h-4 text-neutral-300 shrink-0 fill-neutral-300/30" />
 
       {editing ? (
-        <input
+        <Input
           ref={inputRef}
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
@@ -99,21 +101,21 @@ function EntryRow({
 
       <div className="shrink-0 flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
         {!editing && (
-          <button
+          <Pressable
             onClick={() => setEditing(true)}
             className="p-1 text-muted-foreground hover:text-foreground"
             title="Edit"
           >
             <Pencil className="w-3.5 h-3.5" />
-          </button>
+          </Pressable>
         )}
-        <button
+        <Pressable
           onClick={onRemove}
           className="p-1 text-muted-foreground hover:text-destructive"
           title="Delete"
         >
           <Trash2 className="w-3.5 h-3.5" />
-        </button>
+        </Pressable>
       </div>
     </div>
   );
@@ -141,9 +143,9 @@ function AddRow({ onAdd }: { onAdd: (text: string) => void }) {
 
   if (adding) {
     return (
-      <form onSubmit={handleSubmit} className="flex items-center gap-2.5 px-2 py-2">
-        <Heart className="w-4 h-4 text-rose-400/40 shrink-0" />
-        <input
+      <Form onSubmit={handleSubmit} className="flex items-center gap-2.5 px-2 py-2">
+        <Heart className="w-4 h-4 text-neutral-300/40 shrink-0" />
+        <Input
           ref={ref}
           value={text}
           onChange={(e) => setText(e.target.value)}
@@ -152,24 +154,24 @@ function AddRow({ onAdd }: { onAdd: (text: string) => void }) {
           placeholder="How did you give or add value today?"
           className="flex-1 text-sm bg-transparent border-b border-primary focus:outline-none pb-0.5 placeholder:text-muted-foreground/50"
         />
-        <button type="submit" disabled={!text.trim()} className="text-xs font-medium text-primary disabled:opacity-40">
+        <Pressable type="submit" disabled={!text.trim()} className="text-xs font-medium text-primary disabled:opacity-40">
           Add
-        </button>
-        <button type="button" onClick={() => { setAdding(false); setText(""); }} className="text-xs text-muted-foreground hover:text-foreground">
+        </Pressable>
+        <Pressable type="button" onClick={() => { setAdding(false); setText(""); }} className="text-xs text-muted-foreground hover:text-foreground">
           Cancel
-        </button>
-      </form>
+        </Pressable>
+      </Form>
     );
   }
 
   return (
-    <button
+    <Pressable
       onClick={() => setAdding(true)}
       className="flex items-center gap-2.5 px-2 py-2 text-sm text-muted-foreground hover:text-foreground transition-colors w-full"
     >
       <Plus className="w-4 h-4" />
       Add entry
-    </button>
+    </Pressable>
   );
 }
 
@@ -202,7 +204,7 @@ function PastDaySection({
 
   return (
     <div className="border border-border rounded-xl overflow-hidden">
-      <button
+      <Pressable
         onClick={() => setExpanded((v) => !v)}
         className="w-full flex items-center justify-between px-4 py-3 hover:bg-muted/40 transition-colors text-left"
       >
@@ -211,12 +213,12 @@ function PastDaySection({
           <span className="text-xs text-muted-foreground">{entries.length} {entries.length === 1 ? "entry" : "entries"}</span>
         </div>
         <ChevronRight className={cn("w-4 h-4 text-muted-foreground transition-transform", expanded && "rotate-90")} />
-      </button>
+      </Pressable>
       {expanded && (
         <div className="px-2 pb-2 border-t border-border bg-muted/20 space-y-0.5 pt-1">
           {entries.map((e) => (
             <div key={e._id} className="flex items-center gap-2.5 px-2 py-1.5">
-              <Heart className="w-4 h-4 text-rose-400 shrink-0 fill-rose-400/30" />
+              <Heart className="w-4 h-4 text-neutral-300 shrink-0 fill-neutral-300/30" />
               <span className="text-sm text-muted-foreground leading-snug">{e.text}</span>
             </div>
           ))}
@@ -327,36 +329,36 @@ export default function GivingPage() {
 
       {/* Date navigator */}
       <motion.div {...fadeUp(0.08)} className="flex items-center gap-2 justify-center">
-        <button
+        <Pressable
           onClick={() => setSelectedDate(offsetDate(selectedDate, -1))}
           className="p-1.5 rounded-lg hover:bg-accent text-muted-foreground hover:text-foreground transition-colors"
         >
           <ChevronLeft className="w-4 h-4" />
-        </button>
+        </Pressable>
         <span className="text-sm font-medium min-w-[160px] text-center">
           {dateLabel(selectedDate, todayStr)}
         </span>
-        <button
+        <Pressable
           onClick={() => setSelectedDate(offsetDate(selectedDate, 1))}
           disabled={!canGoForward}
           className="p-1.5 rounded-lg hover:bg-accent text-muted-foreground hover:text-foreground transition-colors disabled:opacity-30"
         >
           <ChevronRight className="w-4 h-4" />
-        </button>
+        </Pressable>
         {!isToday && (
-          <button
+          <Pressable
             onClick={() => setSelectedDate(todayStr)}
             className="text-xs text-primary hover:underline ml-1"
           >
             Today
-          </button>
+          </Pressable>
         )}
       </motion.div>
 
       {/* Today / Selected day entries */}
       <motion.div {...fadeUp(0.13)} className="rounded-2xl border border-border bg-card p-4 space-y-0.5">
         <div className="flex items-center gap-2 px-2 mb-3">
-          <Heart className="w-4 h-4 text-rose-400" />
+          <Heart className="w-4 h-4 text-neutral-300" />
           <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
             {isToday ? "Today's giving" : dateLabel(selectedDate, todayStr)}
           </p>

@@ -1,18 +1,27 @@
 "use client";
 
+import { Input, Form, Textarea } from "@/components/ui/fields";
+import { Collapsible } from "@cloudflare/kumo/primitives/collapsible";
+import { Segments } from "@/components/ui/segments";
+import { Button, Pressable } from "@/components/ui/button";
 import { useLayoutEffect, useState, useRef } from "react";
 import { useMutation, useAction } from "@/lib/report-hooks";
 import { useReportDraft, clearDraft } from "./ReportDraft";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
-import { toast } from "sonner";
+import { toast } from "@/components/ui/notifications";
 import { todayString } from "@/lib/utils";
-import { Plus, Trash2, CheckCircle, XCircle } from "lucide-react";
+import {
+  type AppIcon, Plus, Trash2, CheckCircle, XCircle, Check, ArrowRight, ChevronDown,
+  ChevronLeft, SlidersHorizontal, Note, Sunrise, Message, HeartPulse, Puzzle, Task,
+  Target, CalendarToday, Lock,
+} from "@/components/icons";
 import { cn } from "@/lib/utils";
 import { useWorkspaceDialog } from "@/hooks/useWorkspaceDialog";
 import { ReportSettings } from "./ReportSettings";
 import {
   customResponses,
+  optionalLabels,
   defaultReport,
   readReportOptions,
   mergeQuestions,
@@ -84,29 +93,16 @@ function wordCount(text: string): number {
   return text.trim() === "" ? 0 : text.trim().split(/\s+/).length;
 }
 
-// ── Journal section header ─────────────────────────────────────────────────
-
-function JournalSection({
-  number,
-  title,
-  children,
-}: {
-  number: number;
-  title: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className="space-y-5 py-8 border-t border-border/30 first:border-t-0 first:pt-0">
-      <div>
-        <span className="text-[10px] font-semibold tracking-[0.18em] text-muted-foreground/35 uppercase">
-          {String(number).padStart(2, "0")}
-        </span>
-        <p className="font-heading text-[1.15rem] font-medium leading-snug text-foreground mt-1.5">{title}</p>
-      </div>
-      {children}
-    </div>
-  );
-}
+const topicNames: Record<string, string> = {
+  "1": "Today", "7": "Tomorrow",
+  ...Object.fromEntries(optionalLabels.map((text, i) => [String(i + 2), text])),
+};
+const topicIcons: Record<string, AppIcon> = {
+  "1": CalendarToday, "2": Message, "3": HeartPulse, "4": Puzzle, "5": Task,
+  "6": Target, "7": Sunrise,
+};
+const isEssential = ({ id }: { id: string }) => id === "1" || id === "7";
+const isOptional = ({ id }: { id: string }) => /^[2-6]$/.test(id);
 
 // ── Notebook textarea ──────────────────────────────────────────────────────
 
@@ -114,7 +110,7 @@ function NoteTextarea({
   value,
   onChange,
   placeholder,
-  minHeight = 120,
+  minHeight = 114,
 }: {
   value: string;
   onChange: (v: string) => void;
@@ -122,14 +118,14 @@ function NoteTextarea({
   minHeight?: number;
 }) {
   return (
-    <div className="relative writing-lines rounded-sm overflow-hidden">
-      <textarea
+    <div className="journal-text">
+      <Textarea
         aria-label={placeholder}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
         style={{ minHeight }}
-        className="w-full bg-transparent border-0 border-b border-border/35 focus:border-primary/50 focus:outline-none resize-none text-[15px] leading-[1.9] text-foreground placeholder:text-muted-foreground/30 pb-2 transition-colors duration-200 relative z-10"
+        className="w-full"
       />
     </div>
   );
@@ -273,17 +269,17 @@ export function DailyReportForm({
             {!!initialResponses?.emotionalDrain && <p>{String(initialResponses.emotionalDrain)}</p>}
           </details>
           <div className="flex flex-wrap items-center gap-4">
-            <button type="button" className="q-action" onClick={() => {
+            <Pressable type="button" className="q-action" onClick={() => {
               version.current++;
               setRevision(submittedAt);
               setStatus("idle");
               resetEditor(i => i + 1);
-            }}>Load latest report</button>
+            }}>Load latest report</Pressable>
             {(status === "edited" || status === "failed") && (
-              <button type="button" className="q-link" onClick={() => {
+              <Pressable type="button" className="q-link" onClick={() => {
                 setRevision(submittedAt);
                 setStatus("edited");
-              }}>Keep editing my version</button>
+              }}>Keep editing my version</Pressable>
             )}
           </div>
         </section>
@@ -297,11 +293,9 @@ export function DailyReportForm({
         changed={changed}
         save={save}
         onDirty={dirty}
+        dirty={status === "edited" || status === "failed"}
         saved={status === "saved"}
       />
-      {status === "edited" && !saving && (
-        <p className="mt-4 text-sm text-muted-foreground">Unsaved changes</p>
-      )}
       {status === "failed" && !changed && (
         <p role="alert" className="mt-4 text-sm text-neutral-300">
           Could not save this report. Your answers are still here. Please try again.
@@ -327,6 +321,7 @@ function focusQuestion(root: HTMLDivElement | null) {
 export function ReportEditor({
   onDirty,
   saved = false,
+  dirty = false,
   initialResponses,
   draftKey,
   layoutKey,
@@ -343,6 +338,7 @@ export function ReportEditor({
   save: (r: DailyReportResponses) => void;
   onDirty?: () => void;
   saved?: boolean;
+  dirty?: boolean;
   preview?: boolean;
 }) {
   const top = useRef<HTMLDivElement>(null);
@@ -354,6 +350,7 @@ export function ReportEditor({
   });
   const [customize, open] = useWorkspaceDialog("#questions", !preview);
   const [active, choose] = useState("1");
+  const [expanded, expand] = useState<Record<string, boolean>>({});
   const [volatile, warn] = useState(false);
   function update(next: ReportOptions) {
     configure(next);
@@ -467,8 +464,8 @@ export function ReportEditor({
               placeholder="Walk through your day…"
             />
             {wordCount(r.dayActivity) > 0 && (
-              <p className="text-[11px] text-muted-foreground/40 mt-1.5 text-right tabular-nums">
-                {wordCount(r.dayActivity)} words
+              <p className="journal-count">
+                {wordCount(r.dayActivity)} {wordCount(r.dayActivity) === 1 ? "word" : "words"}
               </p>
             )}
           </div>
@@ -493,36 +490,37 @@ export function ReportEditor({
               {r.peopleMetToday.map((person) => (
                 <div key={person.id} className="space-y-2 pb-3">
                   <div className="flex items-center gap-2">
-                    <input
+                    <Input
                       value={person.name}
                       onChange={(e) => updatePerson(person.id, { name: e.target.value })}
                       placeholder="Name"
                       className="flex-1 text-sm bg-transparent border-0 border-b border-border/40 focus:border-foreground/50 focus:outline-none pb-1 transition-colors"
                     />
                     <div className="flex items-center gap-1 shrink-0">
-                      <button
+                      <Pressable
                         type="button"
-                        onClick={() => updatePerson(person.id, { goalRelated: true })}
+                        aria-pressed={person.goalRelated === true}
+                        onClick={() => updatePerson(person.id, { goalRelated: !person.goalRelated })}
                         className={cn(
                           "text-[11px] px-2 py-0.5 rounded-full border transition-colors",
                           person.goalRelated === true
-                            ? "bg-emerald-500/15 border-emerald-500/30 text-emerald-600 dark:text-emerald-400"
-                            : "border-border/50 text-muted-foreground/50 hover:border-emerald-400/50",
+                            ? "bg-primary/15 border-primary/30 text-primary dark:text-primary"
+                            : "border-border/50 text-muted-foreground/50 hover:border-primary/50",
                         )}
                       >
-                        goal
-                      </button>
-                      <button
+                        Goal related
+                      </Pressable>
+                      <Pressable
                         type="button"
-                        onClick={() => removePerson(person.id)}
+                        aria-label="Remove person" onClick={() => removePerson(person.id)}
                         className="text-muted-foreground/30 hover:text-muted-foreground transition-colors p-0.5"
                       >
                         <Trash2 className="w-3 h-3" />
-                      </button>
+                      </Pressable>
                     </div>
                   </div>
                   {person.notes !== undefined && (
-                    <input
+                    <Input
                       value={person.notes}
                       onChange={(e) => updatePerson(person.id, { notes: e.target.value })}
                       placeholder="Notes (optional)"
@@ -531,47 +529,47 @@ export function ReportEditor({
                   )}
                 </div>
               ))}
-              <button
+              <Pressable
                 type="button"
                 onClick={addPerson}
                 className="flex items-center gap-1.5 text-xs text-muted-foreground/50 hover:text-muted-foreground transition-colors"
               >
                 <Plus className="w-3.5 h-3.5" />
                 Add person
-              </button>
+              </Pressable>
             </div>
 
             {/* Goals for context */}
             <div className="space-y-2">
               <p className="text-[11px] font-semibold uppercase tracking-widest text-muted-foreground/50">
-                Your goals (for reference)
+                Goals
               </p>
               {r.dailyGoals.map((goal, i) => (
                 <div key={i} className="flex items-center gap-2">
                   <span className="text-muted-foreground/30 text-xs tabular-nums shrink-0">{i + 1}.</span>
-                  <input
+                  <Input
                     value={goal}
                     onChange={(e) => updateGoal(i, e.target.value)}
                     placeholder={`Goal ${i + 1}`}
                     className="flex-1 text-sm bg-transparent border-0 border-b border-border/40 focus:border-foreground/50 focus:outline-none pb-1 transition-colors"
                   />
-                  <button
+                  <Pressable
                     type="button"
-                    onClick={() => removeGoal(i)}
+                    aria-label="Remove goal" onClick={() => removeGoal(i)}
                     className="text-muted-foreground/30 hover:text-muted-foreground transition-colors p-0.5 shrink-0"
                   >
                     <Trash2 className="w-3 h-3" />
-                  </button>
+                  </Pressable>
                 </div>
               ))}
-              <button
+              <Pressable
                 type="button"
                 onClick={addGoal}
                 className="flex items-center gap-1.5 text-xs text-muted-foreground/50 hover:text-muted-foreground transition-colors"
               >
                 <Plus className="w-3.5 h-3.5" />
                 Add goal
-              </button>
+              </Pressable>
             </div>
           </div>
         </>
@@ -603,19 +601,19 @@ export function ReportEditor({
               <div key={problem.id} className="space-y-2 pb-4">
                 <div className="flex items-center gap-2">
                   <span className="text-muted-foreground/30 text-xs tabular-nums shrink-0">{i + 1}.</span>
-                  <input
+                  <Input
                     value={problem.title}
                     onChange={(e) => updateProblem(problem.id, { title: e.target.value })}
                     placeholder="Problem"
                     className="flex-1 text-sm font-medium bg-transparent border-0 border-b border-border/40 focus:border-foreground/50 focus:outline-none pb-1 transition-colors"
                   />
-                  <button
+                  <Pressable
                     type="button"
-                    onClick={() => removeProblem(problem.id)}
+                    aria-label="Remove problem" onClick={() => removeProblem(problem.id)}
                     className="text-muted-foreground/30 hover:text-muted-foreground transition-colors p-0.5 shrink-0"
                   >
                     <Trash2 className="w-3 h-3" />
-                  </button>
+                  </Pressable>
                 </div>
                 <NoteTextarea
                   value={problem.solutions}
@@ -625,14 +623,14 @@ export function ReportEditor({
                 />
               </div>
             ))}
-            <button
+            <Pressable
               type="button"
               onClick={addProblem}
               className="flex items-center gap-1.5 text-xs text-muted-foreground/50 hover:text-muted-foreground transition-colors"
             >
               <Plus className="w-3.5 h-3.5" />
               Add problem
-            </button>
+            </Pressable>
           </div>
         </>
       ),
@@ -646,30 +644,30 @@ export function ReportEditor({
           <div className="space-y-2">
             {r.problemsSolvedToday.map((item, i) => (
               <div key={i} className="flex items-center gap-2">
-                <CheckCircle className="w-3.5 h-3.5 text-emerald-500/60 shrink-0" />
-                <input
+                <CheckCircle className="w-3.5 h-3.5 text-primary/60 shrink-0" />
+                <Input
                   value={item}
                   onChange={(e) => updateSolvedProblem(i, e.target.value)}
                   placeholder={`Problem solved`}
                   className="flex-1 text-sm bg-transparent border-0 border-b border-border/40 focus:border-foreground/50 focus:outline-none pb-1 transition-colors"
                 />
-                <button
+                <Pressable
                   type="button"
-                  onClick={() => removeSolvedProblem(i)}
+                  aria-label="Remove solved problem" onClick={() => removeSolvedProblem(i)}
                   className="text-muted-foreground/30 hover:text-muted-foreground transition-colors p-0.5 shrink-0"
                 >
                   <Trash2 className="w-3 h-3" />
-                </button>
+                </Pressable>
               </div>
             ))}
-            <button
+            <Pressable
               type="button"
               onClick={addSolvedProblem}
               className="flex items-center gap-1.5 text-xs text-muted-foreground/50 hover:text-muted-foreground transition-colors mt-1"
             >
               <Plus className="w-3.5 h-3.5" />
               Add solved problem
-            </button>
+            </Pressable>
           </div>
         </>
       ),
@@ -681,32 +679,34 @@ export function ReportEditor({
       content: (
         <>
           <div className="flex gap-3">
-            <button
+            <Pressable
               type="button"
-              onClick={() => set("didAffirmations", true)}
+              aria-pressed={r.didAffirmations === true}
+              onClick={() => set("didAffirmations", r.didAffirmations === true ? null : true)}
               className={cn(
                 "flex-1 flex items-center justify-center gap-2 py-3.5 rounded-2xl border text-sm font-medium transition-all",
                 r.didAffirmations === true
-                  ? "border-emerald-500/50 bg-emerald-500/8 text-emerald-600 dark:text-emerald-400"
-                  : "border-border/50 text-muted-foreground/60 hover:border-emerald-400/40 hover:text-emerald-600",
+                  ? "border-primary/50 bg-primary/8 text-primary dark:text-primary"
+                  : "border-border/50 text-muted-foreground/60 hover:border-primary/40 hover:text-primary",
               )}
             >
               <CheckCircle className="w-4 h-4" />
               Yes
-            </button>
-            <button
+            </Pressable>
+            <Pressable
               type="button"
-              onClick={() => set("didAffirmations", false)}
+              aria-pressed={r.didAffirmations === false}
+              onClick={() => set("didAffirmations", r.didAffirmations === false ? null : false)}
               className={cn(
                 "flex-1 flex items-center justify-center gap-2 py-3.5 rounded-2xl border text-sm font-medium transition-all",
                 r.didAffirmations === false
-                  ? "border-rose-500/50 bg-rose-500/8 text-rose-600 dark:text-rose-400"
-                  : "border-border/50 text-muted-foreground/60 hover:border-rose-400/40 hover:text-rose-500",
+                  ? "border-primary/50 bg-neutral-300/8 text-neutral-300 dark:text-neutral-300"
+                  : "border-border/50 text-muted-foreground/60 hover:border-primary/40 hover:text-neutral-300",
               )}
             >
               <XCircle className="w-4 h-4" />
               No
-            </button>
+            </Pressable>
           </div>
         </>
       ),
@@ -742,8 +742,8 @@ export function ReportEditor({
               placeholder="Tomorrow's plan, anticipated problems and challenges…"
             />
             {wordCount(r.tomorrowPlan) > 0 && (
-              <p className="text-[11px] text-muted-foreground/40 mt-1.5 text-right tabular-nums">
-                {wordCount(r.tomorrowPlan)} words
+              <p className="journal-count">
+                {wordCount(r.tomorrowPlan)} {wordCount(r.tomorrowPlan) === 1 ? "word" : "words"}
               </p>
             )}
           </div>
@@ -755,6 +755,8 @@ export function ReportEditor({
     0,
     sections.findIndex((item) => item.id === active),
   );
+  const primary = sections.filter(s => !isOptional(s));
+  const optional = sections.filter(isOptional);
   const count = sections.filter((s) => s.filled).length;
   const last = index === sections.length - 1;
   function onSubmit(e: React.FormEvent) {
@@ -776,106 +778,106 @@ export function ReportEditor({
   }
   return (
     <>
-      <form onSubmit={onSubmit} className="reflection-editor">
+      <Form onSubmit={onSubmit} className="reflection-editor">
         <div ref={top} className="scroll-mt-20">
-          <div className="q-between flex-wrap mb-5">
-            <div className="q-switch">
-              <button
-                type="button"
-                aria-pressed={!options.focus}
-                onClick={() => update({ ...options, focus: false })}
-              >
-                Full report
-              </button>
-              <button
-                type="button"
-                aria-pressed={options.focus}
-                onClick={() => update({ ...options, focus: true })}
-              >
-                One at a time
-              </button>
-            </div>
-            <button type="button" className="q-link" onClick={() => open(true)}>
-              Customize questions
-            </button>
+          <div className="journal-settings">
+            <Segments label="Writing mode" value={options.focus ? "focus" : "full"}
+              options={[{ value: "full", label: "Full report" }, { value: "focus", label: "One at a time" }]}
+              onChange={next => update({ ...options, focus: next === "focus" })} />
+            <Pressable type="button" className="rq-text-link" aria-label="Customize questions"
+              onClick={() => open(true)}><SlidersHorizontal size={16} /><span>Customize<span> questions</span></span>
+            </Pressable>
           </div>
           {(volatile || storageError) && (
-            <p role="status" className="text-sm text-amber-200">
-              Browser storage is off. Submit before leaving this page.
-            </p>
+            <p role="alert" className="journal-warning">Browser storage is off. Save before leaving this page.</p>
           )}
-          <div className="q-between text-xs text-muted-foreground mb-3">
-            <span>
-              {count} of {sections.length} answered
-            </span>
-            <span>Today and tomorrow required</span>
-          </div>
-          <div className="flex gap-1.5">
-            {sections.map((section, i) => (
-              <button
-                key={section.id}
-                type="button"
-                aria-current={options.focus && i === index ? "step" : undefined}
-                onClick={() => {
-                  if (options.focus) move(section.id);
-                  else
-                    top.current
-                      ?.querySelector<HTMLElement>('[data-report-id="' + section.id + '"]')
-                      ?.scrollIntoView({ block: "start" });
-                }}
-                title={section.title}
-                aria-label={"Go to " + section.title}
-                className="flex-1 py-2 cursor-pointer"
-              >
-                <span
-                  className={cn(
-                    "block h-1 rounded-full",
-                    section.filled
-                      ? "bg-primary"
-                      : options.focus && i === index
-                        ? "bg-white/65"
-                        : "bg-white/15",
-                  )}
-                />
-              </button>
-            ))}
-          </div>
-          {sections.map((s, i) => (
-            <div
-              tabIndex={-1}
-              key={s.id}
-              hidden={options.focus && index !== i}
-              data-active={i === index}
-              data-report-id={s.id}
-              className="pt-5 scroll-mt-14 outline-none"
-            >
-              <JournalSection number={i + 1} title={s.title}>
-                {s.content}
-              </JournalSection>
+          {options.focus && (
+            <div className="journal-jump">
+              <div>
+                <span>Question {index + 1} of {sections.length}</span>
+                <span>{count} answered</span>
+              </div>
+              <div role="group" aria-label="Choose a question">
+                {sections.map((section, i) => (
+                  <Pressable key={section.id} type="button" aria-current={i === index ? "step" : undefined}
+                    onClick={() => move(section.id)} title={section.title}
+                    aria-label={"Go to " + section.title + (section.filled ? " (answered)" : "")}>
+                    {section.filled ? <Check size={15} /> : i + 1}
+                  </Pressable>
+                ))}
+              </div>
             </div>
-          ))}
-          <div className="flex items-center gap-3">
-            {options.focus && index > 0 && (
-              <button type="button" className="q-layout" onClick={() => move(sections[index - 1].id)}>
-                Previous
-              </button>
+          )}
+          <div className={cn("journal-layout", (options.focus || !optional.length) && "journal-focused")}>
+            <div className="journal-main">
+              {(options.focus ? [sections[index]] : primary).map(s => {
+                const Icon = topicIcons[s.id] ?? Note;
+                const required = isEssential(s);
+                return (
+                  <section key={s.id} data-active={options.focus} tabIndex={-1} data-report-id={s.id}
+                    aria-label={s.title} className="journal-prompt">
+                    <div className="journal-prompt-heading">
+                      <span><Icon size={16} />{topicNames[s.id] ?? "Personal question"}</span>
+                      {s.filled ? <span aria-label="Answered"><Check size={16} /></span> : required ? <small>Required</small> : null}
+                    </div>
+                    <h2>{s.title}</h2>
+                    {s.content}
+                  </section>
+                );
+              })}
+            </div>
+            {!options.focus && optional.length > 0 && (
+              <section className="journal-more" aria-label="Optional questions">
+                <header><h2>More reflections</h2><small>Optional</small></header>
+                {optional.map(s => {
+                  const Icon = topicIcons[s.id] ?? Note;
+                  return (
+                    <Collapsible.Root key={s.id} data-report-id={s.id} className="journal-disclosure"
+                      open={expanded[s.id] ?? s.filled}
+                      onOpenChange={next => expand(current => ({ ...current, [s.id]: next }))}>
+                      <Collapsible.Trigger type="button" aria-label={topicNames[s.id]} aria-description={s.filled ? "Answered" : undefined}>
+                        <Icon size={17} />{topicNames[s.id]}
+                        {s.filled && <span aria-label="Answered"><Check size={15} /></span>}
+                        <ChevronDown size={15} />
+                      </Collapsible.Trigger>
+                      <Collapsible.Panel className="journal-extra">
+                        <p>{s.title}</p>
+                        {s.content}
+                      </Collapsible.Panel>
+                    </Collapsible.Root>
+                  );
+                })}
+              </section>
             )}
-            <button type="submit" className="q-action flex-1 disabled:opacity-50" disabled={saving || (changed && (!options.focus || last))}>
-              {options.focus && !last
-                ? "Next"
-                : changed
-                  ? "Review changes above"
-                  : saving
-                  ? "Saving…"
-                  : preview
-                    ? "Preview report"
-                    : initialResponses || saved
-                      ? "Update report"
-                      : "Save report"}
-            </button>
+            <div className="journal-actions">
+              {options.focus && index > 0 ? (
+                <Pressable type="button" className="q-layout" onClick={() => move(sections[index - 1].id)}>
+                  <ChevronLeft size={14} />Previous
+                </Pressable>
+              ) : (
+                <div className="journal-state">
+                  {!preview && !storageError && !saved && (dirty || (!initialResponses && count > 0))
+                    ? <span><Lock size={14} />{initialResponses ? "Edits in this tab" : "Draft on this device"}</span>
+                    : <span>{count} of {sections.length} answered</span>}
+                </div>
+              )}
+              <Button type="submit" disabled={saving || (changed && (!options.focus || last))}>
+                {options.focus && !last
+                  ? <>Next <ArrowRight size={15} /></>
+                  : changed
+                    ? "Review changes above"
+                    : saving
+                      ? "Saving…"
+                      : preview
+                        ? "Preview report"
+                        : initialResponses || saved
+                          ? "Update report"
+                          : "Save report"}
+              </Button>
+            </div>
           </div>
         </div>
-      </form>
+      </Form>
       {customize && (
         <ReportSettings value={options} update={update} close={() => open(false)} preview={preview} />
       )}

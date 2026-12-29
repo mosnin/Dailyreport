@@ -30,16 +30,8 @@ export const descriptions = {
     'Only case locations in curriculum context are mapped. Add a line such as “Geo: 42.36, -71.09”. No device location is used.',
 }
 export const swatches = [
-  '#a7c9ff',
-  '#c9afff',
-  '#ffb898',
-  '#99e3d4',
-  '#f7dd8f',
-  '#abdfaa',
-  '#efadcc',
-  '#a7adef',
-  '#89d4ec',
-  '#e5c4a5',
+  '#f9ffe5', '#bdbfb8', '#e5e6df', '#a4a89e', '#f0f4e7',
+  '#d3d5cb', '#999d95', '#ffffff', '#c2c9b3', '#dbded6',
 ]
 export const types = ['field', 'phase', 'system', 'subsystem', 'objective', 'evidence']
 export const defaults = {

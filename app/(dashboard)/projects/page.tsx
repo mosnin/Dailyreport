@@ -1,12 +1,14 @@
 "use client";
 
+import { Input, Textarea } from "@/components/ui/fields";
+import { Pressable } from "@/components/ui/button";
 import { useState } from "react";
 import { useQuery, useMutation } from "@/lib/report-hooks";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { useConvexUser } from "@/hooks/useConvexUser";
 import { todayString, cn } from "@/lib/utils";
-import { toast } from "sonner";
+import { toast } from "@/components/ui/notifications";
 import Link from "next/link";
 import { PageHeader } from "@/components/bento/PageHeader";
 import { BentoCard } from "@/components/bento/BentoCard";
@@ -197,14 +199,14 @@ function CreateProjectCard({ userId }: { userId: Id<"users"> }) {
       <p className={SECTION_LABEL}>Track by hand</p>
       <h2 className="font-semibold mt-1 mb-4">New project</h2>
       <div className="space-y-3">
-        <input
+        <Input
           type="text"
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           placeholder="Project title"
           className={INPUT}
         />
-        <textarea
+        <Textarea
           rows={2}
           value={description}
           onChange={(e) => setDescription(e.target.value)}
@@ -215,7 +217,7 @@ function CreateProjectCard({ userId }: { userId: Id<"users"> }) {
           {STATUSES.map((s) => {
             const selected = status === s;
             return (
-              <button
+              <Pressable
                 key={s}
                 type="button"
                 onClick={() => setStatus(s)}
@@ -228,13 +230,13 @@ function CreateProjectCard({ userId }: { userId: Id<"users"> }) {
                 style={selected ? { background: ACCENT } : undefined}
               >
                 {STATUS_LABEL[s]}
-              </button>
+              </Pressable>
             );
           })}
         </div>
         <label className="block space-y-1.5">
           <span className="text-xs text-muted-foreground">Due date (optional)</span>
-          <input
+          <Input
             type="date"
             value={dueDate}
             onChange={(e) => setDueDate(e.target.value)}
@@ -303,22 +305,22 @@ function ProjectTile({
               Open
             </a>
           )}
-          <button
+          <Pressable
             type="button"
             onClick={handleArchive}
             disabled={busy}
             className="text-xs font-medium text-muted-foreground hover:text-foreground transition-colors disabled:opacity-50"
           >
             Archive
-          </button>
-          <button
+          </Pressable>
+          <Pressable
             type="button"
             onClick={handleDelete}
             disabled={busy}
             className="text-xs font-medium text-muted-foreground hover:text-destructive transition-colors disabled:opacity-50"
           >
             Remove
-          </button>
+          </Pressable>
         </div>
       </div>
 

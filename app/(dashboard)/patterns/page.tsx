@@ -1,5 +1,12 @@
 "use client";
 
+import { MotionButton } from "@/components/ui/motion";
+
+import { EnergyHeatmap } from "@/components/charts/CalendarTrend";
+import { Meter } from "@/components/charts/Meter";
+
+import { Input, Form } from "@/components/ui/fields";
+import { Pressable } from "@/components/ui/button";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { useQuery, useMutation, useAction } from "@/lib/report-hooks";
 import { api } from "@/convex/_generated/api";
@@ -11,7 +18,7 @@ import { cn, todayString } from "@/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { toast } from "sonner";
+import { toast } from "@/components/ui/notifications";
 import { format, parseISO } from "date-fns";
 import Link from "next/link";
 import { PageHeader } from "@/components/bento/PageHeader";
@@ -47,93 +54,7 @@ function LoadingSkeleton() {
 // ENERGY TAB - all logic and sub-components from energy/page.tsx
 // ─────────────────────────────────────────────────────────────────────────────
 
-type DayScore = { date: string; score: number; keywords: string[] };
 type Factor = { factor: string; count: number };
-
-function scoreColor(score: number) {
-  if (score <= 3) return "bg-rose-500";
-  if (score <= 6) return "bg-amber-400";
-  return "bg-emerald-500";
-}
-function scoreText(score: number) {
-  if (score <= 3) return "text-rose-500";
-  if (score <= 6) return "text-amber-500";
-  return "text-emerald-500";
-}
-
-function EnergyHeatmap({ dayScores }: { dayScores: DayScore[] }) {
-  const today = new Date();
-  const days: { dateStr: string; score: number | null; keywords: string[] }[] = [];
-  for (let i = 59; i >= 0; i--) {
-    const d = new Date(today);
-    d.setDate(d.getDate() - i);
-    const dateStr = d.toISOString().split("T")[0];
-    const found = dayScores.find((ds) => ds.date === dateStr);
-    days.push({ dateStr, score: found?.score ?? null, keywords: found?.keywords ?? [] });
-  }
-
-  const [tooltip, setTooltip] = useState<{ dateStr: string; score: number; keywords: string[] } | null>(null);
-  const startDow = new Date(days[0].dateStr + "T00:00:00").getDay();
-  const blanks = Array.from({ length: startDow });
-
-  return (
-    <div className="space-y-3">
-      <div className="grid grid-cols-7 gap-1.5">
-        {["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"].map((d) => (
-          <div key={d} className="text-[10px] text-muted-foreground/50 text-center font-medium py-1">{d}</div>
-        ))}
-        {blanks.map((_, i) => <div key={`b-${i}`} />)}
-        {days.map(({ dateStr, score, keywords }) => (
-          <motion.div
-            key={dateStr}
-            whileHover={score !== null ? { scale: 1.15 } : {}}
-            transition={{ duration: 0.15 }}
-            className={cn(
-              "aspect-square rounded-lg cursor-default transition-colors",
-              score !== null ? scoreColor(score) : "bg-muted/40 border border-border/20"
-            )}
-            onMouseEnter={() => score !== null ? setTooltip({ dateStr, score, keywords }) : undefined}
-            onMouseLeave={() => setTooltip(null)}
-          />
-        ))}
-      </div>
-
-      <AnimatePresence>
-        {tooltip && (
-          <motion.div
-            initial={{ opacity: 0, y: 4 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 4 }}
-            transition={{ duration: 0.15 }}
-            className="rounded-xl border border-border/50 bg-card px-3 py-2 w-fit text-xs"
-          >
-            <span className={cn("font-semibold", scoreText(tooltip.score))}>
-              {tooltip.dateStr} - {tooltip.score}/10
-            </span>
-            {tooltip.keywords.length > 0 && (
-              <span className="ml-2 text-muted-foreground">{tooltip.keywords.join(", ")}</span>
-            )}
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      <div className="flex flex-wrap items-center gap-4 pt-1">
-        <span className="text-xs text-muted-foreground/50">Scale:</span>
-        {[
-          { color: "bg-rose-500", label: "1-3 Drained" },
-          { color: "bg-amber-400", label: "4-6 Neutral" },
-          { color: "bg-emerald-500", label: "7-10 Energized" },
-          { color: "bg-muted/40 border border-border/30", label: "No data" },
-        ].map(({ color, label }) => (
-          <span key={label} className="flex items-center gap-1.5">
-            <span className={cn("w-2.5 h-2.5 rounded-sm", color)} />
-            <span className="text-xs text-muted-foreground">{label}</span>
-          </span>
-        ))}
-      </div>
-    </div>
-  );
-}
 
 function FactorList({ factors, label, variant }: {
   factors: Factor[];
@@ -141,9 +62,6 @@ function FactorList({ factors, label, variant }: {
   variant: "drain" | "recharge";
 }) {
   const max = factors[0]?.count ?? 1;
-  const accent = variant === "drain"
-    ? { bar: "bg-rose-500" }
-    : { bar: "bg-emerald-500" };
 
   return (
     <motion.div {...fadeUp(variant === "drain" ? 0.2 : 0.25)} className="rounded-2xl border border-border bg-card p-5 space-y-4">
@@ -166,14 +84,7 @@ function FactorList({ factors, label, variant }: {
                 <span className="text-sm text-foreground/90">{factor}</span>
                 <span className="text-xs text-muted-foreground tabular-nums font-medium">{count}×</span>
               </div>
-              <div className="h-1 rounded-full bg-muted overflow-hidden">
-                <motion.div
-                  className={cn("h-full rounded-full", accent.bar)}
-                  initial={{ width: 0 }}
-                  animate={{ width: `${(count / max) * 100}%` }}
-                  transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
-                />
-              </div>
+              <Meter value={count} max={max} label={factor} height={4} />
             </motion.li>
           ))}
         </motion.ul>
@@ -211,14 +122,14 @@ function EnergyTab({ userId }: { userId: Id<"users"> }) {
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-end">
-        <motion.button
+        <MotionButton
           whileTap={{ scale: 0.95 }}
           onClick={handleReanalyze}
           disabled={loading}
           className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors disabled:opacity-40"
         >
           {loading ? "Analyzing..." : "Re-analyze"}
-        </motion.button>
+        </MotionButton>
       </div>
 
       <AnimatePresence mode="wait">
@@ -305,17 +216,9 @@ function PeopleEmptyState({ icon: Icon, headline, body, cta }: {
 }
 
 function AlignmentBar({ pct }: { pct: number }) {
-  const fill = pct > 60 ? "bg-emerald-500" : pct >= 30 ? "bg-amber-400" : "bg-muted-foreground/25";
   return (
     <div className="flex items-center gap-2 min-w-0">
-      <div className="flex-1 h-1 rounded-full bg-muted overflow-hidden">
-        <motion.div
-          className={cn("h-full rounded-full", fill)}
-          initial={{ width: 0 }}
-          animate={{ width: `${pct}%` }}
-          transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
-        />
-      </div>
+      <Meter value={pct} label="Alignment" className="flex-1" height={4} />
       <span className="text-xs text-muted-foreground tabular-nums w-8 text-right shrink-0">{pct}%</span>
     </div>
   );
@@ -416,7 +319,7 @@ function PeopleTab({ userId }: { userId: Id<"users"> }) {
                         {format(parseISO(entry.date), "MMM d")}
                       </span>
                       {entry.goalRelated === true && (
-                        <span className="text-[10px] font-semibold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 rounded-full px-2 py-0.5 shrink-0">
+                        <span className="text-[10px] font-semibold bg-primary/15 text-primary dark:text-primary rounded-full px-2 py-0.5 shrink-0">
                           goal
                         </span>
                       )}
@@ -486,10 +389,10 @@ function statusLabel(p: Problem) {
 }
 
 function statusColor(p: Problem) {
-  if (p.solvedManually === true) return "text-green-600 dark:text-green-400";
-  if (p.solvedManually === false) return "text-red-500 dark:text-red-400";
-  if (p.aiResolved === true) return "text-emerald-500 dark:text-emerald-400";
-  if (p.aiResolved === false) return "text-amber-500 dark:text-amber-400";
+  if (p.solvedManually === true) return "text-primary dark:text-primary";
+  if (p.solvedManually === false) return "text-neutral-300 dark:text-neutral-300";
+  if (p.aiResolved === true) return "text-primary dark:text-primary";
+  if (p.aiResolved === false) return "text-neutral-200 dark:text-neutral-200";
   return "text-muted-foreground";
 }
 
@@ -507,19 +410,19 @@ function ProblemCard({
     <Card className={cn("transition-opacity", solved && "opacity-60")}>
       <CardHeader className="pb-2 pt-4 px-4">
         <div className="flex items-start gap-3">
-          <motion.button
+          <MotionButton
             whileTap={{ scale: 0.85 }}
             onClick={() => onToggle(problem.title, !solved)}
             className={cn(
               "mt-0.5 shrink-0 text-xs font-medium transition-colors",
               solved
-                ? "text-green-500 hover:text-muted-foreground"
-                : "text-muted-foreground/40 hover:text-green-500"
+                ? "text-primary hover:text-muted-foreground"
+                : "text-muted-foreground/40 hover:text-primary"
             )}
             title={solved ? "Mark as open" : "Mark as resolved"}
           >
             {solved ? "Done" : "Mark"}
-          </motion.button>
+          </MotionButton>
 
           <div className="flex-1 min-w-0">
             <CardTitle
@@ -532,7 +435,7 @@ function ProblemCard({
             </CardTitle>
             <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 mt-1">
               {solved && problem.resolvedAt ? (
-                <span className="text-xs text-emerald-600 dark:text-emerald-400 font-medium">
+                <span className="text-xs text-primary dark:text-primary font-medium">
                   Resolved {format(new Date(problem.resolvedAt), "MMM d, yyyy")}
                 </span>
               ) : (
@@ -559,12 +462,12 @@ function ProblemCard({
         <CardContent className="px-4 pb-4 pt-0 pl-12">
           {problem.solutions.length > 0 && (
             <div className="mt-1">
-              <button
+              <Pressable
                 onClick={() => setExpanded((v) => !v)}
                 className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors"
               >
                 {expanded ? "Hide" : "Show"} proposed solutions
-              </button>
+              </Pressable>
               <AnimatePresence>
                 {expanded && (
                   <motion.div
@@ -672,8 +575,8 @@ function ProblemsTab({ userId }: { userId: Id<"users"> }) {
         >
           {([
             { label: "Total", count: problems.length, color: "text-foreground" },
-            { label: "Open", count: openProblems.length, color: "text-amber-500" },
-            { label: "Resolved", count: resolvedProblems.length, color: "text-emerald-500" },
+            { label: "Open", count: openProblems.length, color: "text-neutral-200" },
+            { label: "Resolved", count: resolvedProblems.length, color: "text-primary" },
           ]).map(({ label, count, color }) => (
             <motion.div
               key={label}
@@ -728,14 +631,14 @@ function ProblemsTab({ userId }: { userId: Id<"users"> }) {
           {/* Resolved section (collapsible) */}
           {resolvedProblems.length > 0 && (
             <div>
-              <button
+              <Pressable
                 aria-expanded={resolvedOpen}
                 onClick={() => setResolvedOpen((v) => !v)}
                 className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors py-2 w-full"
               >
                 <span className="font-medium">Resolved</span>
                 <span className="text-xs bg-muted px-2 py-0.5 rounded-full">{resolvedProblems.length}</span>
-              </button>
+              </Pressable>
 
               <AnimatePresence>
                 {resolvedOpen && (
@@ -820,7 +723,7 @@ function EntryRow({
   return (
     <div className="group flex items-center gap-2.5 rounded-xl px-2 py-2 hover:bg-muted/50 transition-colors">
       {editing ? (
-        <input
+        <Input
           ref={inputRef}
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
@@ -842,21 +745,21 @@ function EntryRow({
 
       <div className="shrink-0 flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
         {!editing && (
-          <button
+          <Pressable
             onClick={() => setEditing(true)}
             className="p-1 text-xs text-muted-foreground hover:text-foreground"
             title="Edit"
           >
             Edit
-          </button>
+          </Pressable>
         )}
-        <button
+        <Pressable
           onClick={onRemove}
           className="p-1 text-xs text-muted-foreground hover:text-destructive"
           title="Delete"
         >
           Delete
-        </button>
+        </Pressable>
       </div>
     </div>
   );
@@ -882,8 +785,8 @@ function AddRow({ onAdd }: { onAdd: (text: string) => void }) {
 
   if (adding) {
     return (
-      <form onSubmit={handleSubmit} className="flex items-center gap-2.5 px-2 py-2">
-        <input
+      <Form onSubmit={handleSubmit} className="flex items-center gap-2.5 px-2 py-2">
+        <Input
           ref={ref}
           value={text}
           onChange={(e) => setText(e.target.value)}
@@ -892,23 +795,23 @@ function AddRow({ onAdd }: { onAdd: (text: string) => void }) {
           placeholder="How did you give or add value today?"
           className="flex-1 text-sm bg-transparent border-b border-primary focus:outline-none pb-0.5 placeholder:text-muted-foreground/50"
         />
-        <button type="submit" disabled={!text.trim()} className="text-xs font-medium text-primary disabled:opacity-40">
+        <Pressable type="submit" disabled={!text.trim()} className="text-xs font-medium text-primary disabled:opacity-40">
           Add
-        </button>
-        <button type="button" onClick={() => { setAdding(false); setText(""); }} className="text-xs text-muted-foreground hover:text-foreground">
+        </Pressable>
+        <Pressable type="button" onClick={() => { setAdding(false); setText(""); }} className="text-xs text-muted-foreground hover:text-foreground">
           Cancel
-        </button>
-      </form>
+        </Pressable>
+      </Form>
     );
   }
 
   return (
-    <button
+    <Pressable
       onClick={() => setAdding(true)}
       className="flex items-center gap-2.5 px-2 py-2 text-sm text-muted-foreground hover:text-foreground transition-colors w-full"
     >
       Add entry
-    </button>
+    </Pressable>
   );
 }
 
@@ -937,7 +840,7 @@ function PastDaySection({
 
   return (
     <div className="border border-border rounded-xl overflow-hidden">
-      <button
+      <Pressable
         onClick={() => setExpanded((v) => !v)}
         className="w-full flex items-center justify-between px-4 py-3 hover:bg-muted/40 transition-colors text-left"
       >
@@ -946,7 +849,7 @@ function PastDaySection({
           <span className="text-xs text-muted-foreground">{entries.length} {entries.length === 1 ? "entry" : "entries"}</span>
         </div>
         <span className="text-xs text-muted-foreground">{expanded ? "Hide" : "Show"}</span>
-      </button>
+      </Pressable>
       {expanded && (
         <div className="px-2 pb-2 border-t border-border bg-muted/20 space-y-0.5 pt-1">
           {entries.map((e) => (
@@ -1034,29 +937,29 @@ function GivingTab({ userId }: { userId: Id<"users"> }) {
     <div className="space-y-6">
       {/* Date navigator */}
       <motion.div {...fadeUp(0.08)} className="flex items-center gap-2 justify-center">
-        <button
+        <Pressable
           onClick={() => setSelectedDate(offsetDate(selectedDate, -1))}
           className="p-1.5 rounded-lg hover:bg-accent text-xs text-muted-foreground hover:text-foreground transition-colors"
         >
           Prev
-        </button>
+        </Pressable>
         <span className="text-sm font-medium min-w-[160px] text-center">
           {givingDateLabel(selectedDate, todayStr)}
         </span>
-        <button
+        <Pressable
           onClick={() => setSelectedDate(offsetDate(selectedDate, 1))}
           disabled={!canGoForward}
           className="p-1.5 rounded-lg hover:bg-accent text-xs text-muted-foreground hover:text-foreground transition-colors disabled:opacity-30"
         >
           Next
-        </button>
+        </Pressable>
         {!isToday && (
-          <button
+          <Pressable
             onClick={() => setSelectedDate(todayStr)}
             className="text-xs text-primary hover:underline ml-1"
           >
             Today
-          </button>
+          </Pressable>
         )}
       </motion.div>
 
@@ -1159,7 +1062,7 @@ export default function PatternsPage() {
       <div className="flex gap-1 p-1 rounded-xl bg-muted/60">
         {TABS.map((tab) => {
           return (
-            <button
+            <Pressable
               key={tab.key}
               onClick={() => setActiveTab(tab.key)}
               className={cn(
@@ -1170,7 +1073,7 @@ export default function PatternsPage() {
               )}
             >
               <span>{tab.label}</span>
-            </button>
+            </Pressable>
           );
         })}
       </div>

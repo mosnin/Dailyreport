@@ -1,5 +1,7 @@
 "use client";
 
+import { Meter } from "@/components/charts/Meter";
+
 import { useEffect, useState } from "react";
 import { useQuery } from "@/lib/report-hooks";
 import { api } from "@/convex/_generated/api";
@@ -114,7 +116,6 @@ export default function DashboardPage() {
         </div>
         <div className="divide-y divide-border/40">
           {ranked.map((t: any) => {
-            const color = trackerColor(t.color);
             return (
               <Link key={t._id} href={`/trackers/${t._id}`} className="flex items-center gap-4 py-3 first:pt-0 last:pb-0 group">
                 <TrackerMark name={t.name} color={t.color} size={38} />
@@ -123,15 +124,13 @@ export default function DashboardPage() {
                     <p className="text-sm font-medium truncate group-hover:text-foreground">{t.name}</p>
                     <div className="flex items-center gap-2 shrink-0">
                       {!t.needsData && t.trend !== 0 && (
-                        <span className={`text-xs font-medium ${t.trend > 0 ? "text-emerald-400" : "text-rose-400"}`}>{t.trend > 0 ? "+" : ""}{t.trend}</span>
+                        <span className={`text-xs font-medium ${t.trend > 0 ? "text-primary" : "text-neutral-300"}`}>{t.trend > 0 ? "+" : ""}{t.trend}</span>
                       )}
                       <span className="text-sm font-bold numeral w-8 text-right">{t.needsData ? "-" : t.score}</span>
                     </div>
                   </div>
                   <div className="mt-1.5 flex items-center gap-2">
-                    <div className="h-1.5 flex-1 rounded-full bg-muted overflow-hidden">
-                      <div className="h-full rounded-full" style={{ width: `${t.needsData ? 0 : t.score}%`, background: color }} />
-                    </div>
+                    <Meter label={t.name} value={t.needsData ? null : t.score} className="flex-1" />
                     <span className="text-[11px] text-muted-foreground w-20 shrink-0">{t.needsData ? "No data yet" : scoreLabel(t.score)}</span>
                   </div>
                 </div>

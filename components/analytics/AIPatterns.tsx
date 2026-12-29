@@ -1,11 +1,12 @@
 "use client";
 
+import { Pressable } from "@/components/ui/button";
 import { useState } from "react";
 import { useAction } from "@/lib/report-hooks";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { BentoCard } from "@/components/bento/BentoCard";
-import { toast } from "sonner";
+import { toast } from "@/components/ui/notifications";
 import { motion } from "motion/react";
 
 type Pattern = { title: string; detail: string; area: string };
@@ -33,13 +34,13 @@ export function AIPatterns({ userId }: { userId: Id<"users"> }) {
     <BentoCard delay={0.12}>
       <div className="flex items-center justify-between gap-3 mb-3">
         <h2 className="font-semibold">AI patterns</h2>
-        <button
+        <Pressable
           onClick={run}
           disabled={loading}
           className="inline-flex items-center gap-1.5 rounded-full bg-primary text-primary-foreground px-4 py-1.5 text-sm font-semibold disabled:opacity-60"
         >
           {loading ? "Analyzing..." : patterns ? "Re-run" : "Find patterns"}
-        </button>
+        </Pressable>
       </div>
 
       {!patterns && !loading && (

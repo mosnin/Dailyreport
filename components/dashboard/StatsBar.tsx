@@ -5,7 +5,7 @@ import { useQuery } from "@/lib/report-hooks";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Flame, BarChart3, CalendarDays } from "lucide-react";
+import { Flame, BarChart3, CalendarDays } from "@/components/icons";
 import { motion, useMotionValue, useTransform, animate } from "motion/react";
 import { listVariants, itemVariants } from "@/lib/motion";
 
@@ -81,9 +81,9 @@ export function StatsBar({ userId, compact = false }: { userId: Id<"users">; com
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
       >
-        <CompactRow icon={Flame}        label="Current streak"  value={`${stats.streak}d`}               color="text-orange-500"  bg="bg-orange-500/10" delay={0} />
+        <CompactRow icon={Flame}        label="Current streak"  value={`${stats.streak}d`}               color="text-neutral-300"  bg="bg-neutral-300/10" delay={0} />
         <CompactRow icon={BarChart3}    label="Daily accuracy"  value={`${stats.dailyAccuracy}%`}         color="text-primary"     bg="bg-primary/10"    delay={0.08} />
-        <CompactRow icon={CalendarDays} label="Weekly accuracy" value={`${stats.weeklyAccuracy}%`}        color="text-emerald-500" bg="bg-emerald-500/10" delay={0.16} />
+        <CompactRow icon={CalendarDays} label="Weekly accuracy" value={`${stats.weeklyAccuracy}%`}        color="text-primary" bg="bg-primary/10" delay={0.16} />
       </motion.div>
     );
   }
@@ -95,9 +95,9 @@ export function StatsBar({ userId, compact = false }: { userId: Id<"users">; com
       animate="visible"
       variants={listVariants}
     >
-      <StatCard icon={Flame}        label="Current streak"  value={`${stats.streak}d`}               color="text-orange-500"  bg="bg-orange-500/10" delay={0} />
+      <StatCard icon={Flame}        label="Current streak"  value={`${stats.streak}d`}               color="text-neutral-300"  bg="bg-neutral-300/10" delay={0} />
       <StatCard icon={BarChart3}    label="Daily accuracy"  value={`${stats.dailyAccuracy}%`}         color="text-primary"     bg="bg-primary/10"    delay={0.08} />
-      <StatCard icon={CalendarDays} label="Weekly accuracy" value={`${stats.weeklyAccuracy}%`}        color="text-emerald-500" bg="bg-emerald-500/10" delay={0.16} />
+      <StatCard icon={CalendarDays} label="Weekly accuracy" value={`${stats.weeklyAccuracy}%`}        color="text-primary" bg="bg-primary/10" delay={0.16} />
     </motion.div>
   );
 }

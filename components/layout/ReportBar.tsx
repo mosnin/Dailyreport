@@ -1,221 +1,219 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
-import { ReportsMark } from "@/components/ReportsMark";
-import { signOut } from "@/lib/auth-client";
+
+import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useQuery } from "@/lib/report-hooks";
 import {
-  Network,
-  Menu,
-  X,
-  CalendarDays,
-  Search,
-  Settings2,
-  LogOut,
-  NotebookPen,
-  BookOpenText,
-  ListChecks,
-  LayoutGrid,
-  ChartNoAxesCombined,
-  Clock3,
-  Heart,
-  Folder,
-  ShieldAlert,
-  ArrowUpRight,
-} from "lucide-react";
-import { NAV } from "@/lib/nav";
-import { api } from "@/convex/_generated/api";
+  Sidebar, SidebarContent, SidebarFooter, SidebarHeader, SidebarProvider, useSidebar,
+} from "@cloudflare/kumo/components/sidebar";
+import { Collapsible } from "@cloudflare/kumo/primitives/collapsible";
+import { Pressable } from "@/components/ui/button";
+import { ReportsMark } from "@/components/ReportsMark";
+import { signOut } from "@/lib/auth-client";
+import {
+  Search, BookOpen, NotebookPen, X, Menu, ChevronDown, ChevronRight, PanelClose, PanelOpen,
+  LogOut, ShieldCheck, ArrowRight, Settings2, Plug, CalendarDays, PenLine, SlidersHorizontal,
+} from "@/components/icons";
+import { NAV, LEARNING, EXAMPLE, UTILITIES, type NavItem, type NavSection } from "@/lib/nav";
 import { useConvexUser } from "@/hooks/useConvexUser";
 
-export function ReportBar() {
-  const { convexUserId, convexUser } = useConvexUser();
-  const data = useQuery(api.trackers.getOverview, convexUserId ? { userId: convexUserId } : "skip");
-  return (
-    <Bar
-      admin={convexUser?.role === "admin"}
-      trackers={data?.trackers}
-      signOut={() => void signOut()}
-    />
-  );
-}
-export function ExampleBar() {
-  return <Bar preview />;
+type FrameProps = {
+  children: ReactNode;
+  preview?: boolean;
+  learning?: boolean;
+  name?: string;
+  admin?: boolean;
+};
+
+export function ReportBar({ children, learning }: FrameProps) {
+  const { convexUser, account } = useConvexUser();
+  return <AppFrame name={convexUser?.name || account?.name} admin={convexUser?.role === "admin"} learning={learning}>
+    {children}
+  </AppFrame>;
 }
 
-function Bar({
-  admin,
-  trackers,
-  signOut,
-  preview = false,
-}: {
-  admin?: boolean;
-  trackers?: Array<{ _id: string; name: string }>;
-  signOut?: () => void;
-  preview?: boolean;
-}) {
-  const [open, toggle] = useState(false);
-  const button = useRef<HTMLButtonElement>(null);
-  const bar = useRef<HTMLDivElement>(null);
-  const path = usePathname();
-  const close = () => toggle(false);
-  const graph = preview ? "/explore" : "/learn";
-  useEffect(() => {
-    function key(e: KeyboardEvent) {
-      if (e.key === "Escape") {
-        toggle(false);
-        button.current?.focus();
-      }
-    }
-    function outside(e: PointerEvent) {
-      if (!bar.current?.contains(e.target as Node)) toggle(false);
-    }
-    if (open) {
-      window.addEventListener("keydown", key);
-      window.addEventListener("pointerdown", outside);
-    }
-    return () => {
-      window.removeEventListener("keydown", key);
-      window.removeEventListener("pointerdown", outside);
-    };
-  }, [open]);
-  const entries = NAV[0].items.filter((n) => ["/today", "/reports/daily", "/trackers"].includes(n.href));
-  const extra = [
-    { href: "/reports/weekly", label: "Weekly report", icon: Clock3 },
-    { href: "/reports/health", label: "Health report", icon: Heart },
-    { href: "/reports/projects", label: "Project report", icon: Folder },
-    { href: "/insights", label: "Insights", icon: ChartNoAxesCombined },
-    { href: "/patterns", label: "Patterns", icon: BookOpenText },
-  ];
+export function ExampleBar({ children, learning }: FrameProps) {
+  return <AppFrame preview learning={learning}>{children}</AppFrame>;
+}
+
+function AppFrame(props: FrameProps) {
   return (
-    <header className="reportBar" ref={bar}>
-      <div className="reportBrand">
-        <button aria-label="Workspace menu" ref={button} aria-expanded={open} onClick={() => toggle(!open)}>
-          {open ? <X /> : <Menu />}
-        </button>
-        <a href={preview ? "/" : "/today"}><ReportsMark size={22} />Reports</a>
-        {preview && <small>Sample</small>}
-      </div>
-      <nav aria-label="Reports">
-        {preview ? (
-          <>
-            <a href="#example-report">
-              <NotebookPen />
-              Daily report
-            </a>
-            <a href="#trackers">
-              <ListChecks />
-              Trackers
-            </a>
-            <a href="#builder">
-              <LayoutGrid />
-              Builder
-            </a>
-          </>
-        ) : (
-          entries.map(({ href, icon: Icon, label }) => (
-            <Link prefetch={false} href={href} onClick={close} key={href} aria-current={path === href ? "page" : undefined}>
-              <Icon />
-              {label}
-            </Link>
-          ))
-        )}
-      </nav>
-      <div className="reportActions">
-        <a href={graph} aria-label="Knowledge graph">
-          <Network />
-          Graph
-        </a>
-        {preview ? (
-          <Link prefetch={false} href="/sign-in?redirect_url=%2Freports%2Fdaily">
-            Sign in
-          </Link>
-        ) : (
-          <>
-            <button
-              type="button"
-              title="Search"
-              aria-label="Search Reports and Learn"
-              onClick={() => {
-                close();
-                window.dispatchEvent(new CustomEvent("open-command-palette"));
-              }}
-            >
-              <Search />
-            </button>
-            <Link prefetch={false} href="/calendar" title="Calendar" aria-label="Calendar" onClick={close}>
-              <CalendarDays />
-            </Link>
-            <Link prefetch={false} href="/settings" title="Settings" aria-label="Settings" onClick={close}>
-              <Settings2 />
-            </Link>
-          </>
-        )}
-      </div>
-      {open && (
-        <nav className="reportIndex" aria-label="All destinations" onClick={close}>
-          <small>Applied IQ</small>
-          <a href={graph}>
-            <Network />
-            Knowledge graph
-          </a>
-          <a href={graph + "#pages"}>
-            <BookOpenText />
-            Curriculum pages
-          </a>
-          <a href={graph + "#analytics"}>
-            <ChartNoAxesCombined />
-            Curriculum analytics
-          </a>
-          {preview ? (
-            <>
-              <small>Daily Report</small>
-              <a href="#example-report">Report editor</a>
-              <a href="#builder">Tracker builder</a>
-              <a href="#example-rituals">Rituals</a>
-              <Link prefetch={false} href="/sign-up">
-                Create account
-              </Link>
-            </>
-          ) : (
-            <>
-              {[NAV[0], { label: "Reports", items: extra }, ...NAV.slice(1)].map((group) => (
-                <div key={group.label}>
-                  <small>{group.label}</small>
-                  {group.items.map(({ href, label, icon: Icon }) => (
-                    <Link prefetch={false} aria-current={path === href ? "page" : undefined} key={href} href={href}>
-                      <Icon />
-                      {label}
-                    </Link>
-                  ))}
-                </div>
-              ))}
-              {!!trackers?.length && <small>Your trackers</small>}
-              {trackers?.map((t) => (
-                <Link prefetch={false} key={t._id} href={"/trackers/" + t._id}>
-                  <ArrowUpRight />
-                  {t.name}
-                </Link>
-              ))}
-              <small>Account</small>
-              {admin && (
-                <Link prefetch={false} href="/admin">
-                  <ShieldAlert />
-                  Admin
-                </Link>
-              )}
-              <Link prefetch={false} href="/settings">
-                <Settings2 />
-                Settings
-              </Link>
-              <button onClick={signOut}>
-                <LogOut />
-                Sign out
-              </button>
-            </>
+    <SidebarProvider className="rq-shell" defaultWidth={238} minWidth={216}
+      mobileBreakpoint={900} collapsible="icon" peekable={false} animationDuration={195}>
+      <Frame {...props} />
+    </SidebarProvider>
+  );
+}
+
+function navHere(path: string, href: string) {
+  return path === href || (href === "/trackers" && path.startsWith("/trackers/"));
+}
+
+function SideItem({ item, current, small, close }: {
+  item: NavItem; current: string; small: boolean; close: () => void;
+}) {
+  const { href, label, icon: Icon } = item;
+  const active = navHere(current, href);
+  const props = {
+    href, title: small ? label : undefined, onClick: close,
+    "aria-current": active ? "page" as const : undefined, "aria-label": label,
+    className: "rq-destination",
+    children: <><Icon /><span>{label}</span></>,
+  };
+  // Fragment navigation is owned by the graph and the native history stack.
+  return href.includes("#") ? <a {...props} onClick={event => {
+    close();
+    if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+    const url = new URL(href, location.href);
+    if (url.pathname !== location.pathname || !["/learn", "/explore", "/explore/learn"].includes(url.pathname)) return;
+    event.preventDefault();
+    if (url.href !== location.href) history.pushState(null, "", url);
+    window.dispatchEvent(new Event("rq:navigate"));
+    window.dispatchEvent(new Event("rq:section"));
+  }} /> : <Link {...props} prefetch={false} />;
+}
+
+function Section({ section, current, small, close }: {
+  section: NavSection; current: string; small: boolean; close: () => void;
+}) {
+  const { items, label, collapsible } = section;
+  const here = items.some(item => navHere(current, item.href));
+  const links = items.map(item => <SideItem key={item.href} item={item} current={current} small={small} close={close} />);
+  if (small && collapsible && !here) return null;
+  if (!collapsible || small) return <div className="rq-nav-group">
+    <p className="rq-group-title">{label}</p>{links}
+  </div>;
+  return <Collapsible.Root className="rq-fold" key={String(here)} defaultOpen={here}>
+    <Collapsible.Trigger className="rq-group-title">{label}<ChevronDown size={15} /></Collapsible.Trigger>
+    <Collapsible.Panel className="rq-nav-group">{links}</Collapsible.Panel>
+  </Collapsible.Root>;
+}
+
+function WorkspaceSwitch({ preview, learning, small, close }: Omit<FrameProps, "children"> & {
+  small?: boolean; close?: () => void;
+}) {
+  return (
+    <nav className="rq-switch" aria-label="Switch workspace">
+      <Link href={preview ? "/explore/report" : "/today"} aria-current={!learning ? "page" : undefined}
+        prefetch={false} onClick={close} aria-label="Reports" title={small ? "Reports" : undefined}>
+        <NotebookPen size={16} /><span>Reports</span>
+      </Link>
+      <Link href={preview ? "/explore" : "/learn"} aria-current={learning ? "page" : undefined}
+        prefetch={false} onClick={close} aria-label="Applied IQ" title={small ? "Applied IQ" : undefined}>
+        <BookOpen size={16} /><span>Applied IQ</span>
+      </Link>
+    </nav>
+  );
+}
+
+function Frame({ children, name, admin, preview, learning }: FrameProps) {
+  const path = usePathname();
+  const { open, setOpen, toggleSidebar, isMobile, openMobile, setOpenMobile } = useSidebar();
+  const small = !isMobile && !open;
+  const [section, setSection] = useState("");
+  const [leaving, setLeaving] = useState(false);
+  const close = () => { if (isMobile) setOpenMobile(false); };
+  const search = () => {
+    close();
+    window.dispatchEvent(new Event(preview && learning ? "rq:find-topic" : "open-command-palette"));
+  };
+  const toggle = () => {
+    if (!isMobile) {
+      try { localStorage.setItem("reports:sidebar", open ? "rail" : "open"); } catch {}
+    }
+    toggleSidebar();
+  };
+  useEffect(() => {
+    try { if (localStorage.getItem("reports:sidebar") === "rail") setOpen(false); } catch {}
+  }, [setOpen]);
+  useEffect(() => {
+    const update = () => setSection(location.hash.substring(1));
+    update();
+    window.addEventListener("hashchange", update);
+    window.addEventListener("popstate", update);
+    window.addEventListener("rq:section", update);
+    return () => {
+      window.removeEventListener("hashchange", update);
+      window.removeEventListener("popstate", update);
+      window.removeEventListener("rq:section", update);
+    };
+  }, [path]);
+  const current = learning ? "/learn#" + (section || (preview ? "graph" : "curricula")) :
+    preview ? "/explore/report#" + (section || "example-report") : path;
+  const groups = learning ? LEARNING : preview ? EXAMPLE : NAV;
+  const title = [...groups.flatMap(g => g.items), ...UTILITIES].find(i => navHere(current, i.href))?.label ||
+    (path === "/admin" ? "Administration" : "Reports");
+  const sideSections = learning && preview ? LEARNING.map(group => ({ ...group,
+    items: group.items.filter(i => i.href.startsWith("/learn#")).map(i => ({ ...i, href: i.href.replace("/learn", path) }))
+  })) : groups;
+  const navProps = { current: learning && preview ? current.replace("/learn", path) : current, small, close };
+  const label = isMobile ? "Close navigation" : open ? "Collapse sidebar" : "Expand sidebar";
+  const account = name || "Account";
+
+  return (
+    <>
+      <a className="rq-skip" href="#workspace-content" onClick={(e) => { e.preventDefault(); document.getElementById("workspace-content")?.focus(); }}>Skip to content</a>
+      <Sidebar className="rq-side" contentClassName="rq-side-inner" fullScreenOnMobile={false}>
+        <SidebarHeader className="rq-side-top">
+          <div className="rq-brand-line">
+            {!small && <Link className="rq-brand" href={preview ? "/" : "/today"} onClick={close}>
+              <ReportsMark size={24} /> reports
+            </Link>}
+            {preview && !small && <span className="rq-sample">Sample</span>}
+            <Pressable type="button" className="rq-icon" aria-label={label} title={label} onClick={toggle}>
+              {isMobile ? <X /> : small ? <PanelOpen /> : <PanelClose />}
+            </Pressable>
+          </div>
+          {!isMobile && <WorkspaceSwitch {...{ preview, learning, small, close }} />}
+          {(!preview || learning) && (
+            <Pressable type="button" aria-label="Search workspace" title="Search workspace" className="rq-search" onClick={search}>
+              <Search /><span>Search</span><kbd>⌘ K</kbd>
+            </Pressable>
           )}
-        </nav>
-      )}
-    </header>
+        </SidebarHeader>
+        <SidebarContent className="rq-side-body">
+          <nav className="rq-destinations" aria-label={learning ? "Applied IQ navigation" : "Reports navigation"}>
+            {sideSections.map(group => <Section key={group.label} section={group} {...navProps} />)}
+            {admin && <SideItem {...navProps} item={{ href: "/admin", label: "Administration", icon: ShieldCheck }} />}
+          </nav>
+        </SidebarContent>
+        <SidebarFooter className="rq-side-foot">
+          {preview ? <Link className="rq-destination" href="/sign-in" aria-label="Sign in">
+            <ArrowRight /><span>Sign in</span></Link> : <>
+            <SideItem item={{ href: "/agents", label: "Connections", icon: Plug }} {...navProps} />
+            <SideItem item={{ href: "/settings", label: "Settings", icon: Settings2 }} {...navProps} />
+            {small ? <Pressable type="button" className="rq-destination" title="Sign out" aria-label="Sign out"
+              disabled={leaving} onClick={async () => { setLeaving(true); if (!await signOut()) setLeaving(false); }}>
+              <LogOut />
+            </Pressable> : <div className="rq-profile">
+              <Link href="/settings" prefetch={false} onClick={close}>
+                <i aria-hidden="true">{account.trim().slice(0, 1).toUpperCase()}</i><span>{account}</span>
+              </Link>
+              <Pressable type="button" aria-label="Sign out" title="Sign out" className="rq-icon" disabled={leaving}
+                onClick={async () => { setLeaving(true); if (!await signOut()) setLeaving(false); }}><LogOut /></Pressable>
+            </div>}
+          </>}
+        </SidebarFooter>
+      </Sidebar>
+      <div className={"rq-main" + (learning ? " rq-iq" : " reportsApp")} inert={isMobile && openMobile}>
+        <header className="rq-mobile">
+          <Pressable className="rq-icon" aria-label="Open navigation" aria-expanded={openMobile} onClick={toggle}><Menu size={20} /></Pressable>
+          <WorkspaceSwitch preview={preview} learning={learning} />
+          {preview && !learning ? <Link className="rq-icon" href="/sign-in" aria-label="Sign in"><ArrowRight /></Link> :
+            <Pressable className="rq-icon" aria-label="Search workspace" onClick={search}><Search size={19} /></Pressable>}
+        </header>
+        {!learning && <header className="rq-path">
+          <div><span>Reports</span><ChevronRight size={14} /><strong>{title}</strong></div>
+          {!preview && <div className="rq-utilities">
+            {path !== "/calendar" && <Link href="/calendar" prefetch={false} aria-label="Open calendar" title="Calendar"><CalendarDays /></Link>}
+            {path !== "/reports/daily" && <Link href="/reports/daily" prefetch={false} title="Write a report" aria-label="Write a report"><PenLine /></Link>}
+            {path === "/today" && <a href="#customize" aria-label="Customize workspace" title="Customize workspace"><SlidersHorizontal /></a>}
+          </div>}
+        </header>}
+        <div id="workspace-content" tabIndex={-1} className="rq-content">
+          {children}
+        </div>
+      </div>
+    </>
   );
 }

@@ -1,5 +1,11 @@
 "use client";
 
+import { MotionButton } from "@/components/ui/motion";
+
+import { Meter } from "@/components/charts/Meter";
+
+import { Input, Form } from "@/components/ui/fields";
+import { Pressable } from "@/components/ui/button";
 import { useState, useRef, useEffect } from "react";
 import { useQuery, useMutation } from "@/lib/report-hooks";
 import { api } from "@/convex/_generated/api";
@@ -16,7 +22,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Plus, Trash2, CheckCircle2, Circle, ChevronLeft, ChevronRight, Target } from "lucide-react";
+import { Plus, Trash2, CheckCircle2, Circle, ChevronLeft, ChevronRight, Target } from "@/components/icons";
 import { motion, AnimatePresence } from "motion/react";
 import { itemExitVariants } from "@/lib/motion";
 
@@ -126,37 +132,37 @@ export function GoalSection({
           <div className="shrink-0 flex flex-col items-end gap-1">
             <div className="flex items-center gap-1">
               {prevKey && (
-                <motion.button
+                <MotionButton
                   whileTap={{ scale: 0.9 }}
                   onClick={() => setPeriodKey(prevKey)}
                   className="p-0.5 rounded text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors"
                   title="Previous period"
                 >
                   <ChevronLeft className="w-4 h-4" />
-                </motion.button>
+                </MotionButton>
               )}
               <span className="text-xs font-medium text-muted-foreground whitespace-nowrap">
                 {label}
               </span>
               {nextKey && (
-                <motion.button
+                <MotionButton
                   whileTap={{ scale: 0.9 }}
                   onClick={() => setPeriodKey(nextKey)}
                   className="p-0.5 rounded text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors"
                   title="Next period"
                 >
                   <ChevronRight className="w-4 h-4" />
-                </motion.button>
+                </MotionButton>
               )}
             </div>
             <div className="flex items-center gap-2">
               {!isCurrentPeriod && (
-                <button
+                <Pressable
                   onClick={() => setPeriodKey(currentKey)}
                   className="text-[10px] text-primary hover:underline"
                 >
                   Back to current
-                </button>
+                </Pressable>
               )}
               {isCurrentPeriod && (
                 <Badge variant="outline" className="text-[10px] px-1.5 py-0 h-4">
@@ -165,14 +171,7 @@ export function GoalSection({
               )}
               {total > 0 && (
                 <div className="flex items-center gap-1.5">
-                  <div className="h-1.5 w-14 rounded-full bg-muted overflow-hidden">
-                    <motion.div
-                      className="h-full rounded-full bg-green-500"
-                      initial={{ width: 0 }}
-                      animate={{ width: `${Math.round((completed / total) * 100)}%` }}
-                      transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
-                    />
-                  </div>
+                  <Meter value={completed} max={total} label="Goals completed" className="w-14" />
                   <span className="text-xs text-muted-foreground">
                     {completed}/{total}
                   </span>
@@ -229,9 +228,9 @@ export function GoalSection({
 
         {isCurrentPeriod && (
           adding ? (
-            <form onSubmit={handleAdd} className="flex items-center gap-2 pt-1">
+            <Form onSubmit={handleAdd} className="flex items-center gap-2 pt-1">
               <Circle className="w-5 h-5 text-muted-foreground shrink-0" />
-              <input
+              <Input
                 ref={inputRef}
                 value={newTitle}
                 onChange={(e) => setNewTitle(e.target.value)}
@@ -243,23 +242,23 @@ export function GoalSection({
               <Button type="submit" size="sm" disabled={!newTitle.trim()}>
                 Add
               </Button>
-              <button
+              <Pressable
                 type="button"
                 onClick={() => { setAdding(false); setNewTitle(""); }}
                 className="text-xs text-muted-foreground hover:text-foreground"
               >
                 Cancel
-              </button>
-            </form>
+              </Pressable>
+            </Form>
           ) : (
-            <motion.button
+            <MotionButton
               whileTap={{ scale: 0.97 }}
               onClick={() => setAdding(true)}
               className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors pt-1 w-full"
             >
               <Plus className="w-4 h-4" />
               Add goal
-            </motion.button>
+            </MotionButton>
           )
         )}
       </CardContent>
@@ -312,10 +311,10 @@ function GoalRow({
     <div
       className={cn(
         "group flex items-center gap-2.5 rounded-xl px-2 py-2 transition-colors duration-500",
-        flash ? "bg-emerald-50 dark:bg-emerald-950/30" : "hover:bg-muted/50"
+        flash ? "bg-neutral-900 dark:bg-neutral-950/30" : "hover:bg-muted/50"
       )}
     >
-      <motion.button
+      <MotionButton
         type="button"
         onClick={readonly ? undefined : handleToggle}
         disabled={readonly}
@@ -324,13 +323,13 @@ function GoalRow({
           "shrink-0 transition-colors",
           readonly
             ? "text-muted-foreground/50 cursor-default"
-            : "text-muted-foreground hover:text-green-500"
+            : "text-muted-foreground hover:text-primary"
         )}
       >
         <AnimatePresence mode="wait" initial={false}>
           {completed ? (
             <motion.span key="done" initial={{ scale: 0.5, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.5, opacity: 0 }} transition={{ duration: 0.2 }}>
-              <CheckCircle2 className="w-5 h-5 text-green-500" />
+              <CheckCircle2 className="w-5 h-5 text-primary" />
             </motion.span>
           ) : (
             <motion.span key="empty" initial={{ scale: 0.5, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.5, opacity: 0 }} transition={{ duration: 0.2 }}>
@@ -338,10 +337,10 @@ function GoalRow({
             </motion.span>
           )}
         </AnimatePresence>
-      </motion.button>
+      </MotionButton>
 
       {editing && !readonly ? (
-        <input
+        <Input
           ref={inputRef}
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
@@ -365,14 +364,14 @@ function GoalRow({
       )}
 
       {!readonly && (
-        <motion.button
+        <MotionButton
           type="button"
           onClick={onRemove}
           whileTap={{ scale: 0.85 }}
           className="shrink-0 opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-destructive transition-all"
         >
           <Trash2 className="w-4 h-4" />
-        </motion.button>
+        </MotionButton>
       )}
     </div>
   );

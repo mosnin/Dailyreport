@@ -1,12 +1,16 @@
 "use client";
 
+import { Meter } from "@/components/charts/Meter";
+
+import { Input } from "@/components/ui/fields";
+import { Pressable } from "@/components/ui/button";
 import { useState } from "react";
 import { useQuery, useMutation } from "@/lib/report-hooks";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { useConvexUser } from "@/hooks/useConvexUser";
 import { cn, formatDateLabel } from "@/lib/utils";
-import { toast } from "sonner";
+import { toast } from "@/components/ui/notifications";
 
 import { BentoCard } from "@/components/bento/BentoCard";
 import { PageHeader } from "@/components/bento/PageHeader";
@@ -77,12 +81,7 @@ function GrowthItem({
             {progress}%
           </span>
         </div>
-        <div className="h-2 w-full rounded-full bg-border/60 overflow-hidden">
-          <div
-            className="h-full rounded-full transition-all"
-            style={{ width: `${progress}%`, background: accent }}
-          />
-        </div>
+        <Meter label="Progress" value={progress} height={8} />
       </div>
 
       <div className="mt-3 flex flex-wrap items-center gap-1.5">
@@ -103,7 +102,7 @@ function GrowthItem({
           +10%
         </Button>
         <Button
-          variant={achieved ? "secondary" : "default"}
+          variant={achieved ? "secondary" : "primary"}
           size="xs"
           className="ml-auto"
           onClick={() =>
@@ -269,7 +268,7 @@ export default function GrowthPage() {
             const selected = type === t;
             const accent = t === "skill" ? SKILL_ACCENT : FEAR_ACCENT;
             return (
-              <button
+              <Pressable
                 key={t}
                 type="button"
                 onClick={() => setType(t)}
@@ -282,13 +281,13 @@ export default function GrowthPage() {
                 style={selected ? { background: accent } : undefined}
               >
                 {t === "skill" ? "Skill" : "Fear"}
-              </button>
+              </Pressable>
             );
           })}
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <input
+          <Input
             className={inputCls}
             placeholder={type === "skill" ? "Skill to build…" : "Fear to overcome…"}
             value={title}
@@ -298,7 +297,7 @@ export default function GrowthPage() {
             }}
           />
           <div>
-            <input
+            <Input
               type="date"
               className={inputCls}
               value={targetDate}
@@ -308,7 +307,7 @@ export default function GrowthPage() {
           </div>
         </div>
 
-        <input
+        <Input
           className={cn(inputCls, "mt-3")}
           placeholder="Description (optional)"
           value={description}

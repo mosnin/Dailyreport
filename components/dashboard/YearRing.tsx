@@ -1,9 +1,11 @@
 "use client";
 
+import { ScoreRing } from "@/components/bento/ScoreRing";
+
 import { useQuery } from "@/lib/report-hooks";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
-import { Flame } from "lucide-react";
+import { Flame } from "@/components/icons";
 import { format } from "date-fns";
 import { motion } from "motion/react";
 
@@ -69,45 +71,10 @@ export function YearRing({
       ? `since ${format(new Date(createdAt), "MMM d")}`
       : String(year);
 
-  const R = 58;
-  const CX = 70;
-  const CY = 70;
-  const circumference = 2 * Math.PI * R;
-  const strokeOffset = circumference * (1 - accuracy / 100);
-
   return (
     <div className="flex flex-col items-center gap-2">
       <div className="relative shrink-0">
-        <svg
-          width="140"
-          height="140"
-          viewBox="0 0 140 140"
-          style={{ transform: "rotate(-90deg)" }}
-        >
-          {/* Track */}
-          <circle
-            cx={CX}
-            cy={CY}
-            r={R}
-            fill="none"
-            strokeWidth="10"
-            className="stroke-muted"
-          />
-          {/* Progress arc */}
-          <motion.circle
-            cx={CX}
-            cy={CY}
-            r={R}
-            fill="none"
-            strokeWidth="10"
-            className="stroke-primary"
-            strokeLinecap="round"
-            strokeDasharray={circumference}
-            initial={{ strokeDashoffset: circumference }}
-            animate={{ strokeDashoffset: strokeOffset }}
-            transition={{ duration: 1.1, ease: [0.16, 1, 0.3, 1], delay: 0.2 }}
-          />
-        </svg>
+        <ScoreRing value={accuracy} size={140} stroke={10} label="Days with a report" />
 
         {/* Center text */}
         <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
@@ -134,7 +101,7 @@ export function YearRing({
       >
         <span className="text-[11px] text-muted-foreground/50 italic">{qualifier}</span>
         {streak > 0 && (
-          <div className="flex items-center gap-1.5 text-xs font-semibold text-orange-500">
+          <div className="flex items-center gap-1.5 text-xs font-semibold text-neutral-300">
             <Flame className="w-3.5 h-3.5" />
             {streak}d streak
           </div>

@@ -210,6 +210,14 @@ export function adapt(source) {
         return true;
       }
     }
+    // Replace the closing background painter in its existing theme slot.
+    if (fn === "T2" && node.type === "CallExpression" &&
+        node.arguments[0]?.name === "fa" && node.arguments[1]?.type === "ObjectExpression" &&
+        prop(node.arguments[1], "painter")?.name === "n2") {
+      replace(node, '(0,Yi.jsx)("canvas",{className:"rq-field","aria-hidden":true})');
+      touched.add("closingField");
+      return true;
+    }
     if (node.type === "FunctionDeclaration") {
       const functions = {
         pD: "async function pD(){return (" + journal.toString() + ")()}",
@@ -332,6 +340,7 @@ export function adapt(source) {
     "Xk",
     "cv",
     "_3",
+    "closingField",
     "pageTone",
     "pageNormal",
     "ink",

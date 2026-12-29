@@ -5,6 +5,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { createRequire } from "node:module";
 import vm from "node:vm";
+import { build as bundle } from "esbuild";
 import { adapt } from "./adapt.mjs";
 import { journalPrint } from "./journal.mjs";
 
@@ -59,7 +60,12 @@ export async function build() {
     clearInterval,
   });
   vm.runInContext(server, env, { timeout: 9000 });
-  const id = hash(code + css).slice(0, 14);
+  const field = await bundle({
+    entryPoints:["scripts/marketing/field.ts"], write:false, bundle:true,
+    format:"iife", minify:true, target:"es2020", platform:"browser",
+  });
+  const client = code + "\n;" + field.outputFiles[0].text;
+  const id = hash(client + css).slice(0, 14);
   const notice = siteOnly
     ? "<p><strong>Service update</strong>  New connections are paused while account access is being restored. The setup instructions below apply once service resumes.</p>"
     : "";
@@ -87,7 +93,7 @@ export async function build() {
   await mkdir(dir, { recursive: true });
   await Promise.all(
     Object.entries({
-      [id + ".js"]: code,
+      [id + ".js"]: client,
       [id + ".css"]: css,
       "geist.woff2": font,
       "journal.svg": journalPrint(),

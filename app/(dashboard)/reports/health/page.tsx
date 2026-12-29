@@ -1,12 +1,14 @@
 "use client";
 
+import { Input, Textarea } from "@/components/ui/fields";
+import { Pressable } from "@/components/ui/button";
 import { useState } from "react";
 import { useQuery, useMutation } from "@/lib/report-hooks";
 import type { Doc, Id } from "@/convex/_generated/dataModel";
 import { api } from "@/convex/_generated/api";
 import { useConvexUser } from "@/hooks/useConvexUser";
 import { todayString, cn } from "@/lib/utils";
-import { toast } from "sonner";
+import { toast } from "@/components/ui/notifications";
 import { PageHeader } from "@/components/bento/PageHeader";
 import { BentoCard } from "@/components/bento/BentoCard";
 import { ScoreRing } from "@/components/bento/ScoreRing";
@@ -34,7 +36,7 @@ function Scale({
       {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => {
         const selected = value === n;
         return (
-          <button
+          <Pressable
             key={n}
             type="button"
             onClick={() => onChange(n)}
@@ -47,7 +49,7 @@ function Scale({
             style={selected ? { background: accent } : undefined}
           >
             {n}
-          </button>
+          </Pressable>
         );
       })}
     </div>
@@ -213,7 +215,7 @@ function HealthEntry({
           <h2 className="font-semibold mt-1 mb-4">How your body is doing</h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <Field label="Sleep (hours)">
-              <input
+              <Input
                 type="number"
                 step={0.5}
                 min={0}
@@ -224,7 +226,7 @@ function HealthEntry({
               />
             </Field>
             <Field label="Water (glasses)">
-              <input
+              <Input
                 type="number"
                 min={0}
                 value={form.water}
@@ -234,7 +236,7 @@ function HealthEntry({
               />
             </Field>
             <Field label="Exercise (minutes)">
-              <input
+              <Input
                 type="number"
                 min={0}
                 value={form.exerciseMinutes}
@@ -244,7 +246,7 @@ function HealthEntry({
               />
             </Field>
             <Field label="Exercise type">
-              <input
+              <Input
                 type="text"
                 value={form.exerciseType}
                 onChange={(e) => set("exerciseType", e.target.value)}
@@ -253,7 +255,7 @@ function HealthEntry({
               />
             </Field>
             <Field label="Weight (optional)">
-              <input
+              <Input
                 type="number"
                 step={0.1}
                 min={0}
@@ -324,7 +326,7 @@ function HealthEntry({
           <h2 className="font-semibold mt-1 mb-4">Close the loop on your day</h2>
           <div className="space-y-4">
             <Field label="Today's win">
-              <input
+              <Input
                 type="text"
                 value={form.win}
                 onChange={(e) => set("win", e.target.value)}
@@ -333,7 +335,7 @@ function HealthEntry({
               />
             </Field>
             <Field label="Gratitude">
-              <textarea
+              <Textarea
                 rows={3}
                 value={form.gratitude}
                 onChange={(e) => set("gratitude", e.target.value)}
@@ -342,7 +344,7 @@ function HealthEntry({
               />
             </Field>
             <Field label="Notes">
-              <textarea
+              <Textarea
                 rows={3}
                 value={form.notes}
                 onChange={(e) => set("notes", e.target.value)}

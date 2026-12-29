@@ -1,12 +1,14 @@
 "use client";
 
+import { Input, Form } from "@/components/ui/fields";
+import { Pressable } from "@/components/ui/button";
 import { useState } from "react";
 import { useQuery, useMutation } from "@/lib/report-hooks";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { useConvexUser } from "@/hooks/useConvexUser";
 import { cn } from "@/lib/utils";
-import { toast } from "sonner";
+import { toast } from "@/components/ui/notifications";
 import Link from "next/link";
 import { currentPeriodKey, periodLabel, type GoalCategory } from "@/lib/utils";
 import { BentoCard } from "@/components/bento/BentoCard";
@@ -83,7 +85,7 @@ function GoalRow({ goal }: { goal: any }) {
 
   return (
     <div className="group flex items-center gap-2.5 py-1.5">
-      <button
+      <Pressable
         type="button"
         onClick={() => toggle({ goalId: goal._id as Id<"goals"> })}
         aria-label={goal.completed ? "Mark incomplete" : "Mark complete"}
@@ -97,7 +99,7 @@ function GoalRow({ goal }: { goal: any }) {
       />
 
       {editing ? (
-        <input
+        <Input
           autoFocus
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
@@ -124,7 +126,7 @@ function GoalRow({ goal }: { goal: any }) {
 
       {!editing && (
         <div className="flex shrink-0 items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100">
-          <button
+          <Pressable
             type="button"
             onClick={() => {
               setDraft(goal.title);
@@ -134,18 +136,18 @@ function GoalRow({ goal }: { goal: any }) {
             className="text-xs font-medium text-muted-foreground/70 hover:text-foreground"
           >
             Edit
-          </button>
-          <button
+          </Pressable>
+          <Pressable
             type="button"
             onClick={async () => {
               await remove({ goalId: goal._id as Id<"goals"> });
               toast.success("Goal removed");
             }}
             aria-label="Delete goal"
-            className="text-xs font-medium text-muted-foreground/70 hover:text-red-500"
+            className="text-xs font-medium text-muted-foreground/70 hover:text-neutral-300"
           >
             Remove
-          </button>
+          </Pressable>
         </div>
       )}
     </div>
@@ -216,8 +218,8 @@ function GoalList({ category, label }: { category: GoalCategory; label: string }
         )}
       </div>
 
-      <form onSubmit={handleAdd} className="mt-3 flex items-center gap-2">
-        <input
+      <Form onSubmit={handleAdd} className="mt-3 flex items-center gap-2">
+        <Input
           value={input}
           onChange={(e) => setInput(e.target.value)}
           placeholder={`Add a ${label.toLowerCase()} goal…`}
@@ -231,7 +233,7 @@ function GoalList({ category, label }: { category: GoalCategory; label: string }
         >
           Add
         </Button>
-      </form>
+      </Form>
     </BentoCard>
   );
 }

@@ -1,173 +1,36 @@
-# UI Architecture
+# Reports interface
 
-**Last updated:** May 2, 2026
-**Version:** 1.0
+## Navigation
 
----
+The protected workspace uses one Kumo sidebar in `components/layout/ReportBar.tsx`. Its switcher opens Today or the Applied IQ library. The mobile drawer closes on selection and the desktop rail remembers its state. Keep URLs and search terms in `lib/nav.ts` and use direct links for destinations. Command or Control plus K opens the shared search palette.
 
-## Stack
+| Entry | What opens |
+| --- | --- |
+| `/today` | The seven-day report strip, current curriculum, tracker comparison and shortcuts. Overview, List and Graph use the same saved order, focus and visibility preferences. |
+| `/reports/daily?date=YYYY-MM-DD` | The journal for a local calendar date. The first and last prompts are required. Full report keeps the other prompts in disclosures. One at a time keeps the saved order and allows skipping optional questions. |
+| `/calendar` and `/reports/weekly` | A day picker, saved reports, revision controls and the weekly review. |
+| `/trackers` and `/log` | Templates, scoring rules, tracker history and daily entries. Tracker keys, including the palette IDs, remain compatible with saved records. |
+| `/reports/education` | Study sessions and notes shared with Applied IQ. |
+| `/learn#curricula` | Curriculum library, resume, creation and search. |
+| `/learn#pages` | Flat topic index, one-level reader, parents, related pages, study notes and assessments. |
+| `/learn#graph` and `/learn#table` | Spatial and tabular views of the current knowledge base. |
+| `/learn#analytics` and `/learn#evidence` | Mastery, practice and the evidence behind each assessment. |
+| `/agents` | Managed MCP access. See [connection instructions](mcp.md). |
 
-- **Framework:** Next.js 14 App Router (`app/` directory, all routes under `app/(dashboard)/`)
-- **Styling:** Tailwind v4 + shadcn/ui v4 primitives (no `asChild` - use plain `<Link>` instead of `<Button asChild>`)
-- **Animation:** `motion/react` (`AnimatePresence`, `motion.div`, `fadeUp` helper from `lib/motion.ts`)
-- **Icons:** `lucide-react`
-- **State / data:** Convex real-time (`useQuery`, `useMutation` from `convex/react`)
-- **Auth:** Better Auth (`authClient.useSession`, `useConvexUser`)
+Only explicit example URLs under `/explore` use example records. The public root is the [adapted marketing release](../scripts/marketing/README.md). Sign-in, account creation and password changes stay on Reports. See [private storage](private-storage.md) for the production configuration.
 
----
+## Assets and components
 
-## Application Shell
+- Run `npm ci` with Node 24. Supply the owner's licensed Jiggicons Solid release in a private file outside this checkout. Point `REPORTS_ICON_FILE` at its path in the ignored local environment. Hosted builds read the same Brotli-compressed, base64-encoded drawing map from the sensitive variable `REPORTS_ICON_DRAWINGS`. This is the selected artwork, never a license key. The build validates its SHA-256 digest in `scripts/icons.mjs` before generating the ignored TypeScript module. Run `npm run icons` before standalone type checking. Development and production builds do this automatically.
+- Keep actionable controls in the Kumo-based `components/ui` adapters. Buttons carry text or an accessible name. Keep the browser's own date and mobile option pickers. Use the solid Jiggicons exports from `components/icons` for interface symbols.
+- Use [Bklit UI](../components/charts/README.md) for quantitative charts. The knowledge graph is the interactive Orbit network. Topic status comes from the learning event model. The score and mastery scales have different meanings.
+- The two-pass @redactro [OpenShaders](https://openshaders.com/@redactro) field lives in `components/field`. It appears on account screens and the closing homepage section. A static rendering covers reduced motion and devices without WebGPU. The homepage keeps the paid theme's scrolling journal.
+- Core typography, controls and chart colors live in `app/globals.css`. The workspace, sidebar and journal rules are in `app/workspace.css`, `app/shell.css` and `app/reports.css`. Applied IQ scopes its reader and graph styles to its workspace.
 
-All authenticated routes live under `app/(dashboard)/layout.tsx`, which renders:
+## Records and privacy
 
-```
-┌─────────────────────────────────────────────────────┐
-│  Sidebar (desktop ≥ lg)          │  Page content     │
-│  BottomTabBar (mobile < lg)      │                   │
-└─────────────────────────────────────────────────────┘
-```
+Use `useConvexUser` and the hooks in `lib/report-hooks.tsx` for the current account. The server checks session, account and operation ownership. The private adapter limits operations to the allowlist in `lib/private/functions.ts`. Never depend on a client-side filter for authorization.
 
-### `components/layout/Sidebar.tsx`
-- Collapsible (persisted in `localStorage` as `"sidebar-collapsed"`)
-- Collapses to icon-only at 60px width; expands to 224px
-- Contains: logo, today-progress strip (3 dots for report/affirmations/viz done), quick search button, voice agent button, nav sections, user info, settings, sign-out
-- Active item animated with `motion` `layoutId="nav-active-bg"` shared layout
+Drafts for new reports persist on the device, scoped by account and date. Unsubmitted changes to a saved report stay in the tab. Compare revisions before saving and preserve a recoverable local edit when an agent or another tab changes the record.
 
-### `components/layout/BottomTabBar.tsx`
-- Shown only on `< lg` screens (`lg:hidden`)
-- 5 primary tabs: Today, Daily, Affirmations, Goals, More
-- "More" opens a `Sheet` drawer (shadcn) with the full nav tree
-- Voice agent button is a center pill (`open-voice-agent` custom event)
-- Safe-area inset for iPhone notch via `env(safe-area-inset-bottom)`
-
----
-
-## Navigation Structure
-
-### Desktop sidebar sections
-
-| Section | Routes |
-|---|---|
-| Core | `/today`, `/dashboard`, `/reports/daily` |
-| Practice | `/affirmations`, `/dreams`, `/reports/weekly` |
-| Build | `/goals`, `/agent` |
-| Connect | `/integrations` |
-| Reflect | `/insights`, `/patterns`, `/calendar`, `/inspiration` |
-
-### Mobile bottom tabs (primary)
-`/today`, `/reports/daily`, `/affirmations`, `/goals`, More drawer
-
----
-
-## Route Reference
-
-| Route | File | Purpose |
-|---|---|---|
-| `/` | `app/page.tsx` | Landing; redirects to `/dashboard` if logged in |
-| `/today` | `app/(dashboard)/today/page.tsx` | **Daily command center** - morning briefing, open tasks, goals at risk, agent chat thread |
-| `/dashboard` | `app/(dashboard)/dashboard/page.tsx` | Stats bar (streak, accuracy %), calendar heatmap, AI insight card, push notification prompt |
-| `/reports/daily` | `app/(dashboard)/reports/daily/page.tsx` | Daily report form (7 questions); pre-fills if already submitted today |
-| `/reports/weekly` | `app/(dashboard)/reports/weekly/page.tsx` | Weekly review form; scoped to current Monday-Sunday |
-| `/goals` | `app/(dashboard)/goals/page.tsx` | 5 time-scoped categories: yearly, quarterly, monthly, weekly, lifelong; inline add/toggle |
-| `/affirmations` | `app/(dashboard)/affirmations/page.tsx` | Add/edit/delete affirmations; AI-generate from reports; flashcard mode |
-| `/dreams` | `app/(dashboard)/dreams/page.tsx` | Visualization scenarios generated by AI; tap-to-complete |
-| `/insights` | `app/(dashboard)/insights/page.tsx` | AI chat that auto-analyzes reports; returns markdown + optional Recharts chart |
-| `/patterns` | `app/(dashboard)/patterns/page.tsx` | Behavior pattern analysis |
-| `/calendar` | `app/(dashboard)/calendar/page.tsx` | Full calendar; click past days to view that day's report |
-| `/search` | `app/(dashboard)/search/page.tsx` | Semantic vector search over all report history |
-| `/chat` | `app/(dashboard)/chat/page.tsx` | RAG chat: embeds message, retrieves top-k reports, GPT-4o responds |
-| `/inspiration` | `app/(dashboard)/inspiration/page.tsx` | AI-generated inspirational stories |
-| `/agent` | `app/(dashboard)/agent/page.tsx` | Agent command page - fire jobs, view briefing, task list, recent job history |
-| `/integrations` | `app/(dashboard)/integrations/page.tsx` | Connect/disconnect Composio platforms; OAuth redirect callback handler |
-| `/settings` | `app/(dashboard)/settings/page.tsx` | Timezone picker, push toggle, account info, sign-out |
-| `/admin` | `app/(dashboard)/admin/page.tsx` | Admin panel (role-gated: `user.role === "admin"`) |
-
----
-
-## Key Pages in Detail
-
-### `/today` - Command Center
-The primary screen users open every morning. Data sources:
-- `api.agentJobs.listRecentJobs` - filtered client-side for `createdAt >= startOfToday()`
-- `api.externalTasks.getTasksByUser` - open tasks from all connected platforms
-- `api.goals.getCurrentSummary` - completion rates by period
-- `api.integrations.getUserIntegrations` - which platforms are connected
-
-Sections rendered:
-1. **Date + greeting** - time-of-day aware ("Good morning/afternoon/evening, Alex.")
-2. **Morning briefing card** - only shown when a done job with `result.briefing` and `intent.startsWith("Morning briefing")` exists for today. Styled with `bg-primary/[0.04]` border tint to distinguish from regular cards.
-3. **Open tasks** - sorted overdue → due today → upcoming → no date. Overdue = red `AlertTriangle`. Cap at 20 shown; remainder gets a "ask your assistant" nudge.
-4. **Goals needing attention** - only shown when any period has `completed < total`.
-5. **Conversation thread** - all user-initiated jobs for today, rendered as chat bubbles. User message = right-aligned primary bg. Agent response = left-aligned with `Bot` icon avatar.
-6. **Agent command bar** - textarea (`Enter` sends, `Shift+Enter` newlines). Shows connected platform count. Fires `createJob` mutation then `POST /api/agent/trigger`.
-
-### `/agent` - Agent Page
-The legacy/power-user agent view. Shows:
-- Latest done briefing from recent jobs
-- Live active job status panel (progress log, status badge)
-- Task feed (`externalTasks`)
-- Agent command form
-- Collapsible recent job history
-
----
-
-## Data Flow Pattern
-
-All data is Convex real-time - no manual `fetch` calls for application data:
-
-```typescript
-// Reading data (live subscription - re-renders on any backend change)
-const tasks = useQuery(api.externalTasks.getTasksByUser, { userId: convexUserId });
-
-// Writing data
-const createJob = useMutation(api.agentJobs.createJob);
-await createJob({ userId: convexUserId, intent: "..." });
-```
-
-Pages use `"skip"` as the query arg when `convexUserId` is not yet loaded:
-```typescript
-useQuery(api.goals.getCurrentSummary, convexUserId ? { userId: convexUserId } : "skip")
-```
-
-### `useConvexUser` hook (`hooks/useConvexUser.ts`)
-Returns the session account, stable Convex profile, profile ID and loading state. The server creates or links the profile on verified sign-in through `api.users.ensure`. The hook subscribes to `api.users.current` and hides any profile whose auth subject differs from the current session.
-
----
-
-## Animation System
-
-All page content uses staggered `fadeUp` animations from `lib/motion.ts`:
-
-```typescript
-import { fadeUp } from "@/lib/motion";
-<motion.div {...fadeUp(0)}>first section</motion.div>
-<motion.div {...fadeUp(1)}>second section</motion.div>
-```
-
-`fadeUp(index)` returns `{ initial, animate, transition }` props with a staggered delay based on index. `AnimatePresence` is used for conditional sections (e.g. morning briefing card appearing after the job completes).
-
----
-
-## Auth Integration
-
-The homepage renders the welcome page for guests and redirects signed-in users to Today. The dashboard layout and Learn protect server renders with `requireAccount()`. `proxy.ts` supplies the path for the return from sign-in. Only safe, same-site destinations are allowed.
-
-`ReportsProvider` connects Better Auth and Convex. `AccountBoundary` clears private views when the user signs out or switches accounts. The Convex functions independently check ownership. Server API handlers call `currentAccount()` and return 401 when the account is absent.
-
-```typescript
-import { currentAccount } from "@/lib/auth-server";
-const account = await currentAccount();
-if (!account) return Response.json({ error: "Unauthorized" }, { status: 401 });
-```
-
-See [account migration](release.md) for the legacy profile mapping and [MCP](mcp.md) for agent authorization.
-
----
-
-## Notification / Status Dots
-
-The sidebar today-progress strip and mobile tab dots come from `useTodayStatus(convexUserId)` (`hooks/useTodayStatus.ts`). It queries whether the user has submitted their daily report, done affirmations, and completed their visualizations for today.
-
-- Green dot = complete
-- Amber dot = not complete
-- No dot = not applicable
+A learning note uses the stable topic ID and the owner's Reports study log. Notes and self-ratings never promote a learner. The separate learning service stores the signed assessment history. The sync script only refreshes shared learning content, Orbit helpers and third-party notices. Check the manifest with `node scripts/sync-university.mjs --verify`.

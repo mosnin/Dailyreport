@@ -1,5 +1,7 @@
 "use client";
 
+import { Meter } from "@/components/charts/Meter";
+
 import { useQuery } from "@/lib/report-hooks";
 import { api } from "@/convex/_generated/api";
 import { useConvexUser } from "@/hooks/useConvexUser";
@@ -38,17 +40,9 @@ function EmptyState({ headline, body, cta }: {
 }
 
 function AlignmentBar({ pct }: { pct: number }) {
-  const fill = pct > 60 ? "bg-emerald-500" : pct >= 30 ? "bg-amber-400" : "bg-muted-foreground/25";
   return (
     <div className="flex items-center gap-2 min-w-0">
-      <div className="flex-1 h-1 rounded-full bg-muted overflow-hidden">
-        <motion.div
-          className={cn("h-full rounded-full", fill)}
-          initial={{ width: 0 }}
-          animate={{ width: `${pct}%` }}
-          transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
-        />
-      </div>
+      <Meter value={pct} label="Alignment" className="flex-1" height={4} />
       <span className="text-xs text-muted-foreground tabular-nums w-8 text-right shrink-0">{pct}%</span>
     </div>
   );
@@ -160,7 +154,7 @@ export default function PeoplePage() {
                         {format(parseISO(entry.date), "MMM d")}
                       </span>
                       {entry.goalRelated === true && (
-                        <span className="text-[10px] font-semibold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 rounded-full px-2 py-0.5 shrink-0">
+                        <span className="text-[10px] font-semibold bg-primary/15 text-primary dark:text-primary rounded-full px-2 py-0.5 shrink-0">
                           goal
                         </span>
                       )}

@@ -1,9 +1,11 @@
 "use client";
 
+import { Input, Form, Picker } from "@/components/ui/fields";
+import { Pressable } from "@/components/ui/button";
 import { useRef, useState, type FormEvent } from "react";
 import { useQuery } from "@/lib/report-hooks";
-import { Check, Copy, ArrowUpRight } from "lucide-react";
-import { toast } from "sonner";
+import { Check, Copy, ArrowUpRight } from "@/components/icons";
+import { toast } from "@/components/ui/notifications";
 import { api } from "@/convex/_generated/api";
 import type { Permissions } from "@/lib/agent-tools";
 
@@ -29,9 +31,9 @@ function CopyButton({ text, label }: { text: string; label: string }) {
     }
   }
   return (
-    <button type="button" onClick={copy} className="copyButton">
+    <Pressable type="button" onClick={copy} className="copyButton">
       {copied ? <Check /> : <Copy />} {copied ? "Copied" : label}
-    </button>
+    </Pressable>
   );
 }
 
@@ -103,8 +105,8 @@ function Token({ token, close }: { token: string; close: () => void }) {
       <code className="agentSnippet">{token}</code>
       <div className="agentRow">
         <CopyButton text={token} label="Copy token" />
-        <button type="button" onClick={test} disabled={testing}>{testing ? "Testing…" : "Test connection"}</button>
-        <button type="button" onClick={close}>Done</button>
+        <Pressable type="button" onClick={test} disabled={testing}>{testing ? "Testing…" : "Test connection"}</Pressable>
+        <Pressable type="button" onClick={close}>Done</Pressable>
       </div>
       <p role="status">{result}</p>
     </section>
@@ -162,10 +164,10 @@ export default function Connections({ learningEnabled }: { learningEnabled: bool
       </header>
       <div className="agentColumns">
         {fresh ? <Token token={fresh.token} close={() => setFresh(undefined)} /> : (
-          <form onSubmit={issue}>
+          <Form onSubmit={issue}>
             <h2>New connection</h2>
             <label className="agentName">Agent name
-              <input required placeholder="Personal assistant" maxLength={60} value={label}
+              <Input required placeholder="Personal assistant" maxLength={60} value={label}
                 onChange={event => setLabel(event.target.value)} />
             </label>
             {areas.map(([key, title, description]) => {
@@ -175,20 +177,20 @@ export default function Connections({ learningEnabled }: { learningEnabled: bool
                   <label htmlFor={key}>{title}
                     <small>{disabled ? "Unavailable" : description}</small>
                   </label>
-                  <select id={key} aria-label={title} value={access[key]} disabled={disabled}
+                  <Picker id={key} aria-label={title} value={access[key]} disabled={disabled}
                     onChange={e => setAccess({ ...access, [key]: e.target.value })}>
                     {(key === "curriculum" ? ["off", "read", "assess", "manage"] as const : ["off", "read", "write"] as const)
                       .map(level => <option value={level} key={level}>{levels[level]}</option>)}
-                  </select>
+                  </Picker>
                 </div>
               );
             })}
             <p>Expires in 90 days.</p>
             {error && <p role="alert">{error}</p>}
-            <button type="submit" className="q-action" disabled={busy || !enabled}>
+            <Pressable type="submit" className="q-action" disabled={busy || !enabled}>
               {busy ? "Please wait…" : "Create token"}
-            </button>
-          </form>
+            </Pressable>
+          </Form>
         )}
         <Setup url={url} />
       </div>
@@ -205,10 +207,10 @@ export default function Connections({ learningEnabled }: { learningEnabled: bool
             </div>
             {confirm === _id ? (
               <div className="agentRow">
-                <button disabled={busy} onClick={() => setConfirm("")}>Cancel</button>
-                <button disabled={busy} onClick={() => revoke(_id)}>Confirm revoke</button>
+                <Pressable disabled={busy} onClick={() => setConfirm("")}>Cancel</Pressable>
+                <Pressable disabled={busy} onClick={() => revoke(_id)}>Confirm revoke</Pressable>
               </div>
-            ) : <button disabled={busy} onClick={() => setConfirm(_id)}>Revoke</button>}
+            ) : <Pressable disabled={busy} onClick={() => setConfirm(_id)}>Revoke</Pressable>}
           </div>
         ))}
       </section>

@@ -1,9 +1,10 @@
 "use client";
 
+import { Pressable } from "@/components/ui/button";
 import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "motion/react";
-import { toast } from "sonner";
-import { Download, X, Share } from "lucide-react";
+import { toast } from "@/components/ui/notifications";
+import { Download, X, Share } from "@/components/icons";
 
 type Platform = "android" | "ios" | null;
 
@@ -86,20 +87,20 @@ export function PWAInstallBanner() {
               Add to your home screen for the best experience
             </p>
 
-            <button
+            <Pressable
               onClick={handleAdd}
               className="shrink-0 text-sm font-semibold text-primary hover:text-primary/80 transition-colors"
             >
               {platform === "ios" ? "How?" : "Add"}
-            </button>
+            </Pressable>
 
-            <button
+            <Pressable
               onClick={dismiss}
               aria-label="Dismiss install banner"
               className="shrink-0 text-muted-foreground hover:text-foreground transition-colors"
             >
               <X className="h-4 w-4" />
-            </button>
+            </Pressable>
           </div>
         </motion.div>
       )}

@@ -1,5 +1,7 @@
 "use client";
 
+import { Input } from "@/components/ui/fields";
+import { Pressable } from "@/components/ui/button";
 import { Suspense } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -10,7 +12,7 @@ import { useTodayStatus } from "@/hooks/useTodayStatus";
 import { DailyReportForm } from "@/components/reports/DailyReportForm";
 import { format, isValid, parseISO, subDays, addDays } from "date-fns";
 import { todayString } from "@/lib/utils";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "@/components/icons";
 
 function Opening() {
   return (
@@ -42,7 +44,7 @@ function DailyReportContent() {
   }
   if (isLoading || !convexUserId || existing === undefined) return <Opening />;
   return (
-    <div className="reportSheet">
+    <div className="reportSheet journal-sheet">
       <header>
         <div>
           <span>
@@ -55,10 +57,11 @@ function DailyReportContent() {
           </h1>
         </div>
         <div className="dateControls">
+          {date !== today && <Link prefetch={false} className="journal-return" href="/reports/daily">Today</Link>}
           <Link prefetch={false} aria-label="Previous day" href={url(subDays(entry, 1))}>
             <ChevronLeft />
           </Link>
-          <input
+          <Input
             type="date"
             aria-label="Report date"
             value={date}
@@ -73,9 +76,9 @@ function DailyReportContent() {
               <ChevronRight />
             </Link>
           ) : (
-            <button aria-label="Next day" disabled>
+            <Pressable aria-label="Next day" disabled>
               <ChevronRight />
-            </button>
+            </Pressable>
           )}
         </div>
       </header>
@@ -86,14 +89,6 @@ function DailyReportContent() {
         submittedAt={existing?.submittedAt ?? null}
         initialResponses={existing?.responses as Record<string, unknown> | undefined}
       />
-      <footer>
-        <Link prefetch={false} href="/calendar">Calendar</Link>
-        <Link prefetch={false} href="/reports/weekly">Weekly report</Link>
-        <Link prefetch={false} href="/reports/health">Health</Link>
-        <Link prefetch={false} href="/affirmations">Affirmations</Link>
-        <Link prefetch={false} href="/goals">Goals</Link>
-        <a href="/learn">Applied IQ</a>
-      </footer>
     </div>
   );
 }

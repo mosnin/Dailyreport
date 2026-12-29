@@ -5,12 +5,10 @@ import { join, dirname, resolve } from "node:path";
 import { createHash } from "node:crypto";
 const source = resolve(process.env.EDUCATE_DIR || "../educate");
 const target = resolve("components/university");
+// The shell, reader, colour scales and reports-specific view model evolve
+// here. Limit this command to shared learning content and the Orbit engine.
 const paths = [
-  ...["Controls", "Focus", "Forms", "Graph", "NodeAvatar", "Resizer", "Views", "Workspace", "shared"].map(
-    (name) => "app/" + name + ".jsx",
-  ),
-  "app/university.css",
-  ...["atlas", "examples", "import", "model", "seminars", "standards", "skills"].map(
+  ...["examples", "import", "seminars", "standards", "skills"].map(
     (name) => "lib/" + name + ".mjs",
   ),
   ...["canvas-navigation", "table-behaviors", "resizable-panels"].map((name) => "lib/craft/" + name + ".js"),

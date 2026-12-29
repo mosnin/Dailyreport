@@ -1,17 +1,31 @@
-// Palette keys the AI can choose from, mapped to display colors.
+// Keep the persisted palette IDs compatible with existing trackers.
+export const TRACKER_TONES: Record<string, string> = {
+  sky: "Ivory",
+  emerald: "Sage",
+  violet: "Pewter",
+  amber: "Pearl",
+  rose: "Chalk",
+  orange: "Ash",
+  blue: "Frost",
+  pink: "Snow",
+  lime: "Linen",
+  cyan: "Mist",
+  indigo: "Stone",
+  teal: "Silver",
+};
 export const TRACKER_COLORS: Record<string, string> = {
-  sky: "#56b6ff",
-  emerald: "#34d399",
-  violet: "#a78bfa",
-  amber: "#fbbf24",
-  rose: "#fb7185",
-  orange: "#fb923c",
-  blue: "#60a5fa",
-  pink: "#f472b6",
-  lime: "#a3e635",
-  cyan: "#22d3ee",
-  indigo: "#818cf8",
-  teal: "#2dd4bf",
+  sky: "#f9ffe5",
+  emerald: "#c3c9b7",
+  violet: "#a5a5a5",
+  amber: "#ecece8",
+  rose: "#f3f3f3",
+  orange: "#b9b9b6",
+  blue: "#e5e8e0",
+  pink: "#ffffff",
+  lime: "#e2e7d2",
+  cyan: "#d4d9d3",
+  indigo: "#969694",
+  teal: "#c7c7c7",
 };
 
 export function trackerColor(key?: string): string {

@@ -1,8 +1,10 @@
 "use client";
 
+import { Input, Form } from "@/components/ui/fields";
+import { Pressable } from "@/components/ui/button";
 import { useState, type FormEvent } from "react";
 import { authClient } from "@/lib/auth-client";
-import { toast } from "sonner";
+import { toast } from "@/components/ui/notifications";
 import { PasswordField } from "./PasswordField";
 
 export function ChangePassword({ email }: { email: string }) {
@@ -41,8 +43,8 @@ export function ChangePassword({ email }: { email: string }) {
   return (
     <details className="passwordSettings">
       <summary>Change password</summary>
-      <form method="post" onSubmit={save}>
-        <input
+      <Form method="post" onSubmit={save}>
+        <Input
           type="hidden"
           name="username"
           value={email}
@@ -51,10 +53,10 @@ export function ChangePassword({ email }: { email: string }) {
         <PasswordField name="currentPassword" label="Current password" />
         <PasswordField name="newPassword" label="New password" create />
         {error && <p role="alert">{error}</p>}
-        <button className="q-action" disabled={busy}>
+        <Pressable type="submit" className="q-action" disabled={busy}>
           {busy ? "Saving…" : "Save password"}
-        </button>
-      </form>
+        </Pressable>
+      </Form>
     </details>
   );
 }

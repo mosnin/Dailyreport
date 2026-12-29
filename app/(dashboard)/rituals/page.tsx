@@ -1,5 +1,11 @@
 "use client";
 
+import { MotionButton, MotionForm } from "@/components/ui/motion";
+
+import { Meter } from "@/components/charts/Meter";
+
+import { Input, Form } from "@/components/ui/fields";
+import { Pressable } from "@/components/ui/button";
 import { useState } from "react";
 import { useQuery, useMutation } from "@/lib/report-hooks";
 import type { Id } from "@/convex/_generated/dataModel";
@@ -103,7 +109,7 @@ export default function RitualsPage() {
                   initial={{ opacity: 0, y: 4 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -4 }}
-                  className="text-sm font-medium text-emerald-500"
+                  className="text-sm font-medium text-primary"
                 >
                   All done for today.
                 </motion.span>
@@ -122,24 +128,17 @@ export default function RitualsPage() {
               )}
             </AnimatePresence>
 
-            <button
+            <Pressable
               onClick={editing ? exitEdit : () => setEditing(true)}
               className="text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors"
             >
               {editing ? "Done" : "Edit"}
-            </button>
+            </Pressable>
           </div>
 
           {/* Progress bar */}
           {totalCount > 0 && (
-            <div className="h-0.5 bg-border">
-              <motion.div
-                className={cn("h-full", allDone && "bg-emerald-500")}
-                style={allDone ? undefined : { background: "var(--execution)" }}
-                animate={{ width: `${progress * 100}%` }}
-                transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
-              />
-            </div>
+            <Meter value={progress * 100} label="Rituals completed" height={3} />
           )}
 
           {/* Ritual rows */}
@@ -166,38 +165,38 @@ export default function RitualsPage() {
                         className="flex items-center gap-3 px-5 py-3.5 group"
                       >
                         {editingId === ritual._id ? (
-                          <form
+                          <Form
                             className="flex-1 flex items-center gap-2"
                             onSubmit={(e) => { e.preventDefault(); void handleUpdate(ritual._id); }}
                           >
-                            <input
+                            <Input
                               autoFocus
                               value={editingTitle}
                               onChange={(e) => setEditingTitle(e.target.value)}
                               className="flex-1 text-sm bg-transparent focus:outline-none border-b border-primary pb-0.5"
                             />
-                            <button type="submit" className="text-xs font-medium text-primary shrink-0">
+                            <Pressable type="submit" className="text-xs font-medium text-primary shrink-0">
                               Save
-                            </button>
-                            <button type="button" onClick={() => setEditingId(null)} className="text-xs text-muted-foreground shrink-0">
+                            </Pressable>
+                            <Pressable type="button" onClick={() => setEditingId(null)} className="text-xs text-muted-foreground shrink-0">
                               Cancel
-                            </button>
-                          </form>
+                            </Pressable>
+                          </Form>
                         ) : (
                           <>
                             <span className="flex-1 text-sm">{ritual.title}</span>
-                            <button
+                            <Pressable
                               onClick={() => { setEditingId(ritual._id); setEditingTitle(ritual.title); }}
                               className="opacity-0 group-hover:opacity-100 transition-opacity text-xs text-muted-foreground/50 hover:text-foreground p-1 shrink-0"
                             >
                               Edit
-                            </button>
-                            <button
+                            </Pressable>
+                            <Pressable
                               onClick={() => removeRitual({ ritualId: ritual._id })}
                               className="opacity-0 group-hover:opacity-100 transition-opacity text-xs text-muted-foreground/50 hover:text-destructive p-1 shrink-0"
                             >
                               Delete
-                            </button>
+                            </Pressable>
                           </>
                         )}
                       </motion.div>
@@ -205,7 +204,7 @@ export default function RitualsPage() {
                   }
 
                   return (
-                    <motion.button
+                    <MotionButton
                       key={ritual._id}
                       layout
                       onClick={() => handleToggle(ritual._id)}
@@ -213,7 +212,7 @@ export default function RitualsPage() {
                       transition={{ duration: 0.12 }}
                       className={cn(
                         "w-full flex items-center gap-4 px-5 py-4 text-left transition-colors",
-                        done ? "bg-emerald-500/[0.05]" : "hover:bg-muted/20"
+                        done ? "bg-primary/[0.05]" : "hover:bg-muted/20"
                       )}
                     >
                       <motion.div
@@ -222,7 +221,7 @@ export default function RitualsPage() {
                         className="shrink-0 text-xs font-medium w-10"
                       >
                         {done ? (
-                          <span className="text-emerald-500">Done</span>
+                          <span className="text-primary">Done</span>
                         ) : (
                           <span className="text-muted-foreground/40">Mark</span>
                         )}
@@ -235,7 +234,7 @@ export default function RitualsPage() {
                       >
                         {ritual.title}
                       </span>
-                    </motion.button>
+                    </MotionButton>
                   );
                 })}
               </AnimatePresence>
@@ -245,7 +244,7 @@ export default function RitualsPage() {
                 <div className="border-t border-border/60">
                   <AnimatePresence mode="wait">
                     {adding ? (
-                      <motion.form
+                      <MotionForm
                         key="input"
                         initial={{ opacity: 0 }}
                         animate={{ opacity: 1 }}
@@ -253,22 +252,22 @@ export default function RitualsPage() {
                         onSubmit={handleAdd}
                         className="flex items-center gap-3 px-5 py-3.5"
                       >
-                        <input
+                        <Input
                           autoFocus
                           value={newTitle}
                           onChange={(e) => setNewTitle(e.target.value)}
                           placeholder="What will you do every day?"
                           className="flex-1 text-sm bg-transparent focus:outline-none placeholder:text-muted-foreground/35"
                         />
-                        <button type="submit" disabled={!newTitle.trim()} className="text-xs font-medium text-primary disabled:opacity-30 shrink-0">
+                        <Pressable type="submit" disabled={!newTitle.trim()} className="text-xs font-medium text-primary disabled:opacity-30 shrink-0">
                           Save
-                        </button>
-                        <button type="button" onClick={() => { setAdding(false); setNewTitle(""); }} className="text-xs text-muted-foreground shrink-0">
+                        </Pressable>
+                        <Pressable type="button" onClick={() => { setAdding(false); setNewTitle(""); }} className="text-xs text-muted-foreground shrink-0">
                           Cancel
-                        </button>
-                      </motion.form>
+                        </Pressable>
+                      </MotionForm>
                     ) : (
-                      <motion.button
+                      <MotionButton
                         key="btn"
                         initial={{ opacity: 0 }}
                         animate={{ opacity: 1 }}
@@ -277,7 +276,7 @@ export default function RitualsPage() {
                         className="w-full flex items-center gap-3 px-5 py-3.5 text-sm text-muted-foreground hover:text-foreground transition-colors"
                       >
                         Add ritual
-                      </motion.button>
+                      </MotionButton>
                     )}
                   </AnimatePresence>
                 </div>

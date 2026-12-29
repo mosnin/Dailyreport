@@ -1,5 +1,6 @@
 "use client";
 
+import { Pressable } from "@/components/ui/button";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useQuery, useMutation } from "@/lib/report-hooks";
@@ -14,8 +15,8 @@ import { trackerColor, scoreEntry } from "@/lib/trackers";
 import { todayString } from "@/lib/utils";
 import { cn } from "@/lib/utils";
 import { motion, AnimatePresence } from "motion/react";
-import { Check } from "lucide-react";
-import { toast } from "sonner";
+import { Check } from "@/components/icons";
+import { toast } from "@/components/ui/notifications";
 import Link from "next/link";
 
 export default function LogTodayPage() {
@@ -93,7 +94,7 @@ export default function LogTodayPage() {
       {/* Progress dots */}
       <div className="flex items-center gap-1.5">
         {due.map((t, i) => (
-          <button
+          <Pressable
             key={t._id}
             onClick={() => setStep(i)}
             className={cn(
@@ -148,28 +149,28 @@ export default function LogTodayPage() {
             />
 
             <div className="mt-6 flex items-center gap-2">
-              <button
+              <Pressable
                 onClick={() => setStep((s) => Math.max(0, s - 1))}
                 disabled={step === 0}
                 className="rounded-full border border-border px-4 py-2.5 text-sm font-semibold text-muted-foreground hover:text-foreground disabled:opacity-40"
               >
                 Back
-              </button>
+              </Pressable>
               {!isLast && (
-                <button
+                <Pressable
                   onClick={() => setStep((s) => s + 1)}
                   className="rounded-full border border-border px-4 py-2.5 text-sm font-semibold text-muted-foreground hover:text-foreground"
                 >
                   Skip
-                </button>
+                </Pressable>
               )}
-              <button
+              <Pressable
                 onClick={() => saveCurrent(true)}
                 disabled={saving}
                 className="ml-auto flex-1 rounded-full bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-50"
               >
                 {saving ? "Saving..." : isLast ? "Save and finish" : "Save and next"}
-              </button>
+              </Pressable>
             </div>
           </BentoCard>
         </motion.div>

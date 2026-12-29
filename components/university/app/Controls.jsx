@@ -1,4 +1,6 @@
 'use client'
+import { Input, Form, Picker } from "@/components/ui/fields";
+import { Pressable } from "@/components/ui/button";
 import { useState, useEffect, useRef } from 'react'
 import {
   ChevronRight,
@@ -12,7 +14,7 @@ import {
   ArrowLeft,
   ArrowDown,
   ArrowUp,
-} from 'lucide-react'
+} from '@/components/icons'
 import { states, colors } from '../lib/model.mjs'
 import { layouts, descriptions, fieldColor } from '../lib/atlas.mjs'
 import { sortRows } from '../lib/craft/table-behaviors'
@@ -23,13 +25,13 @@ function Choice({ label, options, value, change }) {
   return (
     <label className="selector">
       <span>{label}</span>
-      <select aria-label={label} value={value} onChange={(e) => change(e.target.value)}>
+      <Picker aria-label={label} value={value} onChange={(e) => change(e.target.value)}>
         {options.map((s, i) => (
           <option value={s} key={i}>
             {s}
           </option>
         ))}
-      </select>
+      </Picker>
       <ChevronRight />
     </label>
   )
@@ -53,7 +55,7 @@ export function Filters({
     <Choice label={name} value={opt[key]} options={list} change={(v) => patch({ [key]: v })} />
   )
   const toggle = (title, key) => (
-    <button
+    <Pressable
       className="toggle"
       key={key}
       role="switch"
@@ -62,7 +64,7 @@ export function Filters({
     >
       {title}
       <i>{opt[key] && <Check />}</i>
-    </button>
+    </Pressable>
   )
   const range = (title, key, min, max, unit = '') => (
     <label className="selector">
@@ -70,7 +72,7 @@ export function Filters({
         {title} · {opt[key]}
         {unit}
       </span>
-      <input
+      <Input
         type="range"
         aria-label={title}
         min={min}
@@ -87,23 +89,23 @@ export function Filters({
       <div className="scroll sidebody">
         <div className="row spread sideHead">
           <strong>Filters</strong>
-          <button className="muted" onClick={reset}>
+          <Pressable className="muted" onClick={reset}>
             Reset
-          </button>
+          </Pressable>
         </div>
         <details open>
           <summary>Fields of study</summary>
           {root && (
-            <button className="line back" onClick={() => scope('')}>
+            <Pressable className="line back" onClick={() => scope('')}>
               <ArrowLeft />
               All fields
-            </button>
+            </Pressable>
           )}
           {graph.fields.map((n) => {
             const hidden = root ? n.id !== root.id : opt.hidden.includes(n.id)
             return (
               <div key={n.id} className={'catrow' + (hidden ? ' off' : '')}>
-                <button
+                <Pressable
                   onClick={() => scope(n.id === root?.id ? '' : n.id)}
                   title={'Open ' + n.title}
                   aria-label={'Open ' + n.title}
@@ -121,9 +123,9 @@ export function Filters({
                   />
                   <span>{n.title}</span>
                   <small>{n.leaves.length}</small>
-                </button>
+                </Pressable>
                 {!root && (
-                  <button
+                  <Pressable
                     aria-label={(hidden ? 'Show ' : 'Hide ') + n.title}
                     className="eye"
                     disabled={!hidden && opt.hidden.length === graph.fields.length - 1}
@@ -136,7 +138,7 @@ export function Filters({
                     }
                   >
                     <EyeOff />
-                  </button>
+                  </Pressable>
                 )}
               </div>
             )
@@ -167,7 +169,7 @@ export function Filters({
               {opt.tint === 'Mastery' && (
                 <div className="legend">
                   {states.map((s, i) => (
-                    <button
+                    <Pressable
                       key={s}
                       aria-pressed={opt.status === i}
                       onClick={() => patch({ status: opt.status === i ? -1 : i })}
@@ -175,7 +177,7 @@ export function Filters({
                       <i className="swatch" style={{ background: colors[i] }} />
                       {s}
                       <small>{visible.filter((n) => n.level === i).length}</small>
-                    </button>
+                    </Pressable>
                   ))}
                 </div>
               )}
@@ -226,22 +228,22 @@ export function Filters({
                 <small>Choose a Graph lab layout for depth, flow and other settings.</small>
               )}
             </details>
-            <button className="line" onClick={() => setPanel('focus')}>
+            <Pressable className="line" onClick={() => setPanel('focus')}>
               <Scan />
               Focus a connection
               <ChevronRight />
-            </button>
-            <button className="line" onClick={() => setPanel('views')}>
+            </Pressable>
+            <Pressable className="line" onClick={() => setPanel('views')}>
               <Bookmark />
               Saved views
               <ChevronRight />
-            </button>
+            </Pressable>
             {history.length > 0 && (
-              <button className="line" onClick={() => show('history')}>
+              <Pressable className="line" onClick={() => show('history')}>
                 <History />
                 History
                 <ChevronRight />
-              </button>
+              </Pressable>
             )}
           </>
         )}
@@ -281,7 +283,7 @@ export function StoredViews({ storage, save, restore }) {
     <div className="deskFields">
       <h3>Saved views</h3>
       <p>Keep a field, layout, focus and camera together on this device.</p>
-      <form
+      <Form
         onSubmit={(e) => {
           e.preventDefault()
           if (!name.trim()) return
@@ -293,7 +295,7 @@ export function StoredViews({ storage, save, restore }) {
       >
         <label>
           View name
-          <input
+          <Input
             value={name}
             required
             maxLength={80}
@@ -301,17 +303,17 @@ export function StoredViews({ storage, save, restore }) {
             placeholder="Exam review"
           />
         </label>
-        <button className="outline" disabled={!name.trim() || items.length >= 80}>
+        <Pressable type="submit" className="outline" disabled={!name.trim() || items.length >= 80}>
           Save current view
-        </button>
-      </form>
+        </Pressable>
+      </Form>
       <p role="status">{message}</p>
       {items.map((item) => (
         <div className="row" key={item.name}>
-          <button className="line" onClick={() => restore(item)}>
+          <Pressable className="line" onClick={() => restore(item)}>
             <span>{item.name}</span>
             <small>{item.opt.layout}</small>
-          </button>
+          </Pressable>
           <Btn
             title={'Delete view ' + item.name}
             onClick={() => update(items.filter((i) => i !== item))}
@@ -359,20 +361,20 @@ export function Table({ net, graph, pick }) {
   return (
     <>
       <div className="tableTools">
-        <input
+        <Input
           type="search"
           aria-label="Filter table"
           placeholder="Filter by subject"
           value={filter}
           onChange={(e) => query(e.target.value)}
         />
-        <select aria-label="Row type" value={kind} onChange={(e) => choose(e.target.value)}>
+        <Picker aria-label="Row type" value={kind} onChange={(e) => choose(e.target.value)}>
           {['All', 'field', 'phase', 'system', 'subsystem', 'objective'].map((t) => (
             <option key={t} value={t}>
               {t === 'All' ? 'All levels' : t[0].toUpperCase() + t.slice(1)}
             </option>
           ))}
-        </select>
+        </Picker>
         <small>{list.length} rows</small>
       </div>
       <div className="tb-scroll">
@@ -388,7 +390,7 @@ export function Table({ net, graph, pick }) {
                 const dir = sort.key === k ? sort.dir : 'none'
                 return (
                   <th key={k} aria-sort={dir}>
-                    <button
+                    <Pressable
                       onClick={() =>
                         order({
                           key: k,
@@ -407,7 +409,7 @@ export function Table({ net, graph, pick }) {
                       ) : dir === 'descending' ? (
                         <ArrowDown />
                       ) : null}
-                    </button>
+                    </Pressable>
                     <span
                       className="grip"
                       role="separator"
@@ -456,9 +458,9 @@ export function Table({ net, graph, pick }) {
                 }}
               >
                 <td>
-                  <button title={n.title}>
+                  <Pressable title={n.title}>
                     <span>{n.title}</span>
-                  </button>
+                  </Pressable>
                 </td>
                 <td>{n.source}</td>
                 <td>{n.type}</td>

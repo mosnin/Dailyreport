@@ -126,12 +126,12 @@
   svg {
     flex-shrink: 0;
   }
-  svg.lucide {
+  svg[data-jiggicon] {
     width: 16px;
     height: 16px;
     stroke-width: 1.65;
   }
-  a svg.lucide {
+  a svg[data-jiggicon] {
     width: 12px;
     height: 12px;
   }
@@ -250,7 +250,7 @@
     gap: 7px;
     letter-spacing: -0.028em;
   }
-  .workspace svg.lucide {
+  .workspace svg[data-jiggicon] {
     width: 14px;
     color: var(--dim);
   }
@@ -264,7 +264,7 @@
     gap: 7px;
     height: 100%;
   }
-  nav button svg.lucide {
+  nav button svg[data-jiggicon] {
     width: 15px;
     height: 15px;
   }
@@ -304,7 +304,7 @@
   .crumbs button:last-child {
     color: var(--white);
   }
-  .crumbs svg.lucide {
+  .crumbs svg[data-jiggicon] {
     width: 13px;
   }
   .graph {
@@ -341,7 +341,7 @@
   .stats span {
     margin-left: 6px;
   }
-  .stats svg.lucide {
+  .stats svg[data-jiggicon] {
     width: 15px;
   }
   .tools {
@@ -516,7 +516,7 @@
   .off {
     color: var(--quiet);
   }
-  .off > button svg.lucide {
+  .off > button svg[data-jiggicon] {
     width: 10px;
   }
   .selector {
@@ -528,7 +528,7 @@
     max-width: 65%;
     font-size: 12px;
   }
-  .selector svg.lucide {
+  .selector svg[data-jiggicon] {
     position: absolute;
     right: 0;
     pointer-events: none;
@@ -553,7 +553,7 @@
     background: #252528;
     border-radius: 3px;
   }
-  .toggle i svg.lucide {
+  .toggle i svg[data-jiggicon] {
     width: 12px;
     height: 12px;
     stroke-width: 2.1;
@@ -651,7 +651,7 @@
     padding: 0 18px 0 0;
     border-right: 1px solid #292929;
   }
-  .journal svg.lucide {
+  .journal svg[data-jiggicon] {
     width: 14px;
     height: 14px;
     opacity: 1;
@@ -683,7 +683,7 @@
     opacity: 0;
     background: var(--hover);
   }
-  .eye svg.lucide {
+  .eye svg[data-jiggicon] {
     width: 14px;
     height: 14px;
   }
@@ -780,7 +780,7 @@
     text-align: left;
     color: #ccc;
   }
-  .line svg.lucide {
+  .line svg[data-jiggicon] {
     width: 15px;
     height: 15px;
     color: #aaa;
@@ -1240,7 +1240,7 @@
     display: inline-flex;
     gap: 1px;
   }
-  .trail svg.lucide {
+  .trail svg[data-jiggicon] {
     width: 12px;
   }
   .context,
@@ -1689,7 +1689,7 @@
     .journal span {
       display: none;
     }
-    .journal svg.lucide {
+    .journal svg[data-jiggicon] {
       width: 17px;
       height: 17px;
     }

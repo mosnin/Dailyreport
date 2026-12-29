@@ -1,5 +1,8 @@
 "use client";
 
+import { MotionButton } from "@/components/ui/motion";
+
+import { Form, Textarea } from "@/components/ui/fields";
 import { useState, useRef, useEffect } from "react";
 import { useAction } from "@/lib/report-hooks";
 import { api } from "@/convex/_generated/api";
@@ -8,7 +11,7 @@ import { ChartBlock, type ChartSpec } from "@/components/insights/ChartBlock";
 import { ProgressDashboard } from "@/components/insights/ProgressDashboard";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Send, Sparkles, BarChart2 } from "lucide-react";
+import { Send, Compass, BarChart2 } from "@/components/icons";
 import ReactMarkdown from "react-markdown";
 import type { Components } from "react-markdown";
 import { motion, AnimatePresence } from "motion/react";
@@ -158,7 +161,7 @@ export default function InsightsPage() {
             {...fadeUp(0.15)}
             className="rounded-2xl border border-dashed border-border/60 px-6 py-10 text-center"
           >
-            <Sparkles className="w-6 h-6 text-indigo-500 mx-auto mb-3" />
+            <Compass className="w-6 h-6 text-neutral-200 mx-auto mb-3" />
             <p className="text-sm font-medium mb-1">Ask about your reports</p>
           </motion.div>
         )}
@@ -212,7 +215,7 @@ export default function InsightsPage() {
           className="shrink-0 pt-3 pb-2 flex flex-wrap gap-2"
         >
           {STARTER_PROMPTS.map((p) => (
-            <motion.button
+            <MotionButton
               key={p}
               variants={itemVariants}
               whileTap={{ scale: 0.96 }}
@@ -221,14 +224,14 @@ export default function InsightsPage() {
             >
               <BarChart2 className="w-3 h-3" />
               {p}
-            </motion.button>
+            </MotionButton>
           ))}
         </motion.div>
       )}
 
       {/* Input */}
-      <form onSubmit={handleSubmit} className="shrink-0 pt-3 border-t border-border flex gap-2 items-end">
-        <textarea
+      <Form onSubmit={handleSubmit} className="shrink-0 pt-3 border-t border-border flex gap-2 items-end">
+        <Textarea
           ref={inputRef}
           value={input}
           onChange={(e) => setInput(e.target.value)}
@@ -248,7 +251,7 @@ export default function InsightsPage() {
             <Send className="w-4 h-4" />
           </Button>
         </motion.div>
-      </form>
+      </Form>
       </div>
     </div>
   );

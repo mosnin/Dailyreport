@@ -1,5 +1,10 @@
 "use client";
 
+import { Meter } from "@/components/charts/Meter";
+
+import { Pressable } from "@/components/ui/button";
+import { ScoreRing } from "@/components/bento/ScoreRing";
+
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useMutation, useAction } from "@/lib/report-hooks";
 import { api } from "@/convex/_generated/api";
@@ -18,36 +23,13 @@ import { BentoCard } from "@/components/bento/BentoCard";
 
 // ── Countdown ring ─────────────────────────────────────────────────────────
 
-const RADIUS = 44;
-const CIRC = 2 * Math.PI * RADIUS;
-
 function CountdownRing({ seconds, total = 60 }: { seconds: number; total?: number }) {
-  const offset = CIRC * (1 - seconds / total);
   return (
-    <div className="relative flex items-center justify-center">
-      <svg width="108" height="108" className="-rotate-90">
-        <circle
-          cx="54" cy="54" r={RADIUS}
-          strokeWidth="3" fill="none"
-          className="stroke-neutral-200 dark:stroke-neutral-800"
-        />
-        <circle
-          cx="54" cy="54" r={RADIUS}
-          strokeWidth="3" fill="none"
-          strokeDasharray={CIRC}
-          strokeDashoffset={offset}
-          strokeLinecap="round"
-          className="stroke-sky-500 transition-[stroke-dashoffset] duration-1000 ease-linear"
-        />
-      </svg>
-      <span className="absolute text-2xl font-semibold tabular-nums text-neutral-900 dark:text-neutral-100">
-        {seconds}
-      </span>
-    </div>
+    <ScoreRing size={108} stroke={7} value={100 * seconds / total} label="Time remaining" animate={false}>
+      <span className="text-2xl font-semibold tabular-nums">{seconds}</span>
+    </ScoreRing>
   );
 }
-
-// ── Scenario card ──────────────────────────────────────────────────────────
 
 function ScenarioCard({
   index,
@@ -67,7 +49,7 @@ function ScenarioCard({
       className={cn(
         "flex flex-col gap-3 transition-colors",
         completed &&
-          "border-emerald-200 dark:border-emerald-800/50 bg-emerald-50/50 dark:bg-emerald-950/20"
+          "border-primary dark:border-neutral-500/50 bg-neutral-900/50 dark:bg-neutral-950/20"
       )}
     >
       <div className="flex items-start justify-between gap-2">
@@ -87,16 +69,16 @@ function ScenarioCard({
 
       <div className="mt-auto pt-1">
         {completed ? (
-          <span className="text-xs font-medium text-emerald-600 dark:text-emerald-400">
+          <span className="text-xs font-medium text-primary dark:text-primary">
             Visualized
           </span>
         ) : (
-          <button
+          <Pressable
             onClick={onStart}
             className="flex items-center gap-1.5 text-xs font-medium text-primary hover:opacity-80 transition-opacity"
           >
             Start 60s
-          </button>
+          </Pressable>
         )}
       </div>
     </BentoCard>
@@ -242,13 +224,13 @@ export function DreamsClient({ userId }: { userId: Id<"users"> }) {
             >
               Style →
             </Link>
-            <button
+            <Pressable
               onClick={handleRegenerate}
               disabled={generating}
               className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border border-neutral-200 dark:border-white/10 text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white hover:bg-neutral-50 dark:hover:bg-white/5 transition-colors disabled:opacity-50"
             >
               Regenerate
-            </button>
+            </Pressable>
           </div>
         }
       />
@@ -260,17 +242,12 @@ export function DreamsClient({ userId }: { userId: Id<"users"> }) {
             <span className="numeral">{completedCount}</span> of <span className="numeral">{totalCount}</span> visualized
           </span>
           {allDone && (
-            <span className="text-xs font-medium text-emerald-600 dark:text-emerald-400">
+            <span className="text-xs font-medium text-primary dark:text-primary">
               Complete for today
             </span>
           )}
         </div>
-        <div className="h-1.5 rounded-full bg-neutral-100 dark:bg-neutral-800 overflow-hidden">
-          <div
-            className="h-full rounded-full bg-primary transition-all duration-500"
-            style={{ width: `${(completedCount / totalCount) * 100}%` }}
-          />
-        </div>
+        <Meter value={completedCount} max={totalCount} label="Dreams completed" />
       </div>
 
       {genError && (
@@ -279,11 +256,11 @@ export function DreamsClient({ userId }: { userId: Id<"users"> }) {
 
       {/* ── All done state ── */}
       {allDone && (
-        <div className="mb-8 rounded-2xl border border-emerald-200 dark:border-emerald-800/50 bg-emerald-50 dark:bg-emerald-950/20 p-6 text-center">
-          <p className="font-semibold text-emerald-800 dark:text-emerald-300">
+        <div className="mb-8 rounded-2xl border border-primary dark:border-neutral-500/50 bg-neutral-900 dark:bg-neutral-950/20 p-6 text-center">
+          <p className="font-semibold text-primary dark:text-primary">
             All 10 visualizations complete.
           </p>
-          <p className="text-sm text-emerald-600 dark:text-emerald-500 mt-1">
+          <p className="text-sm text-primary dark:text-primary mt-1">
             Come back tomorrow for a fresh set.
           </p>
         </div>
@@ -345,12 +322,12 @@ export function DreamsClient({ userId }: { userId: Id<"users"> }) {
                     <p className="text-xs text-neutral-400 dark:text-neutral-500 text-center">
                       Read the scene above. When you&rsquo;re ready, close your eyes and begin.
                     </p>
-                    <button
+                    <Pressable
                       onClick={startTimer}
-                      className="flex items-center gap-2 px-6 py-2.5 rounded-full bg-sky-500 hover:bg-sky-400 text-white text-sm font-medium transition-colors"
+                      className="flex items-center gap-2 px-6 py-2.5 rounded-full bg-primary hover:bg-white text-primary-foreground text-sm font-medium transition-colors"
                     >
                       Begin 60 seconds
-                    </button>
+                    </Pressable>
                   </div>
                 )}
 
@@ -361,12 +338,12 @@ export function DreamsClient({ userId }: { userId: Id<"users"> }) {
                     <p className="text-xs text-neutral-400 dark:text-neutral-500 text-center">
                       Close your eyes. Breathe slowly. See it clearly.
                     </p>
-                    <button
+                    <Pressable
                       onClick={skipTimer}
                       className="text-xs text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-300 transition-colors"
                     >
                       Skip timer
-                    </button>
+                    </Pressable>
                   </div>
                 )}
 
@@ -377,23 +354,23 @@ export function DreamsClient({ userId }: { userId: Id<"users"> }) {
                       Visualization complete.
                     </p>
                     <div className="flex items-center gap-3">
-                      <button
+                      <Pressable
                         onClick={closeDialog}
                         className="px-4 py-2 text-sm text-neutral-500 hover:text-neutral-900 dark:hover:text-white transition-colors"
                       >
                         Close
-                      </button>
+                      </Pressable>
                       {activeIdx !== null && activeIdx < scenarios.length - 1 && !completedSet.has(activeIdx + 1) && (
-                        <button
+                        <Pressable
                           onClick={() => {
                             const nextIdx = activeIdx + 1;
                             closeDialog();
                             setTimeout(() => openVisualization(nextIdx), 50);
                           }}
-                          className="flex items-center gap-1.5 px-4 py-2 rounded-full bg-sky-500 hover:bg-sky-400 text-white text-sm font-medium transition-colors"
+                          className="flex items-center gap-1.5 px-4 py-2 rounded-full bg-primary hover:bg-white text-primary-foreground text-sm font-medium transition-colors"
                         >
                           Next
-                        </button>
+                        </Pressable>
                       )}
                     </div>
                   </div>

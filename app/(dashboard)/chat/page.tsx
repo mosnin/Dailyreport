@@ -1,12 +1,15 @@
 "use client";
 
+import { MotionButton } from "@/components/ui/motion";
+
+import { Textarea } from "@/components/ui/fields";
 import { useState, useRef, useEffect } from "react";
 import { useAction } from "@/lib/report-hooks";
 import { api } from "@/convex/_generated/api";
 import { useConvexUser } from "@/hooks/useConvexUser";
 import { Skeleton } from "@/components/ui/skeleton";
 import ReactMarkdown from "react-markdown";
-import { ArrowRight, Send } from "lucide-react";
+import { ArrowRight, Send } from "@/components/icons";
 import { motion, AnimatePresence } from "motion/react";
 import { fadeUp } from "@/lib/motion";
 
@@ -149,7 +152,7 @@ export default function ChatPage() {
 
             <div className="space-y-2">
               {SUGGESTED.map((s) => (
-                <motion.button
+                <MotionButton
                   key={s}
                   whileTap={{ scale: 0.98 }}
                   onClick={() => send(s)}
@@ -159,7 +162,7 @@ export default function ChatPage() {
                     {s}
                   </span>
                   <ArrowRight className="w-3.5 h-3.5 text-muted-foreground/30 shrink-0 group-hover:text-primary/50 transition-colors" />
-                </motion.button>
+                </MotionButton>
               ))}
             </div>
           </motion.div>
@@ -188,7 +191,7 @@ export default function ChatPage() {
       {/* Input */}
       <div className="shrink-0 pt-3 pb-2">
         <div className="flex items-end gap-2 rounded-2xl border border-border bg-background px-4 py-3 focus-within:ring-2 focus-within:ring-primary/30 transition-all">
-          <textarea
+          <Textarea
             ref={inputRef}
             value={input}
             onChange={(e) => setInput(e.target.value)}
@@ -203,14 +206,14 @@ export default function ChatPage() {
               el.style.height = `${Math.min(el.scrollHeight, 128)}px`;
             }}
           />
-          <motion.button
+          <MotionButton
             onClick={() => send(input)}
             disabled={!input.trim() || thinking}
             whileTap={{ scale: 0.93 }}
             className="shrink-0 w-8 h-8 rounded-xl bg-primary text-primary-foreground flex items-center justify-center disabled:opacity-40 hover:bg-primary/90 transition-colors"
           >
             <Send className="w-3.5 h-3.5" />
-          </motion.button>
+          </MotionButton>
         </div>
         <p className="text-[11px] text-muted-foreground/50 text-center mt-2">
           Enter to send · Shift+Enter for new line

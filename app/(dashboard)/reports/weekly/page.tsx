@@ -1,5 +1,6 @@
 "use client";
 
+import { Pressable } from "@/components/ui/button";
 import { Suspense } from "react";
 import { useQuery } from "@/lib/report-hooks";
 import { api } from "@/convex/_generated/api";
@@ -10,7 +11,7 @@ import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { currentWeekStartString, todayString } from "@/lib/utils";
 import { format, parseISO, isValid, startOfWeek, addDays } from "date-fns";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "@/components/icons";
 function WeekSelector() {
   const date = useSearchParams().get("date") || "";
   const valid = /^\d{4}-\d{2}-\d{2}$/.test(date) && date <= todayString() && isValid(parseISO(date));
@@ -71,9 +72,9 @@ function WeeklyReview({ weekStart }: { weekStart: string }) {
               <ChevronRight />
             </Link>
           ) : (
-            <button aria-label="Next week" disabled>
+            <Pressable aria-label="Next week" disabled>
               <ChevronRight />
-            </button>
+            </Pressable>
           )}
         </nav>
       </header>

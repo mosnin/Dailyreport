@@ -1,5 +1,6 @@
 "use client";
 
+import { Pressable } from "@/components/ui/button";
 import { useEffect, type ReactNode } from "react";
 import { authClient, signOut } from "@/lib/auth-client";
 
@@ -17,7 +18,7 @@ export function AccountBoundary({ account, children }: { account: string; childr
     window.addEventListener("applied-iq:sign-out", leave);
     return () => window.removeEventListener("applied-iq:sign-out", leave);
   }, []);
-  if (error && !id) return <main className="p-8" role="alert">Couldn’t refresh your session. <button className="underline" onClick={() => location.reload()}>Retry</button></main>;
+  if (error && !id) return <main className="p-8" role="alert">Couldn’t refresh your session. <Pressable className="underline" onClick={() => location.reload()}>Retry</Pressable></main>;
   if (!isPending && account !== id) return null;
   return children;
 }

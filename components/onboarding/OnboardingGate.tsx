@@ -1,5 +1,6 @@
 "use client";
 
+import { Pressable } from "@/components/ui/button";
 import { useEffect, useState } from "react";
 import { useMutation } from "@/lib/report-hooks";
 import { api } from "@/convex/_generated/api";
@@ -22,9 +23,9 @@ function Opening({ error }: { error: boolean }) {
               We couldn’t load your profile yet. Check your connection or open Learn separately.
             </p>
             <div className="mt-5 flex items-center gap-5">
-              <button className="q-action" onClick={() => window.location.reload()}>
+              <Pressable className="q-action" onClick={() => window.location.reload()}>
                 Try again
-              </button>
+              </Pressable>
               <a className="q-link" href="/learn">
                 Open Learn
               </a>

@@ -6,32 +6,12 @@
   letter-spacing: -0.013em;
   --q-gap: 16px;
 }
-.reportsApp :where([class*="rounded-"]):not(.rounded-full) {
-  border-radius: 4px;
-}
-.reportsApp :is(.rounded-2xl, .rounded-3xl, .rounded-xl) {
-  border-radius: 4px;
-}
+.reportsApp :where(.rounded-2xl, .rounded-3xl, .rounded-xl) { border-radius:12px; }
 .reportsApp :where(.shadow-lg, .shadow-xl, .shadow-2xl, .shadow-sm) {
   box-shadow: none;
 }
-.reportsApp
-  :is(
-    .text-emerald-300,
-    .text-emerald-400,
-    .text-green-400,
-    .text-blue-300,
-    .text-sky-400,
-    .text-amber-400,
-    .text-indigo-400,
-    .text-violet-400,
-    .text-blue-400,
-    .text-pink-400
-  ) {
-  color: #d2d2d2;
-}
 .reportsApp :where(textarea, input, select) {
-  border-radius: 3px;
+  border-radius: 8px;
 }
 .reportsApp :where(button, a) {
   -webkit-tap-highlight-color: transparent;
@@ -41,120 +21,6 @@
 }
 .reportsApp :where(section[id], .reflection-editor, [data-report-id]) {
   scroll-margin-top: 112px;
-}
-.reportBar {
-  position: sticky;
-  top: 0;
-  z-index: 40;
-  height: 58px;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  align-items: center;
-  padding: 0 18px;
-  font-size: 13px;
-  line-height: 1.5;
-  background: #000;
-  color: #999;
-  border-bottom: 1px solid #181818;
-}
-.reportBar :is(div, nav, a, button) {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.reportBar :is(a, button) {
-  color: inherit;
-  min-height: 33px;
-  font-weight: 410;
-}
-.reportBar :is(a, button):hover,
-.reportBar [aria-current="page"] {
-  color: #fafafa;
-}
-.reportBar .reportBrand {
-  justify-content: flex-start;
-  gap: 12px;
-  color: #f4f4f5;
-}
-.reportBar .reportBrand a {
-  gap: 5px;
-  text-transform: lowercase;
-  font-size: 16px;
-  font-weight: 500;
-  letter-spacing: -0.028em;
-}
-.reportBar .reportBrand small {
-  font-size: 11px;
-  color: #8d8d8d;
-}
-.reportBar .reportBrand button {
-  width: 30px;
-  justify-content: center;
-  color: #b8b8b8;
-}
-.reportBar svg {
-  height: 16px;
-  width: 16px;
-  stroke-width: 1.65;
-  flex-shrink: 0;
-}
-.reportBar .reportBrand a svg { width: 22px; height: 22px; }
-.reportBar .reportBrand button svg {
-  width: 21px;
-  height: 21px;
-}
-.reportBar > nav {
-  gap: 25px;
-}
-.reportBar .reportActions {
-  justify-content: flex-end;
-  gap: 9px;
-  color: #c4c4c4;
-}
-.reportBar .reportActions :is(a, button) {
-  justify-content: center;
-  min-width: 31px;
-}
-.reportBar .reportActions a:first-child {
-  margin-right: 11px;
-}
-.reportBar .reportIndex {
-  position: absolute;
-  display: block;
-  inset: 51px auto auto 14px;
-  width: min(270px, calc(100% - 28px));
-  padding: 6px;
-  background: #080808;
-  border: 1px solid #2a2a2a;
-  max-height: calc(100dvh - 63px);
-  border-radius: 5px;
-  overflow-y: auto;
-  color: #cecece;
-}
-.reportIndex div {
-  display: block;
-}
-.reportIndex :is(a, button) {
-  display: flex;
-  gap: 10px;
-  align-items: center;
-  padding: 5px 9px;
-  min-height: 34px;
-  width: 100%;
-  font-size: 12.5px;
-  overflow-wrap: anywhere;
-}
-.reportIndex :is(a, button):hover,
-.reportIndex [aria-current="page"] {
-  background: #161616;
-  border-radius: 3px;
-}
-.reportIndex small {
-  display: block;
-  font-weight: 450;
-  margin: 10px;
-  color: #999;
-  font-size: 12px;
 }
 .exampleEditor {
   margin: 0 auto 32px;
@@ -238,70 +104,9 @@
 .reportsApp .q-week span {
   border-radius: 0;
 }
-@media (max-width: 930px) {
-  .reportBar > nav {
-    gap: 14px;
-  }
-  .reportBar .reportActions {
-    gap: 2px;
-  }
-  .reportBar {
-    padding: 0 12px;
-  }
-  .reportBar .reportActions a:first-child {
-    margin-right: 5px;
-  }
-}
 @media (max-width: 775px) {
-  .reportBar {
-    height: 91px;
-    grid-template-rows: 50px 40px;
-    grid-template-columns: 1fr auto;
-  }
-  .reportBar > nav {
-    grid-column: 1/-1;
-    grid-row: 2;
-    justify-content: center;
-    gap: 22px;
-    font-size: 12px;
-  }
-  .reportBar .reportActions {
-    grid-row: 1;
-    grid-column: 2;
-    font-size: 12px;
-  }
-  .reportBar .reportBrand {
-    gap: 6px;
-  }
-  .reportBar .reportBrand a {
-    font-size: 13px;
-  }
-  .reportBar .reportIndex {
-    top: 48px;
-  }
-  .reportBar .reportActions :is(a, button) {
-    min-width: 34px;
-    min-height: 36px;
-  }
-  .exampleEditor {
-    padding: 6px 0 14px;
-  }
-  .reportsApp input,
-  .reportsApp textarea {
-    font-size: 16px;
-  }
-}
-@media (max-width: 375px) {
-  .reportBar .reportBrand a svg { display: none; }
-  .reportBar > nav {
-    gap: 13px;
-  }
-  .reportBar :is(a, button) {
-    gap: 4px;
-  }
-  .reportBar .reportActions a:first-child {
-    margin-right: 0;
-  }
+  .exampleEditor { padding: 6px 0 14px; }
+  .reportsApp input, .reportsApp textarea { font-size:16px; }
 }
 .reportSheet {
   max-width: 764px;
@@ -479,3 +284,150 @@
 .accountCard footer { color: #aaa; margin-top: 26px; flex-wrap: wrap; font-size: 13px; }
 .accountCard footer a, .accountCard footer button { color: #fff; font-weight: 550; padding-block: 10px; margin-block: -10px; }
 .accountCard footer :is(button:enabled, a):hover { text-decoration: underline; }
+
+/* Reading, writing and review use the same spacing on either side of Reports. */
+.rq-h2 { font-size:18px; font-weight:535; letter-spacing:-.035em; line-height:1.35; }
+.rq-figure { font-weight:515; font-size:clamp(22px,2.2vw,30px); line-height:1.22; letter-spacing:-.045em; font-variant-numeric:tabular-nums; }
+.rq-figure + p { font-size:12px; margin-top:5px; color:#a3a3a1; }
+.rq-section-head { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:14px; margin-bottom:12px; }
+.rq-text-link { display:inline-flex; align-items:center; gap:8px; color:var(--ivory); font-weight:505; font-size:14px; line-height:1.4; text-align:left; }
+.rq-text-link svg { width:16px; height:16px; flex:none; }
+.rq-text-link:hover { color:white; text-decoration:underline; text-underline-offset:4px; }
+.rq-quiet-pane { display:grid; flex:1; margin-top:10px; align-content:center; justify-items:center; gap:16px; padding:22px 12px; background:#101010; color:#a7a8a5; font-size:14px; text-align:center; border-radius:12px; }
+.rq-quiet-pane > p { max-width:32ch; line-height:1.55; }
+.rq-entry label, .rq-label { display:block; font-size:13px; color:#c2c3be; font-weight:440; }
+.rq-entry :is(input:not([type=checkbox],[type=hidden],[type=range]),textarea,select), .rq-input {
+  display:block; width:100%; min-width:0; border:1px solid #30302e; border-radius:8px; min-height:40px;
+  padding:9px 11px; background:#111; color:#eee; margin-top:6px; font-size:14px; line-height:1.5;
+}
+.rq-entry textarea { resize:vertical; }
+.rq-entry :is(input[type=range],input[type=checkbox]) { accent-color:var(--ivory); }
+.rq-entry summary { list-style:revert; color:#b9b9b7; }
+.rq-find { display:flex; align-items:center; gap:9px; color:var(--muted-foreground); min-width:0; border-radius:8px; font-size:13px; background:#0c0c0c; border:1px solid #2c2c2a; padding:8px 12px; }
+.rq-find:focus-within { outline:1px solid #858781; }
+.rq-find input { width:100%; min-width:0; background:none; color:#eee; }
+.rq-shell .rq-page .rq-find input:focus-visible { outline:none; }
+.rq-study { min-width:0; }
+.rq-study-entry, .rq-subject { padding:18px 0; border-top:1px solid #242424; overflow-wrap:anywhere; }
+.rq-study-entry:last-child, .rq-subject:last-child { padding-bottom:0; }
+.rq-study-entry strong,.rq-subject strong { font-weight:535; }
+.rq-study-entry .iq-prose { max-width:78ch; line-height:1.65; }
+.rq-study-entry .iq-prose :where(h3,h4,blockquote,p,ul,ol,pre) { margin-top:10px; }
+.rq-study-entry .iq-prose a { color:var(--ivory); text-decoration:underline; text-underline-offset:2px; }
+.rq-study-entry .iq-prose :where(ul,ol) { list-style:revert; padding-left:20px; }
+.rq-study-entry .iq-prose pre { white-space:pre-wrap; }
+.rq-subject { display:flex; align-items:center; gap:15px; }
+.rq-subject small { color:#aaa; }
+.rq-subject strong { min-width:64px; text-align:right; font-variant-numeric:tabular-nums; }
+@media (max-width:680px) {
+  .rq-h2 { font-size:17px; }
+  .rq-entry :is(input:not([type=checkbox],[type=hidden],[type=range]),textarea,select), .rq-input, .rq-find input { font-size:16px; }
+  .rq-find { width:100%; }
+  .rq-subject { gap:9px; }
+  .rq-subject strong { min-width:0; }
+  .report-surface > div.p-5 { padding:16px; }
+}
+
+.accountAccess { position:relative; isolation:isolate; overflow:hidden; gap:26px; }
+.account-art {
+  position:absolute; inset:0; overflow:hidden; z-index:-1; pointer-events:none;
+  mask-image:radial-gradient(ellipse 37% 52% at center, #0001 12%,#0003 51%,black 96%);
+}
+.account-art .rq-field { width:100%; height:100%; display:block; image-rendering:pixelated; opacity:.64; }
+.accountAccess .accountCard { background:#090909f7; border:1px solid #30312e; border-radius:16px; box-shadow:0 12px 74px #0009; }
+.accountBrand { font-size:26px; color:var(--ivory); letter-spacing:-.05em; }
+.accountAccess .accountCard h1 { letter-spacing:-.045em; font-weight:530; }
+.accountAccess .accountContinue { min-height:44px; color:#10110d; background:var(--ivory); border-radius:9px; }
+.accountAccess .accountCard input { padding:12px; border-radius:8px; background:#101010; min-height:44px; }
+@media (max-width:620px) {
+  .accountAccess { padding:calc(52px + env(safe-area-inset-top)) 18px calc(52px + env(safe-area-inset-bottom)); }
+  .account-art { mask-image:linear-gradient(#000, #0004 20%,transparent 50%, #0009 84%, #000); }
+  .account-art .rq-field { opacity:.74; }
+  .accountAccess .accountCard input { font-size:16px; }
+}
+.rq-calendar-chart { width:100%; max-width:420px; margin-inline:auto }
+.rq-calendar-chart .chart-key { justify-content:flex-start; gap:10px 16px; }
+.rq-calendar-chart .chart-key i { border-radius:3px }
+
+/* Keep the editor usable inside a calendar panel or the public example. */
+.journal-sheet { max-width:1000px; padding:6px 0 32px; }
+.journal-sheet > header { align-items:center; border:0; margin-bottom:0; }
+.journal-sheet h1 { font-size:clamp(25px,2.4vw,35px); line-height:1.16; letter-spacing:-.05em; }
+.journal-sheet .dateControls :is(button,a) { width:36px; height:36px; border-radius:8px; }
+.journal-sheet .dateControls .journal-return { color:var(--ivory); margin-right:10px; }
+.journal-sheet .dateControls :is(button:not(:disabled),a):hover { background:#141414; }
+.journal-sheet .dateControls input { border-color:#292929; min-height:36px; color:#dededa; font-size:14px; background:#090909; }
+.reflection-editor { container-type:inline-size; min-width:0; }
+.journal-settings, .journal-actions, .journal-jump > div, .journal-more header,
+.journal-prompt-heading { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; }
+.journal-settings { border-top:1px solid #232323; margin-bottom:18px; padding-top:18px; }
+.journal-settings .rq-text-link { height:38px; font-size:13px; color:#c4c4c1; }
+.journal-layout { display:grid; grid-template-columns:minmax(0,1fr) minmax(284px,34%); gap:18px 22px; grid-template-areas:"main more" "actions more" ". more"; grid-template-rows:max-content max-content 1fr; }
+.journal-layout.journal-focused { grid-template-columns:minmax(0,1fr); grid-template-areas:"main" "actions"; grid-template-rows:auto auto; max-width:740px; margin-inline:auto; }
+.journal-main { grid-area:main; display:grid; gap:14px; grid-template-columns:minmax(0,1fr); }
+.journal-more { grid-area:more; align-self:start; min-width:0; }
+.journal-more, .journal-prompt { border:1px solid #252525; background:#0b0b0b; border-radius:14px; overflow-wrap:anywhere; }
+.journal-more { padding-inline:18px; }
+.journal-more header { padding:20px 0; }
+.journal-more h2 { font-size:16px; font-weight:550; letter-spacing:-.03em; }
+.journal-more header small, .journal-prompt-heading small { color:#9e9e9c; font-size:12px; font-weight:410; }
+.journal-prompt { padding:20px 22px 16px; min-width:0; outline:none; scroll-margin-top:104px; }
+.journal-prompt:focus-within { border-color:#484a44; }
+.journal-prompt-heading { font-size:13px; color:var(--ivory); font-weight:510; }
+.journal-prompt-heading span, .journal-state span { display:inline-flex; align-items:center; gap:8px; }
+.journal-prompt h2 { font-size:clamp(17px,3cqw,20px); font-weight:510; letter-spacing:-.035em; line-height:1.3; margin:15px 0 11px; }
+.reflection-editor .journal-text textarea {
+  color:#efefed; padding:0; font:inherit; font-size:16px; font-weight:400; line-height:1.65;
+  resize:vertical; field-sizing:content; max-height:58vh; border:0; outline:0; box-shadow:none;
+  background:transparent; display:block; border-radius:0; letter-spacing:-.01em;
+}
+.reflection-editor .journal-text textarea:focus { outline:0; box-shadow:none; }
+.reflection-editor .journal-text textarea::placeholder { color:#929390; }
+.journal-count { font-size:11px; text-align:right; color:#949492; font-variant-numeric:tabular-nums; }
+.journal-disclosure { border-top:1px solid #252525; }
+.journal-disclosure > button { display:flex; align-items:center; width:100%; min-height:54px; color:#cdceca; text-align:left; gap:12px; font-size:14px; font-weight:450; }
+.journal-disclosure > button svg:last-child { margin-inline-start:auto; color:#929290; }
+.journal-disclosure > button[aria-expanded=true] svg:last-child { transform:rotate(180deg); }
+.journal-disclosure > button :where(span,svg:first-child) { color:var(--ivory); }
+.journal-disclosure > button:hover, .journal-disclosure > button[aria-expanded=true] { color:#fff; }
+.journal-extra { font-size:14px; color:#ddd; padding-bottom:16px; }
+.journal-extra > p { margin-bottom:12px; }
+.journal-extra .journal-text { background:#151515; border-radius:7px; padding:10px 12px; }
+.journal-extra .journal-text textarea { font-size:15px; }
+.reflection-editor input { min-width:0; padding:.5em; color:#efefed; background:#151515; border:1px solid #282828; }
+.reflection-editor :is(.journal-extra,.journal-prompt) button { min-height:34px; }
+.reflection-editor :is(.journal-extra,.journal-prompt) button[aria-label^="Remove"] { padding:7px; min-width:28px; color:#aaa; }
+.reflection-editor :is(.journal-extra,.journal-prompt) button[aria-pressed=true] { color:var(--ivory); background:#252721; border-color:#5b5e53; }
+.reflection-editor :is(.journal-extra,.journal-prompt) button[aria-pressed=false] { color:#aaa; border-color:#393939; }
+.journal-actions { grid-area:actions; gap:8px; }
+.journal-actions :is(.rq-button,.q-layout) { height:41px; padding-inline:18px; border-radius:9px; }
+.journal-state { font-size:13px; color:#aaa; display:flex; align-items:center; }
+.journal-jump { max-width:740px; margin:0 auto 16px; font-size:13px; color:#a7a8a5; }
+.journal-jump [role=group] { justify-content:flex-start; gap:6px; margin-top:10px; }
+.journal-jump button { width:36px; height:36px; display:grid; place-items:center; border-radius:9px; background:#0f0f0f; border:1px solid #2b2b2b; }
+.journal-jump button:hover { color:#fff; border-color:#555; }
+.journal-jump button[aria-current] { color:#141414; background:var(--ivory); }
+.journal-warning { color:var(--ivory); margin:0 0 14px; font-size:14px; }
+@container (max-width: 752px) {
+  .journal-layout { grid-template-columns:minmax(0,1fr); grid-template-rows:auto; grid-template-areas:"main" "more" "actions"; gap:14px; }
+  .journal-disclosure > button { min-height:48px; }
+  .journal-more header { padding:15px 0; }
+  .journal-prompt { padding:16px; }
+  .journal-extra .journal-text textarea, .reflection-editor input { font-size:16px; }
+  .journal-actions { position:sticky; bottom:var(--rq-tabs-space,0px); padding:10px 0; z-index:5; background:#000f; box-shadow:0 -8px 12px #0008; }
+  .journal-settings .rq-text-link span span { display:none; }
+  .journal-state { font-size:12px; }
+}
+@container (max-width: 403px) {
+  .journal-settings { gap:6px; padding-top:12px; margin-bottom:12px; }
+  .journal-settings .rq-segments button { padding-inline:8px; font-size:12px; }
+  .journal-prompt h2 { margin:12px 0 8px; }
+}
+@container (max-width: 307px) {
+  .journal-settings .rq-text-link span { display:none; }
+  .journal-settings .rq-text-link { width:36px; justify-content:center; }
+}
+@media(max-width:680px) {
+  .journal-sheet > header { gap:12px; align-items:flex-start; padding-bottom:14px; }
+  .journal-sheet .dateControls { margin-left:-8px; }
+}

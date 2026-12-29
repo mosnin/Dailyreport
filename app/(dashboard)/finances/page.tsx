@@ -1,5 +1,7 @@
 "use client";
 
+import { Input, Textarea } from "@/components/ui/fields";
+import { Pressable } from "@/components/ui/button";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useQuery, useMutation } from "@/lib/report-hooks";
@@ -7,7 +9,7 @@ import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { useConvexUser } from "@/hooks/useConvexUser";
 import { todayString, cn } from "@/lib/utils";
-import { toast } from "sonner";
+import { toast } from "@/components/ui/notifications";
 import { PageHeader } from "@/components/bento/PageHeader";
 import { BentoCard } from "@/components/bento/BentoCard";
 import { ScoreRing } from "@/components/bento/ScoreRing";
@@ -59,7 +61,7 @@ function Scale({
       {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => {
         const active = value === n;
         return (
-          <button
+          <Pressable
             key={n}
             type="button"
             onClick={() => onChange(active ? null : n)}
@@ -73,7 +75,7 @@ function Scale({
             aria-pressed={active}
           >
             {n}
-          </button>
+          </Pressable>
         );
       })}
     </div>
@@ -228,6 +230,7 @@ export default function FinancesPage() {
   }
 
   const chartData = rows.map((r) => ({
+    date: r.date,
     label: new Date(r.date + "T12:00:00").toLocaleDateString("en-US", {
       month: "short",
       day: "numeric",
@@ -275,7 +278,7 @@ export default function FinancesPage() {
           <label className="block text-xs font-medium text-muted-foreground mb-1.5">
             Income
           </label>
-          <input
+          <Input
             type="number"
             inputMode="decimal"
             value={income}
@@ -288,7 +291,7 @@ export default function FinancesPage() {
           <label className="block text-xs font-medium text-muted-foreground mb-1.5">
             Spending
           </label>
-          <input
+          <Input
             type="number"
             inputMode="decimal"
             value={spending}
@@ -301,7 +304,7 @@ export default function FinancesPage() {
           <label className="block text-xs font-medium text-muted-foreground mb-1.5">
             Saved
           </label>
-          <input
+          <Input
             type="number"
             inputMode="decimal"
             value={saved}
@@ -315,7 +318,7 @@ export default function FinancesPage() {
             Net worth{" "}
             <span className="text-muted-foreground/60">(optional)</span>
           </label>
-          <input
+          <Input
             type="number"
             inputMode="decimal"
             value={netWorth}
@@ -339,7 +342,7 @@ export default function FinancesPage() {
           Category{" "}
           <span className="text-muted-foreground/60">(optional)</span>
         </label>
-        <input
+        <Input
           type="text"
           value={category}
           onChange={(e) => setCategory(e.target.value)}
@@ -352,7 +355,7 @@ export default function FinancesPage() {
         <label className="block text-xs font-medium text-muted-foreground mb-1.5">
           Notes
         </label>
-        <textarea
+        <Textarea
           value={notes}
           onChange={(e) => setNotes(e.target.value)}
           rows={3}

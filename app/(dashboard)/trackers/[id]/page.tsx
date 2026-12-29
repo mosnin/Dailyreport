@@ -1,5 +1,8 @@
 "use client";
 
+import { Meter } from "@/components/charts/Meter";
+
+import { Pressable } from "@/components/ui/button";
 import { useMemo, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { useQuery, useMutation } from "@/lib/report-hooks";
@@ -15,8 +18,8 @@ import { TrackerLogForm } from "@/components/trackers/TrackerLogForm";
 import { TrackerCreator } from "@/components/trackers/TrackerCreator";
 import { trackerColor, scoreLabel, contributions, scoreEntry, type TrackerDraft, type TrackerField } from "@/lib/trackers";
 import { todayString } from "@/lib/utils";
-import { toast } from "sonner";
-import { Flame } from "lucide-react";
+import { toast } from "@/components/ui/notifications";
+import { Flame } from "@/components/icons";
 import Link from "next/link";
 
 function formatValue(field: TrackerField, v: unknown): string {
@@ -31,9 +34,12 @@ export default function TrackerDetailPage() {
   const trackerId = params.id as Id<"trackers">;
   const { convexUserId } = useConvexUser();
 
-  const tracker = useQuery(api.trackers.get, { trackerId });
-  const todayEntry = useQuery(api.trackers.getEntry, { trackerId, date: todayString() });
-  const entries = useQuery(api.trackers.getEntries, { trackerId, days: 90 });
+  // Only use an ID from the signed-in account in record queries. A stale
+  // bookmark should resolve to the same state as any other unavailable ID.
+  const trackers = useQuery(api.trackers.list, convexUserId ? { userId: convexUserId, includeArchived: true } : "skip");
+  const tracker = trackers?.find(t => t._id === trackerId);
+  const todayEntry = useQuery(api.trackers.getEntry, tracker ? { trackerId, date: todayString() } : "skip");
+  const entries = useQuery(api.trackers.getEntries, tracker ? { trackerId, days: 90 } : "skip");
   const logEntry = useMutation(api.trackers.logEntry);
   const removeTracker = useMutation(api.trackers.remove);
 
@@ -48,7 +54,13 @@ export default function TrackerDetailPage() {
     [tracker, values]
   );
 
-  if (tracker === undefined || tracker === null) {
+  if (trackers && !tracker) {
+    return <section className="rq-quiet-pane" role="status">
+      <h1 className="rq-h2">Tracker unavailable</h1>
+      <Link className="rq-text-link" href="/trackers">Back to trackers</Link>
+    </section>;
+  }
+  if (!tracker || todayEntry === undefined) {
     return (
       <div className="space-y-4">
         <Skeleton className="h-12 w-56" />
@@ -67,6 +79,7 @@ export default function TrackerDetailPage() {
   const streak = summary?.streak ?? 0;
   const liveScore = scoreEntry(tracker.fields, values);
   const chartData = measured.map(e => ({
+    date: e.date,
     label: new Date(e.date + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" }),
     score: e.score,
   }));
@@ -116,7 +129,7 @@ export default function TrackerDetailPage() {
         subtitle={tracker.description}
         action={
           <div className="flex items-center gap-3">
-            <button onClick={() => setEditing((v) => !v)} className="text-sm text-muted-foreground hover:text-foreground">{editing ? "Close" : "Edit"}</button>
+            <Pressable onClick={() => setEditing((v) => !v)} className="text-sm text-muted-foreground hover:text-foreground">{editing ? "Close" : "Edit"}</Pressable>
             <Link prefetch={false} href="/trackers" className="text-sm text-muted-foreground hover:text-foreground">All</Link>
           </div>
         }
@@ -127,16 +140,16 @@ export default function TrackerDetailPage() {
           <h2 className="font-semibold mb-1">Edit tracker</h2>
           <p className="text-sm text-muted-foreground mb-3">Adjust the fields, weights and targets yourself or ask AI for a revision.</p>
           <TrackerCreator userId={convexUserId} mode="edit" trackerId={trackerId} initial={draft} showTemplates={false} onSaved={() => setEditing(false)} />
-          <button
+          <Pressable
             onClick={async () => {
               if (!confirm(`Delete ${tracker?.name}? This removes all its data.`)) return;
               await removeTracker({ trackerId });
               router.push("/trackers");
             }}
-            className="mt-4 text-xs text-muted-foreground/60 hover:text-rose-400"
+            className="mt-4 text-xs text-muted-foreground/60 hover:text-neutral-300"
           >
             Delete tracker
-          </button>
+          </Pressable>
         </BentoCard>
       )}
 
@@ -165,9 +178,9 @@ export default function TrackerDetailPage() {
             {liveScore != null && <span className="text-sm numeral text-muted-foreground">today: <span className="font-semibold text-foreground">{liveScore}</span></span>}
           </div>
           <TrackerLogForm fields={tracker.fields} values={values} onChange={(k, v) => setEdits((p) => ({ ...p, [k]: v }))} accent={color} />
-          <button onClick={save} disabled={saving} className="mt-5 w-full rounded-full bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-50">
+          <Pressable onClick={save} disabled={saving} className="mt-5 w-full rounded-full bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-50">
             {saving ? "Saving..." : todayEntry ? "Update entry" : "Save entry"}
-          </button>
+          </Pressable>
         </BentoCard>
 
         {/* Score breakdown - legible scoring */}
@@ -179,13 +192,11 @@ export default function TrackerDetailPage() {
             <div className="space-y-2.5">
               {breakdown.map((b) => (
                 <div key={b.key}>
-                  <div className="flex items-center justify-between text-xs mb-1">
+                  <div className="flex items-center gap-2 justify-between text-xs mb-1">
                     <span className="text-muted-foreground">{b.label}</span>
-                    <span className="numeral">{b.score === null ? "-" : b.score} <span className="text-muted-foreground/60">· {b.weightPct}%</span></span>
+                    <span className="numeral shrink-0">{b.score === null ? "—" : Math.round(b.score)} <span className="text-muted-foreground/60">· {b.weightPct}%</span></span>
                   </div>
-                  <div className="h-1.5 w-full rounded-full bg-muted overflow-hidden">
-                    <div className="h-full rounded-full" style={{ width: `${b.score ?? 0}%`, background: color }} />
-                  </div>
+                  <Meter value={b.score} label={b.label} />
                 </div>
               ))}
             </div>

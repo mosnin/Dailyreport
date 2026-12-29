@@ -123,6 +123,10 @@ describe("Agent connections", () => {
       expect(await log(values)).toHaveProperty("error");
     expect((await log({ notes: "Review" })).score).toBeNull();
     expect((await invoke("get_progress")).composite).toBeNull();
+    const series = () => owner.query(api.trackers.getSeries, { userId, days: 2 });
+    expect((await series()).series.map(d => d.composite)).toEqual([null, null]);
+    expect((await log({ minutes: 0 })).score).toBe(0);
+    expect((await series()).series.map(d => d.composite)).toEqual([null, 0]);
     expect((await log({ minutes: 45 })).score).toBe(75);
     expect((await invoke("get_tracker_entries", { trackerId, ...range }))[0].values).toEqual({ minutes: 45, notes: "Review" });
     expect(await peer.invoke("log_tracker", { date, trackerId, values: { minutes: 50 } })).toHaveProperty("error");

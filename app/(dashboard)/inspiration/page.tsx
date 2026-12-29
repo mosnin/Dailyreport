@@ -1,12 +1,13 @@
 "use client";
 
+import { Pressable } from "@/components/ui/button";
 import { useState, useEffect } from "react";
 import { useQuery, useAction } from "@/lib/report-hooks";
 import { api } from "@/convex/_generated/api";
 import { useConvexUser } from "@/hooks/useConvexUser";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn, todayString } from "@/lib/utils";
-import { toast } from "sonner";
+import { toast } from "@/components/ui/notifications";
 import { motion, AnimatePresence } from "motion/react";
 import { fadeUp, listVariants, itemVariants } from "@/lib/motion";
 import { PageHeader } from "@/components/bento/PageHeader";
@@ -14,16 +15,16 @@ import { PageHeader } from "@/components/bento/PageHeader";
 // ── Principle badge colors ────────────────────────────────────────────────
 
 const PRINCIPLE_COLORS: Record<string, string> = {
-  "Focus":       "bg-blue-500/10 text-blue-600 dark:text-blue-400",
-  "Momentum":    "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
-  "Resilience":  "bg-rose-500/10 text-rose-600 dark:text-rose-400",
-  "Perspective": "bg-violet-500/10 text-violet-600 dark:text-violet-400",
-  "Discipline":  "bg-orange-500/10 text-orange-600 dark:text-orange-400",
-  "Relationships": "bg-teal-500/10 text-teal-600 dark:text-teal-400",
-  "Energy":      "bg-amber-500/10 text-amber-600 dark:text-amber-400",
-  "Clarity":     "bg-sky-500/10 text-sky-600 dark:text-sky-400",
-  "Courage":     "bg-indigo-500/10 text-indigo-600 dark:text-indigo-400",
-  "Growth":      "bg-lime-500/10 text-lime-600 dark:text-lime-400",
+  "Focus":       "bg-neutral-200/10 text-neutral-200 dark:text-neutral-200",
+  "Momentum":    "bg-primary/10 text-primary dark:text-primary",
+  "Resilience":  "bg-neutral-300/10 text-neutral-300 dark:text-neutral-300",
+  "Perspective": "bg-neutral-200/10 text-neutral-200 dark:text-neutral-200",
+  "Discipline":  "bg-neutral-300/10 text-neutral-300 dark:text-neutral-300",
+  "Relationships": "bg-primary/10 text-primary dark:text-primary",
+  "Energy":      "bg-neutral-200/10 text-neutral-200 dark:text-neutral-200",
+  "Clarity":     "bg-primary/10 text-primary dark:text-primary",
+  "Courage":     "bg-neutral-200/10 text-neutral-200 dark:text-neutral-200",
+  "Growth":      "bg-primary/10 text-primary dark:text-primary",
 };
 
 function PrincipleBadge({ principle, inverted }: { principle: string; inverted?: boolean }) {
@@ -65,7 +66,7 @@ function StoryCard({
 
   return (
     <motion.div variants={itemVariants} className="rounded-xl border border-border bg-card overflow-hidden">
-      <button
+      <Pressable
         onClick={() => setExpanded((v) => !v)}
         className="w-full text-left px-4 py-3.5 hover:bg-muted/30 transition-colors"
       >
@@ -78,7 +79,7 @@ function StoryCard({
           </div>
           <span className="text-xs text-muted-foreground/50 shrink-0">{expanded ? "Hide" : "Read"}</span>
         </div>
-      </button>
+      </Pressable>
 
       <AnimatePresence>
         {expanded && (
@@ -206,7 +207,7 @@ export default function InspirationPage() {
         eyebrow="Practice"
         title="Today's Coaching"
         action={
-          <button
+          <Pressable
             onClick={handleRegenerate}
             disabled={generating}
             className={cn(
@@ -215,7 +216,7 @@ export default function InspirationPage() {
             )}
           >
             {generating ? "Generating..." : "Regenerate"}
-          </button>
+          </Pressable>
         }
       />
 
@@ -254,12 +255,12 @@ export default function InspirationPage() {
           <div>
             <p className="font-semibold">No stories yet</p>
           </div>
-          <button
+          <Pressable
             onClick={handleRegenerate}
             className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary text-primary-foreground text-sm font-medium hover:bg-primary/90 transition-colors"
           >
             Generate stories
-          </button>
+          </Pressable>
         </motion.div>
       ) : null}
     </div>

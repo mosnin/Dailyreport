@@ -1,3 +1,5 @@
+import { Input, Form, Picker } from "@/components/ui/fields";
+import { Pressable } from "@/components/ui/button";
 import { useEffect, useState, useRef } from 'react'
 import {
   ArrowUpRight,
@@ -9,94 +11,12 @@ import {
   ShieldCheck,
   Plus,
   ArrowRight,
-} from 'lucide-react'
+} from '@/components/icons'
 import { Bar, Status, date, api, download } from './shared'
 import { states, colors, criteria, passed, score, telemetry, diagram } from '../lib/model.mjs'
+import { LineTrend, RadarComparison } from '@/components/charts/Charts'
 import { skills } from '../lib/skills.mjs'
-export function Tree({ roots, graph, pick, filter, visible }) {
-  const [expanded, setExpanded] = useState(false)
-  function item(n) {
-    if (visible && !visible.has(n.id)) return null
-    if (!n.children.length && filter !== null && filter !== n.level) return null
-    const row = (
-      <button
-        className="treeRow"
-        onClick={(e) => {
-          e.preventDefault()
-          pick(n)
-        }}
-      >
-        <span>
-          <small>{n.type}</small>
-          <span>{n.title}</span>
-        </span>
-        <Status n={n} />
-        <b>{n.progress}%</b>
-      </button>
-    )
-    if (!n.children.some((child) => !visible || visible.has(child.id)))
-      return (
-        <div className="leaf" key={n.id}>
-          {row}
-        </div>
-      )
-    return (
-      <details
-        key={n.id}
-        open={expanded || n.type === 'field' || n.type === 'phase' || filter !== null}
-      >
-        <summary>
-          <ChevronRight />
-          {row}
-        </summary>
-        <div className="indent">{n.children.map(item)}</div>
-      </details>
-    )
-  }
-  return (
-    <div className="scroll tree">
-      <button className="outline" onClick={() => setExpanded(!expanded)}>
-        {expanded ? 'Collapse' : 'Expand'} all
-      </button>
-      {roots.map(item)}
-    </div>
-  )
-}
-export function Curricula({ graph, go, create, pick }) {
-  return (
-    <div className="scroll">
-      <div className="cards">
-        {graph.fields.map((f) => (
-          <article key={f.id}>
-            <button className="textLink" onClick={() => go(0, f.id, 1)}>
-              <h2>{f.title}</h2>
-              <ArrowUpRight />
-            </button>
-            <p>{f.context}</p>
-            <div className="split">
-              <span>{f.children.length} phases</span>
-              <b>
-                {f.complete} / {f.leaves.length} mastered
-              </b>
-            </div>
-            <Bar n={f} />
-            {f.children.map((n, i) => (
-              <button className="row" key={n.id} onClick={() => pick(n)}>
-                0{i + 1}　{n.title}
-                <Status n={n} />
-              </button>
-            ))}
-          </article>
-        ))}
-        <button className="outline add" onClick={create}>
-          <Plus />
-          New curriculum
-        </button>
-      </div>
-    </div>
-  )
-}
-function Attempt({ a, open = false }) {
+export function Attempt({ a, open = false }) {
   return (
     <details className="attempt" open={open}>
       <summary>
@@ -128,7 +48,7 @@ function Attempt({ a, open = false }) {
     </details>
   )
 }
-export function Inspector({ graph, n, pick, user, show, go, historical, attempt, trace }) {
+export function Inspector({ graph, n, pick, user, show, go, read, historical, attempt, trace }) {
   return (
     <section className="inspector scroll">
       <header>
@@ -136,28 +56,31 @@ export function Inspector({ graph, n, pick, user, show, go, historical, attempt,
       </header>
       <div className="trail" role="navigation" aria-label="Curriculum path">
         {n.path.slice(0, -1).map((k) => (
-          <button key={k} onClick={() => pick(graph.index.get(k))}>
+          <Pressable key={k} onClick={() => pick(graph.index.get(k))}>
             {graph.index.get(k).title}
             <ChevronRight />
-          </button>
+          </Pressable>
         ))}
       </div>
       <h2 tabIndex={-1}>{n.title}</h2>
       <Status n={n} />
+      <Pressable className="primary iq-open-page" onClick={() => read(n)}>
+        Read page <ArrowUpRight />
+      </Pressable>
       {n.phaseResult && <h3>{n.phaseResult}</h3>}
       <p className="context">{n.context}</p>
       {attempt &&
         n.attempts
           .filter((a) => a.id === attempt)
           .map((a) => <Attempt a={a} open key={a.id} />)}
-      <button className="line" onClick={trace}>
+      <Pressable className="line" onClick={trace}>
         Focus connections <ArrowUpRight />
-      </button>
+      </Pressable>
       {user && !historical && (
-        <button className="outline" onClick={() => show('edit')}>
+        <Pressable className="outline" onClick={() => show('edit')}>
           <Pencil />
           Edit context
-        </button>
+        </Pressable>
       )}
       {n.rubric && (
         <>
@@ -170,10 +93,10 @@ export function Inspector({ graph, n, pick, user, show, go, historical, attempt,
       </h3>
       <Bar n={n} />
       {n.children.map((c) => (
-        <button className="row" key={c.id} onClick={() => pick(c)}>
+        <Pressable className="row" key={c.id} onClick={() => pick(c)}>
           {c.title}
           <Status n={c} />
-        </button>
+        </Pressable>
       ))}
       {['needs', 'related'].map(
         (k) =>
@@ -181,10 +104,10 @@ export function Inspector({ graph, n, pick, user, show, go, historical, attempt,
             <div key={k}>
               <h3>{k === 'needs' ? 'Prerequisites' : 'Related concepts'}</h3>
               {n[k].map((id) => (
-                <button className="row" key={id} onClick={() => pick(graph.index.get(id))}>
+                <Pressable className="row" key={id} onClick={() => pick(graph.index.get(id))}>
                   {graph.index.get(id).title}
                   <ArrowRight />
-                </button>
+                </Pressable>
               ))}
             </div>
           ),
@@ -193,12 +116,12 @@ export function Inspector({ graph, n, pick, user, show, go, historical, attempt,
       <h3>Evidence · {n.attempts.length}</h3>
       {n.pending && <p>Transfer evidence awaits owner review.</p>}
       {user && !historical && n.rubric && n.attempts.some((a) => !a.review) && (
-        <button className="primary" onClick={() => show('review')}>
+        <Pressable className="primary" onClick={() => show('review')}>
           Review evidence
-        </button>
+        </Pressable>
       )}
       {!n.attempts.length && (
-        <p>No assessments yet. Ask your connected agent to examine this objective.</p>
+        <p>No evidence yet. Open the page to record your work.</p>
       )}
       {n.attempts
         .toReversed()
@@ -207,12 +130,10 @@ export function Inspector({ graph, n, pick, user, show, go, historical, attempt,
         .map((a) => (
           <Attempt a={a} key={a.id} />
         ))}
-      <button className="outline" onClick={() => go(2, n.path[0])}>
+      <Pressable className="outline" onClick={() => go(2, n.path[0])}>
         Field analytics <ArrowUpRight />
-      </button>
-      <button className="outline" onClick={() => go(0, n.path[0], 1)}>
-        Open curriculum
-      </button>
+      </Pressable>
+
       {user && <CopyText text={n.id} label="Copy node ID" />}
     </section>
   )
@@ -241,7 +162,7 @@ export function Analytics({ state, root, roots, graph, pick, user, run, busy }) 
         <article>
           <h2>{root ? 'Phase' : 'Field'} mastery</h2>
           {(root ? root.children : roots).map((n) => (
-            <button className="barRow" key={n.id} onClick={() => pick(n)}>
+            <Pressable className="barRow" key={n.id} onClick={() => pick(n)}>
               <div className="split">
                 {n.title}
                 <b>
@@ -249,22 +170,22 @@ export function Analytics({ state, root, roots, graph, pick, user, run, busy }) 
                 </b>
               </div>
               <Bar n={n} />
-            </button>
+            </Pressable>
           ))}
           <p>Mastered and demonstrated objectives count toward completion.</p>
         </article>
         <article>
           <h2>Weekly pass rate</h2>
           {data.weeks.length ? (
-            <div className="plot">
-              {data.weeks.slice(-8).map((w) => (
-                <div key={w.week} title={w.passes + ' of ' + w.attempts + ' passed'}>
-                  <small>{w.passRate}%</small>
-                  <div style={{ height: Math.max(1, w.passRate * 1.3) }} />
-                  <small>{w.week.slice(5)}</small>
-                </div>
-              ))}
-            </div>
+            <LineTrend
+              title="Weekly pass rate"
+              data={data.weeks.slice(-12).map(w => ({ ...w, date: w.week, label: w.week.slice(5) }))}
+              series={[{ key:'passRate', name:'Pass rate' }]}
+              domain={[0,100]} suffix="%" height={185}
+              detail={point => <div className="px-3 py-2 text-xs">
+                {point.week} · {point.passes} of {point.attempts} passed
+              </div>}
+            />
           ) : (
             <p>No assessments yet</p>
           )}
@@ -282,17 +203,12 @@ export function Analytics({ state, root, roots, graph, pick, user, run, busy }) 
         </article>
         <article>
           <h2>Reasoning profile</h2>
-          {criteria.map((k) => (
-            <div key={k} className="barRow">
-              <div className="split">
-                {k}
-                <b>{data.attempts ? data.rubric[k] + '%' : '—'}</b>
-              </div>
-              <div className="bar">
-                <span style={{ width: data.rubric[k] + '%', background: '#c7c7c9' }} />
-              </div>
-            </div>
-          ))}
+          {!!data.attempts && <RadarComparison title="Reasoning profile" metric="skill"
+            series={[{ key:'points', name:'Score' }]} height={246}
+            data={criteria.map(k => ({ skill:k, points:data.rubric[k] }))} />}
+          {criteria.map(k => <div className="split" key={k}>
+            {k}<b>{data.attempts ? data.rubric[k] + '%' : '—'}</b>
+          </div>)}
           <p>Mean share of the available rubric points.</p>
         </article>
         <article>
@@ -301,10 +217,10 @@ export function Analytics({ state, root, roots, graph, pick, user, run, busy }) 
             .filter(within)
             .slice(0, 6)
             .map((n) => (
-              <button key={n.id} className="row" onClick={() => pick(n)}>
+              <Pressable key={n.id} className="row" onClick={() => pick(n)}>
                 {n.title}
                 <small>{n.due ? date(n.due) : 'New'}</small>
-              </button>
+              </Pressable>
             ))}
           <p>
             {leaves.filter((n) => n.blocked.length).length} objectives have unmet
@@ -319,13 +235,13 @@ export function Analytics({ state, root, roots, graph, pick, user, run, busy }) 
           </p>
           {user ? (
             <>
-              <button
+              <Pressable
                 className="outline"
                 disabled={busy}
                 onClick={() => run(async () => setSync(await api('/api/graph', {})))}
               >
                 Sync and analyze in Neo4j
-              </button>
+              </Pressable>
               {sync && (
                 <>
                   <p>
@@ -416,18 +332,18 @@ export function Ledger({ root, state, user, graph, pick }) {
       )}
       <div className="switch">
         {['All', 'Passed', 'Not passed', 'Pending', 'Excluded'].map((t) => (
-          <button key={t} aria-pressed={filter === t} onClick={() => set(t)}>
+          <Pressable key={t} aria-pressed={filter === t} onClick={() => set(t)}>
             {t}
-          </button>
+          </Pressable>
         ))}
       </div>
       {!list.length && <p>No attempts in this view.</p>}
       {list.map((a) => (
         <article key={a.id}>
-          <button className="textLink" onClick={() => pick(graph.index.get(a.node))}>
+          <Pressable className="textLink" onClick={() => pick(graph.index.get(a.node))}>
             {graph.index.get(a.node).title}
             <ArrowUpRight />
-          </button>
+          </Pressable>
           <Attempt a={a} />
         </article>
       ))}
@@ -437,7 +353,7 @@ export function Ledger({ root, state, user, graph, pick }) {
 function CopyText({ text, label }) {
   const [ok, set] = useState(false)
   return (
-    <button
+    <Pressable
       className="outline"
       onClick={async () => {
         try {
@@ -451,7 +367,7 @@ function CopyText({ text, label }) {
     >
       {ok ? <Check /> : <Copy />}
       {ok ? 'Copied' : label}
-    </button>
+    </Pressable>
   )
 }
 export function Agents({ user, show, run, refresh, busy, reports }) {
@@ -485,7 +401,7 @@ export function Agents({ user, show, run, refresh, busy, reports }) {
         <pre>Bearer &lt;your token&gt;</pre>
         {user ? (
           <>
-            <form
+            <Form
               onSubmit={(e) => {
                 e.preventDefault()
                 const data = Object.fromEntries(new FormData(e.currentTarget))
@@ -497,34 +413,34 @@ export function Agents({ user, show, run, refresh, busy, reports }) {
             >
               <label>
                 Agent name
-                <input name="label" maxLength={100} required placeholder="Personal tutor" />
+                <Input name="label" maxLength={100} required placeholder="Personal tutor" />
               </label>
               <label>
                 Access
-                <select name="scope">
+                <Picker name="scope">
                   <option value="read">Read curriculum and evidence</option>
                   <option value="assess">Read and assess</option>
                   <option value="manage">Read, assess and edit curriculum</option>
-                </select>
+                </Picker>
               </label>
-              <button disabled={busy} className="primary">
+              <Pressable type="submit" disabled={busy} className="primary">
                 Issue 90-day token
-              </button>
-            </form>
+              </Pressable>
+            </Form>
             {token && (
               <>
                 <p>Save this token now. It is shown once.</p>
                 <pre>{token}</pre>
                 <CopyText text={token} label="Copy token" />
-                <button className="outline" onClick={() => setToken('')}>
+                <Pressable className="outline" onClick={() => setToken('')}>
                   Hide
-                </button>
+                </Pressable>
               </>
             )}
             {user.keys.map((k) => (
               <div key={k.id} className="row">
                 {k.label} · {k.scope} · expires {date(k.expires)}
-                <button
+                <Pressable
                   onClick={() =>
                     run(async () => {
                       await api('/api/keys', { revoke: k.id })
@@ -534,14 +450,14 @@ export function Agents({ user, show, run, refresh, busy, reports }) {
                   }
                 >
                   Revoke
-                </button>
+                </Pressable>
               </div>
             ))}
           </>
         ) : (
-          <button className="primary" onClick={() => show('login')}>
+          <Pressable className="primary" onClick={() => show('login')}>
             Sign in to issue a token
-          </button>
+          </Pressable>
         )}
       </article>
       <article>
@@ -640,7 +556,7 @@ export function Mermaid({ roots, graph }) {
   return (
     <div className="scroll diagram">
       <div className="toolbar">
-        <select
+        <Picker
           aria-label="Diagram field"
           value={node.id}
           onChange={(e) => {
@@ -654,17 +570,17 @@ export function Mermaid({ roots, graph }) {
               {n.title}
             </option>
           ))}
-        </select>
-        <button className="outline" onClick={() => download('curriculum.mmd', code)}>
+        </Picker>
+        <Pressable className="outline" onClick={() => download('curriculum.mmd', code)}>
           <Download />
           Mermaid
-        </button>
+        </Pressable>
       </div>
       {err && <p role="alert">{err}</p>}
       <div className="zoomControls">
         <label>
           Scale · {Math.round(factor * 100)}%
-          <input
+          <Input
             type="range"
             aria-label="Diagram scale"
             min=".01"
@@ -677,10 +593,10 @@ export function Mermaid({ roots, graph }) {
             }}
           />
         </label>
-        <button aria-pressed={fitted} onClick={() => autoFit(true)}>
+        <Pressable aria-pressed={fitted} onClick={() => autoFit(true)}>
           Fit diagram
-        </button>
-        <button
+        </Pressable>
+        <Pressable
           aria-pressed={!fitted && scale === 1}
           onClick={() => {
             autoFit(false)
@@ -688,7 +604,7 @@ export function Mermaid({ roots, graph }) {
           }}
         >
           100%
-        </button>
+        </Pressable>
       </div>
       <div className="mermaid">
         <div style={{ zoom: factor }} ref={ref} />

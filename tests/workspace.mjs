@@ -88,10 +88,18 @@ test("graph and list selection leaves trackers and summary totals unchanged", ()
   const custom = validOptions({ ...defaults, omitted: ["movement", "field-3"] });
   assert.deepEqual(
     boardItems(items, custom).map((t) => t.id),
-    ["report", "sleep", "field-5"],
+    ["report", "field-5", "sleep"],
   );
   assert.deepEqual(
     boardItems(items, defaults).map((t) => t.id),
+    ["report", "field-3", "field-5", "movement", "sleep"],
+  );
+  assert.equal(defaults.view, "Overview");
+  const saved = validOptions({ view: "Graph", order: ["Report", "Tracker", "Curriculum", "Practice"], hidden: [] });
+  assert.equal(saved.view, "Graph");
+  assert.equal(validOptions({ ...saved, view: "List" }).view, "List");
+  assert.deepEqual(
+    boardItems(items, saved).map((t) => t.id),
     ["report", "movement", "sleep", "field-3", "field-5"],
   );
   assert.equal(items[0].score, 82);

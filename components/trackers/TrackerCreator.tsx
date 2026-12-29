@@ -1,5 +1,7 @@
 "use client";
 
+import { Input } from "@/components/ui/fields";
+import { Pressable } from "@/components/ui/button";
 import { useState } from "react";
 import { useAction, useMutation } from "@/lib/report-hooks";
 import { api } from "@/convex/_generated/api";
@@ -7,7 +9,7 @@ import type { Id } from "@/convex/_generated/dataModel";
 import { trackerColor, weightLabel, fieldMeaning, type TrackerDraft } from "@/lib/trackers";
 import { TRACKER_TEMPLATES } from "@/lib/trackerTemplates";
 import { TrackerMark } from "@/components/trackers/TrackerMark";
-import { toast } from "sonner";
+import { toast } from "@/components/ui/notifications";
 import { motion } from "motion/react";
 
 import { TrackerEditor } from "./TrackerEditor";
@@ -119,7 +121,7 @@ export function TrackerCreator({
     <div>
       {!draft && (
         <div className="flex gap-2 items-center flex-wrap mb-4">
-          <button
+          <Pressable
             type="button"
             className="q-layout"
             disabled={loading}
@@ -130,7 +132,7 @@ export function TrackerCreator({
             }}
           >
             Build manually
-          </button>
+          </Pressable>
         </div>
       )}
       {/* Templates */}
@@ -141,7 +143,7 @@ export function TrackerCreator({
           </p>
           <div className="flex flex-wrap gap-2">
             {TRACKER_TEMPLATES.map((t) => (
-              <button
+              <Pressable
                 disabled={loading}
                 key={t.name}
                 onClick={() => {
@@ -151,7 +153,7 @@ export function TrackerCreator({
                 className="rounded-full border border-border px-3.5 py-1.5 text-xs font-medium hover:bg-white/5"
               >
                 {t.name}
-              </button>
+              </Pressable>
             ))}
           </div>
         </div>
@@ -159,7 +161,7 @@ export function TrackerCreator({
 
       {/* AI input */}
       <div className="flex gap-2">
-        <input
+        <Input
           value={message}
           aria-label={draft ? "Ask AI to revise this tracker" : "Describe a tracker for AI"}
           onChange={(e) => setMessage(e.target.value)}
@@ -167,13 +169,13 @@ export function TrackerCreator({
           placeholder={draft ? "Tell the AI what to change..." : "Describe what you want to track..."}
           className="min-w-0 flex-1 rounded-xl border border-border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
         />
-        <button
+        <Pressable
           onClick={() => send(message)}
           disabled={loading || saving || !message.trim()}
           className="rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50"
         >
           {loading ? "Thinking..." : draft ? "Ask AI" : "Build with AI"}
-        </button>
+        </Pressable>
       </div>
 
       {reply && <p className="mt-3 text-sm text-foreground/90">{reply}</p>}
@@ -192,9 +194,9 @@ export function TrackerCreator({
                 {draft.cadence} · {draft.fields.length} things to log
               </p>
             </div>
-            <button type="button" className="q-link" onClick={() => edit(!manual)}>
+            <Pressable type="button" className="q-link" onClick={() => edit(!manual)}>
               {manual ? "Summary" : "Edit fields"}
-            </button>
+            </Pressable>
           </div>
           {manual ? (
             <fieldset disabled={loading || saving} className="mb-4 min-w-0">
@@ -235,7 +237,7 @@ export function TrackerCreator({
               </div>
 
               {issue && (
-                <p role="status" className="text-amber-200 mb-4 text-sm">
+                <p role="status" className="text-neutral-200 mb-4 text-sm">
                   {issue}
                 </p>
               )}
@@ -243,14 +245,14 @@ export function TrackerCreator({
           )}
 
           <div className="flex gap-2 flex-wrap">
-            <button
+            <Pressable
               onClick={save}
               disabled={saving || loading || !!issue}
               className="rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50"
             >
               {saving ? "Saving..." : mode === "edit" ? "Save changes" : "Create tracker"}
-            </button>
-            <button
+            </Pressable>
+            <Pressable
               disabled={saving || loading}
               onClick={() => {
                 if (mode === "edit") {
@@ -264,7 +266,7 @@ export function TrackerCreator({
               className="rounded-full border border-border px-4 py-2 text-sm font-medium text-muted-foreground hover:text-foreground"
             >
               {mode === "edit" ? "Cancel" : "Discard"}
-            </button>
+            </Pressable>
           </div>
         </motion.div>
       )}

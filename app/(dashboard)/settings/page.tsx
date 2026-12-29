@@ -1,18 +1,20 @@
 "use client";
 
+import { Input, Picker, Textarea } from "@/components/ui/fields";
+import { Pressable } from "@/components/ui/button";
 import { useState, useEffect, useRef } from "react";
 import { useQuery, useMutation } from "@/lib/report-hooks";
 import { api } from "@/convex/_generated/api";
 import { useConvexUser } from "@/hooks/useConvexUser";
 import { usePushSubscription } from "@/hooks/usePushSubscription";
 import { Skeleton } from "@/components/ui/skeleton";
-import { toast } from "sonner";
+import { toast } from "@/components/ui/notifications";
 import { ChangePassword } from "@/components/account/ChangePassword";
 import { signOut } from "@/lib/auth-client";
 import { BentoCard } from "@/components/bento/BentoCard";
 import { setStillBackground, useStillBackground } from "@/hooks/useBackdropMotion";
 import { cn } from "@/lib/utils";
-import { Check } from "lucide-react";
+import { Check } from "@/components/icons";
 import { motion } from "motion/react";
 import { fadeUp } from "@/lib/motion";
 
@@ -67,7 +69,7 @@ function Row({ label, sub, children }: { label: string; sub?: string; children: 
 
 function Toggle({ on, onToggle }: { on: boolean; onToggle: () => void }) {
   return (
-    <button
+    <Pressable
       role="switch"
       aria-label="Email digest"
       aria-checked={on}
@@ -83,7 +85,7 @@ function Toggle({ on, onToggle }: { on: boolean; onToggle: () => void }) {
         transition={{ type: "spring", damping: 20, stiffness: 300 }}
         className="inline-block h-4 w-4 rounded-full bg-white shadow"
       />
-    </button>
+    </Pressable>
   );
 }
 
@@ -261,7 +263,7 @@ export default function SettingsPage() {
               <span className="text-sm font-medium">Interface motion</span>
               <div className="q-switch" role="group" aria-label="Interface motion">
                 {[false, true].map((value) => (
-                  <button
+                  <Pressable
                     key={String(value)}
                     aria-pressed={still === value}
                     onClick={() => {
@@ -269,7 +271,7 @@ export default function SettingsPage() {
                     }}
                   >
                     {value ? "Still" : "System"}
-                  </button>
+                  </Pressable>
                 ))}
               </div>
             </div>
@@ -285,18 +287,18 @@ export default function SettingsPage() {
             {deliveryPaused ? (
               <span className="text-xs text-muted-foreground">Paused</span>
             ) : subscribed ? (
-              <span className="flex items-center gap-1.5 text-xs text-emerald-600 dark:text-emerald-400 font-medium">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+              <span className="flex items-center gap-1.5 text-xs text-primary dark:text-primary font-medium">
+                <span className="w-1.5 h-1.5 rounded-full bg-primary" />
                 On
               </span>
             ) : (
-              <button
+              <Pressable
                 onClick={subscribe}
                 disabled={typeof window !== "undefined" && !("Notification" in window)}
                 className="text-xs font-medium text-primary hover:text-primary/80 transition-colors disabled:opacity-40"
               >
                 Enable
-              </button>
+              </Pressable>
             )}
           </Row>
           <Row label="Email digest" sub={deliveryPaused ? "Delivery paused" : "Monday summary and Sunday reminder"}>
@@ -318,7 +320,7 @@ export default function SettingsPage() {
         <BentoCard className="!py-1">
           <div className="py-3.5 border-b border-border/40">
             <p className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider mb-1.5">Name</p>
-            <input
+            <Input
               type="text"
               aria-label="Name"
               value={profileName}
@@ -329,7 +331,7 @@ export default function SettingsPage() {
           </div>
           <div className="py-3.5 border-b border-border/40">
             <p className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider mb-1.5">About you</p>
-            <textarea
+            <Textarea
               aria-label="About you"
               value={profileBio}
               onChange={(e) => setProfileBio(e.target.value)}
@@ -343,13 +345,13 @@ export default function SettingsPage() {
               <p className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider mb-0.5">Email</p>
               <p className="text-sm wrap-anywhere">{convexUser?.email || account?.email || "-"}</p>
             </div>
-            <button
+            <Pressable
               onClick={handleSaveProfile}
               disabled={savingProfile || !profileName.trim()}
               className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground disabled:opacity-40 transition-colors"
             >
-              {profileSaved ? <><Check className="w-3.5 h-3.5 text-emerald-500" /> Saved</> : savingProfile ? "Saving…" : "Save"}
-            </button>
+              {profileSaved ? <><Check className="w-3.5 h-3.5 text-primary" /> Saved</> : savingProfile ? "Saving…" : "Save"}
+            </Pressable>
           </div>
           {process.env.NEXT_PUBLIC_REPORTS_BACKEND === "private" && (
             <ChangePassword email={account?.email ?? ""} />
@@ -363,7 +365,7 @@ export default function SettingsPage() {
         <BentoCard className="!py-1">
           <Row label="Your timezone" sub={deliveryPaused ? undefined : "Reminders at 8 pm local time"}>
             <div className="flex items-center gap-2">
-              <select
+              <Picker
                 aria-label="Your time zone"
                 value={tz}
                 onChange={(e) => setTz(e.target.value)}
@@ -373,14 +375,14 @@ export default function SettingsPage() {
                 {COMMON_TIMEZONES.map((t) => (
                   <option key={t} value={t}>{t.replace(/_/g, " ")}</option>
                 ))}
-              </select>
-              <button
+              </Picker>
+              <Pressable
                 onClick={handleSaveTz}
                 disabled={savingTz || !tz}
                 className="text-xs text-muted-foreground hover:text-foreground disabled:opacity-40 transition-colors"
               >
                 {savingTz ? "…" : "Save"}
-              </button>
+              </Pressable>
             </div>
           </Row>
         </BentoCard>
@@ -396,19 +398,19 @@ export default function SettingsPage() {
           >
             <div className="flex items-center gap-2">
               {gcalConnected ? (
-                <button
+                <Pressable
                   onClick={() => void handleDisconnect("googlecalendar")}
                   className="text-xs text-muted-foreground hover:text-destructive transition-colors"
                 >
                   Disconnect
-                </button>
+                </Pressable>
               ) : (
-                <button
+                <Pressable
                   onClick={() => void handleConnect("googlecalendar")}
                   className="text-xs font-medium text-primary hover:text-primary/80 transition-colors"
                 >
                   Connect
-                </button>
+                </Pressable>
               )}
             </div>
           </Row>
@@ -418,9 +420,9 @@ export default function SettingsPage() {
           >
             <div className="flex items-center gap-2">
               {gmailConnected ? (
-                <button onClick={() => void handleDisconnect("gmail")} className="text-xs text-muted-foreground hover:text-destructive transition-colors">Disconnect</button>
+                <Pressable onClick={() => void handleDisconnect("gmail")} className="text-xs text-muted-foreground hover:text-destructive transition-colors">Disconnect</Pressable>
               ) : (
-                <button onClick={() => void handleConnect("gmail")} className="text-xs font-medium text-primary hover:text-primary/80 transition-colors">Connect</button>
+                <Pressable onClick={() => void handleConnect("gmail")} className="text-xs font-medium text-primary hover:text-primary/80 transition-colors">Connect</Pressable>
               )}
             </div>
           </Row>
@@ -430,9 +432,9 @@ export default function SettingsPage() {
           >
             <div className="flex items-center gap-2">
               {clickupConnected ? (
-                <button onClick={() => void handleDisconnect("clickup")} className="text-xs text-muted-foreground hover:text-destructive transition-colors">Disconnect</button>
+                <Pressable onClick={() => void handleDisconnect("clickup")} className="text-xs text-muted-foreground hover:text-destructive transition-colors">Disconnect</Pressable>
               ) : (
-                <button onClick={() => void handleConnect("clickup")} className="text-xs font-medium text-primary hover:text-primary/80 transition-colors">Connect</button>
+                <Pressable onClick={() => void handleConnect("clickup")} className="text-xs font-medium text-primary hover:text-primary/80 transition-colors">Connect</Pressable>
               )}
             </div>
           </Row>
@@ -442,9 +444,9 @@ export default function SettingsPage() {
           >
             <div className="flex items-center gap-2">
               {trelloConnected ? (
-                <button onClick={() => void handleDisconnect("trello")} className="text-xs text-muted-foreground hover:text-destructive transition-colors">Disconnect</button>
+                <Pressable onClick={() => void handleDisconnect("trello")} className="text-xs text-muted-foreground hover:text-destructive transition-colors">Disconnect</Pressable>
               ) : (
-                <button onClick={() => void handleConnect("trello")} className="text-xs font-medium text-primary hover:text-primary/80 transition-colors">Connect</button>
+                <Pressable onClick={() => void handleConnect("trello")} className="text-xs font-medium text-primary hover:text-primary/80 transition-colors">Connect</Pressable>
               )}
             </div>
           </Row>
@@ -458,9 +460,9 @@ export default function SettingsPage() {
           <Row label="Current plan" sub={hasPaidAccess ? "Full access to all features" : "Core features included"}>
             <span className={cn(
               "text-xs font-semibold px-2.5 py-1 rounded-full",
-              plan === "unlimited" ? "bg-violet-100 dark:bg-violet-950/40 text-violet-700 dark:text-violet-300"
-              : plan === "pro" ? "bg-amber-100 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300"
-              : role === "admin" ? "bg-rose-100 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300"
+              plan === "unlimited" ? "bg-neutral-900 dark:bg-neutral-950/40 text-neutral-200 dark:text-neutral-200"
+              : plan === "pro" ? "bg-neutral-900 dark:bg-neutral-950/40 text-neutral-200 dark:text-neutral-200"
+              : role === "admin" ? "bg-neutral-900 dark:bg-neutral-950/40 text-neutral-300 dark:text-neutral-300"
               : "bg-muted text-muted-foreground"
             )}>
               {role === "admin" ? "Admin" : plan.charAt(0).toUpperCase() + plan.slice(1)}
@@ -471,7 +473,7 @@ export default function SettingsPage() {
               <p className="text-sm text-muted-foreground mb-3">
                 Upgrade to Pro for <span className="font-medium text-foreground">$12.99/month</span> - AI insights, affirmations, and visualizations.
               </p>
-              <button
+              <Pressable
                 onClick={async () => {
                   try {
                     const res = await fetch("/api/checkout", { method: "POST" });
@@ -483,12 +485,12 @@ export default function SettingsPage() {
                 className="text-sm font-medium text-primary hover:text-primary/80 transition-colors"
               >
                 Upgrade to Pro →
-              </button>
+              </Pressable>
             </div>
           )}
           {plan === "pro" && (
             <Row label="Billing" sub="">
-              <button
+              <Pressable
                 onClick={async () => {
                   try {
                     const res = await fetch("/api/billing", { method: "POST" });
@@ -500,7 +502,7 @@ export default function SettingsPage() {
                 className="text-xs text-muted-foreground hover:text-foreground transition-colors"
               >
                 Manage →
-              </button>
+              </Pressable>
             </Row>
           )}
         </BentoCard>
@@ -508,12 +510,12 @@ export default function SettingsPage() {
 
       {/* ── Sign out ── */}
       <motion.div {...fadeUp(0.42)} className="pt-4">
-        <button
+        <Pressable
           onClick={() => signOut()}
           className="w-full py-3 rounded-xl border border-border text-sm font-medium text-muted-foreground hover:text-destructive hover:border-destructive/40 transition-colors"
         >
           Sign out
-        </button>
+        </Pressable>
       </motion.div>
 
     </div>

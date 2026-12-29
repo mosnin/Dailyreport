@@ -1,5 +1,7 @@
 "use client";
 
+import { Input, Form } from "@/components/ui/fields";
+import { Pressable } from "@/components/ui/button";
 import {
   useEffect,
   useState,
@@ -7,7 +9,7 @@ import {
   type FormEvent,
 } from "react";
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight } from "@/components/icons";
 import { authClient, signOut } from "@/lib/auth-client";
 import { PasswordField } from "@/components/account/PasswordField";
 
@@ -142,26 +144,26 @@ export function AccountForm({
     return (
       <section className="accountCard">
         <h1>Account linking pending</h1>
-        <button
+        <Pressable
           className="accountContinue"
           onClick={async () => {
             if (await signOut()) window.location.replace("/");
           }}
         >
           Sign out
-        </button>
+        </Pressable>
       </section>
     );
   if (method === "unavailable")
     return (
       <section className="accountCard">
         <h1>Sign-in is unavailable</h1>
-        <button
+        <Pressable
           className="accountContinue"
           onClick={() => window.location.reload()}
         >
           Retry
-        </button>
+        </Pressable>
       </section>
     );
 
@@ -175,12 +177,12 @@ export function AccountForm({
           Enter the 6-digit code sent to <strong>{email.trim()}</strong>.
         </p>
       )}
-      <form method="post" onSubmit={submit}>
+      <Form method="post" onSubmit={submit}>
         <fieldset disabled={busy || view === null}>
           {sent ? (
             <label>
               Sign-in code
-              <input
+              <Input
                 key="code"
                 name="code"
                 autoFocus
@@ -196,7 +198,7 @@ export function AccountForm({
               {signup && (
                 <label>
                   Name
-                  <input
+                  <Input
                     type="text"
                     name="name"
                     autoComplete="name"
@@ -209,7 +211,7 @@ export function AccountForm({
               )}
               <label>
                 Email address
-                <input
+                <Input
                   type="email"
                   name="email"
                   autoComplete={password ? "username" : "email"}
@@ -225,7 +227,7 @@ export function AccountForm({
             </>
           )}
           {error && <p role="alert">{error}</p>}
-          <button
+          <Pressable
             className="accountContinue"
             type="submit"
             disabled={!password && !sent && remaining > 0}
@@ -242,12 +244,12 @@ export function AccountForm({
                     ? "Send code in " + remaining + "s"
                     : "Send code"}
             <ArrowRight size={17} aria-hidden="true" />
-          </button>
+          </Pressable>
         </fieldset>
-      </form>
+      </Form>
       {sent ? (
         <footer>
-          <button
+          <Pressable
             disabled={busy}
             onClick={() => {
               setSent(false);
@@ -256,15 +258,15 @@ export function AccountForm({
             }}
           >
             Change email
-          </button>
-          <button disabled={busy || remaining > 0} onClick={send}>
+          </Pressable>
+          <Pressable disabled={busy || remaining > 0} onClick={send}>
             {remaining ? "Resend in " + remaining + "s" : "Resend code"}
-          </button>
+          </Pressable>
         </footer>
       ) : (
         <footer>
           {codes && !signup && method === "password" && (
-            <button
+            <Pressable
               className="w-full"
               disabled={busy}
               onClick={() => {
@@ -273,7 +275,7 @@ export function AccountForm({
               }}
             >
               {useCode ? "Use password" : "Use email code"}
-            </button>
+            </Pressable>
           )}
           {signup ? "Already have an account?" : "New to Reports?"}
           <Link

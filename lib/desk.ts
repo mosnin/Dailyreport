@@ -4,6 +4,7 @@ export type Item = {
   group: "Tracker" | "Curriculum" | "Report" | "Practice";
   score: number | null;
   samples: (number | null)[];
+  prior?: (number | null)[];
   color: string;
   description: string;
   href: string;
@@ -12,9 +13,9 @@ export type Item = {
 };
 
 export const defaults = {
-  view: "List",
+  view: "Overview",
   dense: false,
-  order: ["Report", "Tracker", "Curriculum", "Practice"],
+  order: ["Report", "Curriculum", "Tracker", "Practice"],
   hidden: [] as string[],
   omitted: [] as string[],
   insights: true,
@@ -36,7 +37,7 @@ export function validOptions(data: Partial<Options> | null): Options {
     focus: typeof data.focus === "string" && !omitted.includes(data.focus) ? data.focus : "",
     dense: data.dense === true,
     insights: data.insights !== false,
-    view: data.view === "Graph" ? "Graph" : "List",
+    view: data.view === "Graph" || data.view === "List" ? data.view : "Overview",
   };
 }
 export function individuallySelectable(item: Item) {

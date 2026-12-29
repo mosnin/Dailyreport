@@ -16,7 +16,6 @@ import {
   useMutation as liveMutation,
   useConvexAuth as liveAuth,
 } from "convex/react";
-import { toast } from "sonner";
 
 type Ref = FunctionReference<"query" | "mutation" | "action">;
 type Args = Record<string, unknown>;
@@ -116,7 +115,9 @@ export class Reader {
         await this.refresh(keys.slice(middle), generation);
       } else if (!this.warned && document.visibilityState === "visible") {
         this.warned = true;
-        toast.error("Some entries couldn’t refresh. Reports will retry.");
+        void import("@/components/ui/notifications")
+          .then(({ toast }) => toast.error("Some entries couldn’t refresh. Reports will retry."))
+          .catch(() => { this.warned = false; });
       }
     }
   }

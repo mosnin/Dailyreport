@@ -1,12 +1,15 @@
 "use client";
 
+import { Meter } from "@/components/charts/Meter";
+
+import { Input, Textarea } from "@/components/ui/fields";
 import { useState } from "react";
 import { useQuery, useMutation } from "@/lib/report-hooks";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { useConvexUser } from "@/hooks/useConvexUser";
 import { todayString, cn } from "@/lib/utils";
-import { toast } from "sonner";
+import { toast } from "@/components/ui/notifications";
 import Link from "next/link";
 import { PageHeader } from "@/components/bento/PageHeader";
 import { BentoCard } from "@/components/bento/BentoCard";
@@ -31,18 +34,6 @@ function StatusBadge({ status }: { status: string }) {
     <span className="inline-flex items-center rounded-full border border-border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
       {STATUS_LABEL[status] ?? status}
     </span>
-  );
-}
-
-function ProgressBar({ value }: { value: number }) {
-  const v = Math.max(0, Math.min(100, value));
-  return (
-    <div className="h-2 w-full rounded-full bg-muted overflow-hidden">
-      <div
-        className="h-full rounded-full transition-all"
-        style={{ width: `${v}%`, background: ACCENT }}
-      />
-    </div>
   );
 }
 
@@ -98,7 +89,7 @@ function ProjectUpdateCard({
       </div>
 
       <div className="mt-3 flex items-center gap-3">
-        <ProgressBar value={project.progress ?? 0} />
+        <Meter value={project.progress ?? null} label="Project progress" height={8} />
         <span className="text-xs font-semibold numeral shrink-0" style={{ color: ACCENT }}>
           {Math.round(project.progress ?? 0)}%
         </span>
@@ -113,7 +104,7 @@ function ProjectUpdateCard({
           <span className="text-xs text-muted-foreground">
             New progress: <span className="numeral font-semibold" style={{ color: ACCENT }}>{progress}%</span>
           </span>
-          <input
+          <Input
             type="range"
             min={0}
             max={100}
@@ -126,7 +117,7 @@ function ProjectUpdateCard({
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <label className="block space-y-1.5">
             <span className="text-xs text-muted-foreground">Hours spent (optional)</span>
-            <input
+            <Input
               type="number"
               min={0}
               step={0.5}
@@ -150,7 +141,7 @@ function ProjectUpdateCard({
 
         <label className="block space-y-1.5">
           <span className="text-xs text-muted-foreground">Note (optional)</span>
-          <textarea
+          <Textarea
             rows={2}
             value={note}
             onChange={(e) => setNote(e.target.value)}

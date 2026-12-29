@@ -4,9 +4,9 @@ import {
   Wallet,
   Brain,
   TrendingUp,
-  Zap,
-  type LucideIcon,
-} from "lucide-react";
+  Sunrise,
+  type AppIcon,
+} from "@/components/icons";
 
 export type AreaKey = "health" | "goals" | "finance" | "emotional" | "progress" | "execution";
 
@@ -16,7 +16,7 @@ export type AreaMeta = {
   /** CSS color variable, e.g. "var(--health)" */
   color: string;
   /** Tailwind text color via arbitrary value */
-  icon: LucideIcon;
+  icon: AppIcon;
   blurb: string;
   href: string;
 };
@@ -26,7 +26,7 @@ export const AREAS: Record<AreaKey, AreaMeta> = {
     key: "execution",
     label: "Execution",
     color: "var(--execution)",
-    icon: Zap,
+    icon: Sunrise,
     blurb: "Showing up - reports, rituals, problems solved.",
     href: "/reports/daily",
   },

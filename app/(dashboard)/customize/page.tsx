@@ -1,13 +1,16 @@
 "use client";
 
+import { MotionButton } from "@/components/ui/motion";
+
+import { Textarea } from "@/components/ui/fields";
 import { useState, useEffect } from "react";
 import { useMutation } from "@/lib/report-hooks";
 import { api } from "@/convex/_generated/api";
 import { useConvexUser } from "@/hooks/useConvexUser";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Flame, Telescope, Check } from "lucide-react";
+import { Flame, Telescope, Check } from "@/components/icons";
 import { cn } from "@/lib/utils";
-import { toast } from "sonner";
+import { toast } from "@/components/ui/notifications";
 import { motion, AnimatePresence } from "motion/react";
 import { fadeUp, listVariants, itemVariants } from "@/lib/motion";
 
@@ -110,7 +113,7 @@ function StyleCard({
   onSelect: () => void;
 }) {
   return (
-    <motion.button
+    <MotionButton
       onClick={onSelect}
       whileTap={{ scale: 0.97 }}
       className={cn(
@@ -132,7 +135,7 @@ function StyleCard({
           &ldquo;{option.example}&rdquo;
         </p>
       )}
-    </motion.button>
+    </MotionButton>
   );
 }
 
@@ -210,7 +213,7 @@ export default function CustomizePage() {
       {/* Affirmation style */}
       <motion.section {...fadeUp(0.08)} className="space-y-4">
         <div className="flex items-center gap-2.5">
-          <Flame className="w-5 h-5 text-amber-500" />
+          <Flame className="w-5 h-5 text-neutral-200" />
           <div>
             <h2 className="font-heading text-lg font-semibold">Affirmation Style</h2>
             <p className="text-xs text-muted-foreground">How AI-generated affirmations are written and framed.</p>
@@ -246,7 +249,7 @@ export default function CustomizePage() {
               <label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
                 Your format instructions
               </label>
-              <textarea
+              <Textarea
                 value={affirmCustom}
                 onChange={(e) => { setAffirmCustom(e.target.value); setDirty(true); }}
                 placeholder="e.g. Each affirmation should start with 'I choose...' and be written as a firm decision rather than a statement of current reality. Keep each to one short sentence."
@@ -263,7 +266,7 @@ export default function CustomizePage() {
       {/* Visualization style */}
       <motion.section {...fadeUp(0.14)} className="space-y-4">
         <div className="flex items-center gap-2.5">
-          <Telescope className="w-5 h-5 text-sky-500" />
+          <Telescope className="w-5 h-5 text-primary" />
           <div>
             <h2 className="font-heading text-lg font-semibold">Visualization Style</h2>
             <p className="text-xs text-muted-foreground">The tone and energy of your daily dream scenarios.</p>
@@ -299,7 +302,7 @@ export default function CustomizePage() {
               <label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
                 Your style instructions
               </label>
-              <textarea
+              <Textarea
                 value={vizCustom}
                 onChange={(e) => { setVizCustom(e.target.value); setDirty(true); }}
                 placeholder="e.g. Write each visualization as a 3rd-person observer watching the user succeed. Use past tense as if recounting a memory. Include specific numbers and sensory details."
@@ -316,14 +319,14 @@ export default function CustomizePage() {
         <p className="text-xs text-muted-foreground">
           Applies to new content only.
         </p>
-        <motion.button
+        <MotionButton
           whileTap={{ scale: 0.97 }}
           onClick={handleSave}
           disabled={saving || !dirty}
           className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary text-primary-foreground text-sm font-medium transition-colors hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed"
         >
           {saving ? "Saving…" : "Save preferences"}
-        </motion.button>
+        </MotionButton>
       </div>
     </div>
   );

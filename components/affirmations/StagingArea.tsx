@@ -1,8 +1,11 @@
 "use client";
 
+import { MotionButton } from "@/components/ui/motion";
+
+import { Pressable } from "@/components/ui/button";
 import * as React from "react";
 import { motion, AnimatePresence } from "motion/react";
-import { Sparkles, Check, X } from "lucide-react";
+import { Compass, Check, X } from "@/components/icons";
 
 type StagingItem = {
   id: string;
@@ -34,11 +37,11 @@ export function StagingArea({
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: -8 }}
       transition={{ duration: 0.35, ease }}
-      className="rounded-2xl border border-sky-500/20 bg-sky-500/5 p-4 space-y-3"
+      className="rounded-2xl border border-primary/20 bg-primary/5 p-4 space-y-3"
     >
       <div className="flex items-center justify-between px-1">
         <div className="flex items-center gap-2">
-          <Sparkles className="w-4 h-4 text-sky-500" />
+          <Compass className="w-4 h-4 text-primary" />
           <span className="text-sm font-semibold">
             {allDecided ? "All reviewed" : "AI suggestions"}
           </span>
@@ -62,22 +65,22 @@ export function StagingArea({
             >
               <p className="flex-1 text-sm leading-relaxed">{item.text}</p>
               <div className="shrink-0 flex items-center gap-1.5 mt-0.5">
-                <motion.button
+                <MotionButton
                   whileTap={{ scale: 0.85 }}
                   onClick={() => onDismiss(item.id)}
                   title="Skip"
                   className="w-7 h-7 rounded-full flex items-center justify-center text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
                 >
                   <X className="w-3.5 h-3.5" />
-                </motion.button>
-                <motion.button
+                </MotionButton>
+                <MotionButton
                   whileTap={{ scale: 0.85 }}
                   onClick={() => onAccept(item.id)}
                   title="Keep"
-                  className="w-7 h-7 rounded-full flex items-center justify-center text-muted-foreground hover:text-emerald-500 hover:bg-emerald-500/10 transition-colors"
+                  className="w-7 h-7 rounded-full flex items-center justify-center text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors"
                 >
                   <Check className="w-3.5 h-3.5" />
-                </motion.button>
+                </MotionButton>
               </div>
             </motion.div>
           ))}
@@ -91,12 +94,12 @@ export function StagingArea({
               ? `${accepted} affirmation${accepted === 1 ? "" : "s"} added to your list.`
               : "None kept - generate again to try new ones."}
           </p>
-          <button
+          <Pressable
             onClick={onDone}
-            className="text-xs text-sky-500 hover:text-sky-400 font-medium transition-colors"
+            className="text-xs text-primary hover:text-primary font-medium transition-colors"
           >
             Done
-          </button>
+          </Pressable>
         </div>
       )}
     </motion.div>

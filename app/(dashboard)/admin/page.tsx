@@ -1,5 +1,7 @@
 "use client";
 
+import { Input } from "@/components/ui/fields";
+import { Pressable } from "@/components/ui/button";
 import { useState, useMemo } from "react";
 import { useQuery, useMutation } from "@/lib/report-hooks";
 import { api } from "@/convex/_generated/api";
@@ -7,8 +9,8 @@ import type { Id } from "@/convex/_generated/dataModel";
 import { useConvexUser } from "@/hooks/useConvexUser";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
-import { toast } from "sonner";
-import { ShieldAlert, Search, Users, CreditCard, Crown, UserCheck } from "lucide-react";
+import { toast } from "@/components/ui/notifications";
+import { ShieldAlert, Search, Users, CreditCard, Crown, UserCheck } from "@/components/icons";
 
 // ── Types ─────────────────────────────────────────────────────────────────
 
@@ -34,9 +36,9 @@ function PlanBadge({ plan }: { plan?: Plan }) {
       className={cn(
         "inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold",
         p === "unlimited"
-          ? "bg-violet-100 dark:bg-violet-950/50 text-violet-700 dark:text-violet-300"
+          ? "bg-neutral-900 dark:bg-neutral-950/50 text-neutral-200 dark:text-neutral-200"
           : p === "pro"
-          ? "bg-amber-100 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300"
+          ? "bg-neutral-900 dark:bg-neutral-950/50 text-neutral-200 dark:text-neutral-200"
           : "bg-muted text-muted-foreground"
       )}
     >
@@ -50,7 +52,7 @@ function PlanBadge({ plan }: { plan?: Plan }) {
 function RoleBadge({ role }: { role?: Role }) {
   if (!role || role === "user") return null;
   return (
-    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-100 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300">
+    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-neutral-900 dark:bg-neutral-950/50 text-neutral-300 dark:text-neutral-300">
       <ShieldAlert className="w-3 h-3" />
       Admin
     </span>
@@ -91,7 +93,7 @@ function PlanSelect({
   return (
     <div className="flex items-center gap-1">
       {PLAN_OPTIONS.map((opt) => (
-        <button
+        <Pressable
           key={opt.value}
           disabled={loading}
           onClick={() => handleChange(opt.value)}
@@ -99,15 +101,15 @@ function PlanSelect({
             "px-2 py-1 rounded-lg text-[11px] font-medium transition-colors disabled:opacity-50",
             (current ?? "free") === opt.value
               ? opt.value === "unlimited"
-                ? "bg-violet-100 dark:bg-violet-950/60 text-violet-700 dark:text-violet-300"
+                ? "bg-neutral-900 dark:bg-neutral-950/60 text-neutral-200 dark:text-neutral-200"
                 : opt.value === "pro"
-                ? "bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300"
+                ? "bg-neutral-900 dark:bg-neutral-950/60 text-neutral-200 dark:text-neutral-200"
                 : "bg-muted text-foreground"
               : "text-muted-foreground hover:text-foreground hover:bg-muted"
           )}
         >
           {opt.label}
-        </button>
+        </Pressable>
       ))}
     </div>
   );
@@ -146,19 +148,19 @@ function AdminToggle({
   }
 
   return (
-    <button
+    <Pressable
       onClick={toggle}
       disabled={loading || isSelf}
       title={isSelf ? "Cannot change your own admin status" : isAdmin ? "Remove admin" : "Make admin"}
       className={cn(
         "p-1.5 rounded-lg transition-colors disabled:opacity-40",
         isAdmin
-          ? "bg-rose-100 dark:bg-rose-950/50 text-rose-600 hover:bg-rose-200 dark:hover:bg-rose-900/50"
+          ? "bg-neutral-900 dark:bg-neutral-950/50 text-neutral-300 hover:bg-neutral-900 dark:hover:bg-neutral-900/50"
           : "text-muted-foreground hover:text-foreground hover:bg-muted"
       )}
     >
       <UserCheck className="w-4 h-4" />
-    </button>
+    </Pressable>
   );
 }
 
@@ -250,15 +252,15 @@ export default function AdminPage() {
       {/* Stats */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <StatTile label="Total users" value={stats.total} />
-        <StatTile label="Pro" value={stats.pro} accent="text-amber-600 dark:text-amber-400" />
-        <StatTile label="Unlimited" value={stats.unlimited} accent="text-violet-600 dark:text-violet-400" />
-        <StatTile label="Admins" value={stats.admins} accent="text-rose-600 dark:text-rose-400" />
+        <StatTile label="Pro" value={stats.pro} accent="text-neutral-200 dark:text-neutral-200" />
+        <StatTile label="Unlimited" value={stats.unlimited} accent="text-neutral-200 dark:text-neutral-200" />
+        <StatTile label="Admins" value={stats.admins} accent="text-neutral-300 dark:text-neutral-300" />
       </div>
 
       {/* Search */}
       <div className="relative">
         <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-        <input
+        <Input
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Search by name or email…"

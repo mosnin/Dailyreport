@@ -26,7 +26,7 @@ A daily report and a study log never award mastery. Tracker scores use measured 
 
 ## Run locally
 
-Use Node 24 and Python Playwright for the browser tests. Run `npm ci` once. For local builds, configure the [licensed theme input](scripts/marketing/README.md) in `.env.local` using `REPORTS_THEME_DIR` or `REPORTS_THEME_ORIGIN`. Run `npm run dev` to view the public site. Open `http://localhost:3000` in your browser.
+Use Node 24 and Python Playwright for the browser tests. Run `npm ci` once. For local builds, configure the [licensed theme input](scripts/marketing/README.md) in `.env.local` using `REPORTS_THEME_DIR` or `REPORTS_THEME_ORIGIN`. Supply the [licensed icon release](docs/ui.md#assets-and-components) through `REPORTS_ICON_FILE`. Run `npm run dev` to view the public site. Open `http://localhost:3000` in your browser.
 
 Production uses the [private Vercel storage adapter](docs/private-storage.md). For the Convex development path, start an anonymous Convex server in one shell.
 
@@ -47,7 +47,7 @@ The journal, trackers, study log and their MCP tools work without OpenAI or Appl
 
 ### Add a private test curriculum
 
-Use the matching `educate` checkout beside this project. The Reports client already contains the shared UI. The second checkout supplies the assessment and evidence service. For an existing hosted test deployment see [configuration](docs/release.md#configuration). For a fresh local pair, use Node 24 and Docker Compose. Run these commands from the Reports directory after the local Convex setup.
+Use the matching `educate` checkout beside this project. The Reports client owns the workspace and its learning interface. The second checkout supplies the assessment and evidence service. For an existing hosted test deployment see [configuration](docs/release.md#configuration). For a fresh local pair, use Node 24 and Docker Compose. Run these commands from the Reports directory after the local Convex setup.
 
 ```sh
 npm --prefix ../educate ci
@@ -82,6 +82,6 @@ REPORTS_URL=http://localhost:3000 python tests/browser.py
 
 Better Auth manages sessions. The private adapter stores its account database and changes in encrypted, versioned objects. The alternative Convex deployment hosts sessions in its Better Auth component. The stable Reports profile ID owns the journal, tracker history, subscriptions and scores. The browser stores layout choices and new drafts by profile and date. Session storage holds edits to saved reports. A successful save clears the draft. If someone saves a newer revision, the editor keeps your text available for review. Clear site data after using a shared computer.
 
-The curriculum client is a checked-in snapshot. Edit the upstream browser modules in the sibling `educate` repository, then run `node scripts/sync-university.mjs` and commit the copied modules, licenses and manifest. The Reports server signs short-lived, operation-specific assertions for the learning service. The service receives a pseudonymous subject and the selected operation. The Reports API never forwards browser cookies or the user's journal to Applied IQ.
+The learning content and Orbit utilities are a checked-in snapshot. Run `node scripts/sync-university.mjs` with the matching sibling `educate` checkout to refresh them. The Reports interface and its view model stay local. Run `node scripts/sync-university.mjs --verify` to check the source manifest. The Reports server signs short-lived, operation-specific assertions for the learning service. The service receives a pseudonymous subject and the selected operation. The Reports API never forwards browser cookies or the user's journal to Applied IQ.
 
 Read the [private storage runbook](docs/private-storage.md) before changing the production backend. The [Convex runbook](docs/release.md) applies to deployments still on Convex. [Configure the verification sender](docs/email.md) separately from weekly reminders. The production branch is `main`.

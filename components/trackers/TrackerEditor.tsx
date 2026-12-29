@@ -1,8 +1,11 @@
 "use client";
 
+import { Input, Picker } from "@/components/ui/fields";
+import { Pressable } from "@/components/ui/button";
 import { useState } from "react";
 import {
   TRACKER_COLORS,
+  TRACKER_TONES,
   trackerColor,
   scoreField,
   type TrackerDraft,
@@ -42,9 +45,9 @@ function TryScore({ draft }: { draft: TrackerDraft }) {
         accent={trackerColor(draft.color)}
         onChange={(k, v) => setValues({ ...values, [k]: v })}
       />
-      <button type="button" className="q-link mt-4" onClick={() => setValues({})}>
+      <Pressable type="button" className="q-link mt-4" onClick={() => setValues({})}>
         Clear test values
-      </button>
+      </Pressable>
     </details>
   );
 }
@@ -67,7 +70,7 @@ export function TrackerEditor({ draft, original, change }: Props) {
       <div className="tracker-edit-grid">
         <label>
           Tracker name
-          <input
+          <Input
             placeholder="e.g. Research"
             value={draft.name}
             onChange={(e) => patch({ name: e.target.value })}
@@ -75,17 +78,17 @@ export function TrackerEditor({ draft, original, change }: Props) {
         </label>
         <label>
           Frequency
-          <select
+          <Picker
             value={draft.cadence}
             onChange={(e) => patch({ cadence: e.target.value as TrackerDraft["cadence"] })}
           >
             <option value="daily">Daily</option>
             <option value="weekly">Weekly</option>
-          </select>
+          </Picker>
         </label>
         <label>
-          Color
-          <select
+          Tone
+          <Picker
             className="capitalize"
             style={{ color: trackerColor(draft.color) }}
             value={draft.color}
@@ -93,15 +96,15 @@ export function TrackerEditor({ draft, original, change }: Props) {
           >
             {Object.keys(TRACKER_COLORS).map((c) => (
               <option key={c} value={c}>
-                {c}
+                {TRACKER_TONES[c]}
               </option>
             ))}
-          </select>
+          </Picker>
         </label>
       </div>
       <label>
         Description
-        <input
+        <Input
           value={draft.description ?? ""}
           placeholder="What counts toward this tracker?"
           onChange={(e) => patch({ description: e.target.value })}
@@ -128,7 +131,7 @@ export function TrackerEditor({ draft, original, change }: Props) {
             <div className="tracker-edit-grid">
               <label>
                 Label
-                <input
+                <Input
                   value={f.label}
                   placeholder="e.g. Pages reviewed"
                   onChange={(e) => update({ label: e.target.value })}
@@ -136,7 +139,7 @@ export function TrackerEditor({ draft, original, change }: Props) {
               </label>
               <label>
                 Type
-                <select
+                <Picker
                   disabled={saved}
                   value={f.type}
                   onChange={(e) => edit(i, newField(f.key, e.target.value as TrackerField["type"], f.label))}
@@ -146,12 +149,12 @@ export function TrackerEditor({ draft, original, change }: Props) {
                       {v}
                     </option>
                   ))}
-                </select>
+                </Picker>
               </label>
               {numeric && (
                 <label>
                   Unit
-                  <input
+                  <Input
                     placeholder="e.g. minutes"
                     value={f.unit ?? ""}
                     onChange={(e) => update({ unit: e.target.value })}
@@ -161,7 +164,7 @@ export function TrackerEditor({ draft, original, change }: Props) {
               {f.type !== "text" && (
                 <label>
                   Weight
-                  <input
+                  <Input
                     type="number"
                     step="any"
                     min={0}
@@ -173,7 +176,7 @@ export function TrackerEditor({ draft, original, change }: Props) {
               {scored && (
                 <label>
                   Scoring
-                  <select
+                  <Picker
                     value={
                       f.type === "boolean"
                         ? f.direction === "lower"
@@ -195,13 +198,13 @@ export function TrackerEditor({ draft, original, change }: Props) {
                         {numeric && <option value="target">Exact target</option>}
                       </>
                     )}
-                  </select>
+                  </Picker>
                 </label>
               )}
               {numeric && scored && (
                 <label>
                   Target
-                  <input
+                  <Input
                     type="number"
                     step="any"
                     min="0"
@@ -213,7 +216,7 @@ export function TrackerEditor({ draft, original, change }: Props) {
               {(f.type === "scale" || (numeric && f.direction === "target" && scored)) && (
                 <label>
                   Minimum
-                  <input
+                  <Input
                     type="number"
                     step={f.type === "scale" ? 1 : "any"}
                     placeholder={f.type === "scale" ? "1" : "0"}
@@ -225,7 +228,7 @@ export function TrackerEditor({ draft, original, change }: Props) {
               {(f.type === "scale" || (numeric && scored && f.direction !== "higher")) && (
                 <label>
                   Maximum
-                  <input
+                  <Input
                     type="number"
                     step={f.type === "scale" ? 1 : "any"}
                     placeholder={f.type === "scale" ? "10" : "Auto"}
@@ -240,44 +243,44 @@ export function TrackerEditor({ draft, original, change }: Props) {
                 {scored ? Math.round(normalized.fields[i].weight * 100) + "% of a full entry" : "Note only"}
               </span>
               <div className="flex gap-3">
-                <button
+                <Pressable
                   type="button"
                   disabled={!i}
                   aria-label={"Move field " + (i + 1) + " up"}
                   onClick={() => move(i, -1)}
                 >
                   Up
-                </button>
-                <button
+                </Pressable>
+                <Pressable
                   type="button"
                   disabled={i === draft.fields.length - 1}
                   aria-label={"Move field " + (i + 1) + " down"}
                   onClick={() => move(i, 1)}
                 >
                   Down
-                </button>
+                </Pressable>
                 {!saved && (
-                  <button
+                  <Pressable
                     type="button"
                     onClick={() => patch({ fields: draft.fields.filter((_, k) => k !== i) })}
                   >
                     Remove
-                  </button>
+                  </Pressable>
                 )}
               </div>
             </div>
           </fieldset>
         );
       })}
-      <button
+      <Pressable
         type="button"
         className="q-layout mt-3"
         onClick={() => patch({ fields: [...draft.fields, newField(nextKey(draft.fields))] })}
       >
         Add field
-      </button>
+      </Pressable>
       {issue ? (
-        <p role="status" className="text-sm mt-3 text-amber-200">
+        <p role="status" className="text-sm mt-3 text-neutral-200">
           {issue}
         </p>
       ) : (

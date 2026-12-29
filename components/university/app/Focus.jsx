@@ -1,6 +1,8 @@
 'use client'
+import { Input, Picker } from "@/components/ui/fields";
+import { Pressable } from "@/components/ui/button";
 import { useState, useMemo, useRef } from 'react'
-import { X, ArrowUpRight } from 'lucide-react'
+import { X, ArrowUpRight } from '@/components/icons'
 import { identify, neighborhood } from '../lib/explore/navigation'
 export const emptyLens = { start: '', end: '', hops: 1, isolate: false }
 export function useLens(net, initial) {
@@ -61,7 +63,7 @@ function FindNode({ label, net, skip, onPick }) {
     <div>
       <label>
         {label}
-        <input
+        <Input
           className="field"
           type="search"
           placeholder="Find by name"
@@ -77,10 +79,10 @@ function FindNode({ label, net, skip, onPick }) {
       </label>
       {text &&
         hits.map((n) => (
-          <button className="deskLine" key={n.i} onClick={() => choose(n)}>
+          <Pressable className="deskLine" key={n.i} onClick={() => choose(n)}>
             <span>{n.name}</span>
             <small>{n.type}</small>
-          </button>
+          </Pressable>
         ))}
       {text && !hits.length && <p>No matching nodes in this graph.</p>}
     </div>
@@ -97,16 +99,16 @@ export function FocusPanel({ net, focus, open }) {
       </p>
       {s ? (
         <>
-          <button className="deskLine" onClick={() => open(s.start)}>
+          <Pressable className="deskLine" onClick={() => open(s.start)}>
             <strong>{s.start.name}</strong>
             <ArrowUpRight />
-          </button>
+          </Pressable>
           {s.end ? (
             <>
-              <button className="deskLine" onClick={() => set({ ...lens, end: '' })}>
+              <Pressable className="deskLine" onClick={() => set({ ...lens, end: '' })}>
                 {s.end.name}
                 <X />
-              </button>
+              </Pressable>
               <p role="status">
                 {s.connected
                   ? s.path.length +
@@ -115,19 +117,19 @@ export function FocusPanel({ net, focus, open }) {
                   : 'No path in this graph.'}
               </p>
               {s.path.map(({ a, b, link }, i) => (
-                <button className="deskPath" key={i} onClick={() => open(b)}>
+                <Pressable className="deskPath" key={i} onClick={() => open(b)}>
                   <small>
                     {i + 1} · {link.kind}
                   </small>
                   {a.name} {link.source === a ? '→' : '←'} {b.name}
-                </button>
+                </Pressable>
               ))}
             </>
           ) : (
             <>
               <label>
                 Neighborhood
-                <select
+                <Picker
                   className="field"
                   value={lens.hops}
                   onChange={(e) => set({ ...lens, hops: +e.target.value })}
@@ -137,7 +139,7 @@ export function FocusPanel({ net, focus, open }) {
                       {n} {n === 1 ? 'step' : 'steps'}
                     </option>
                   ))}
-                </select>
+                </Picker>
               </label>
               <FindNode
                 label="Trace a path to"
@@ -148,7 +150,7 @@ export function FocusPanel({ net, focus, open }) {
             </>
           )}
           <label className="deskCheck">
-            <input
+            <Input
               type="checkbox"
               checked={lens.isolate}
               onChange={(e) => set({ ...lens, isolate: e.target.checked }, false)}
@@ -159,8 +161,8 @@ export function FocusPanel({ net, focus, open }) {
             {s.nodes.size} of {net.nodes.length} nodes · {s.edges.size} links
           </p>
           <div className="row spread">
-            <button onClick={() => control.current?.frame()}>Fit selection</button>
-            <button onClick={focus.clear}>Clear focus</button>
+            <Pressable onClick={() => control.current?.frame()}>Fit selection</Pressable>
+            <Pressable onClick={focus.clear}>Clear focus</Pressable>
           </div>
         </>
       ) : (

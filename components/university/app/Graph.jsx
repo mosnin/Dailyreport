@@ -1,11 +1,12 @@
 'use client'
+import { Pressable } from "@/components/ui/button";
 import NodeAvatar from './NodeAvatar'
 import { aggregate, bend, identity, location3, wave, flight } from '../lib/lab/spatial'
 import { band, cameraFor } from '../lib/explore/navigation'
 
 import { cue } from '../lib/lab/cue'
 import { gpuRenderer } from '../lib/lab/gpu'
-import { Play, Square } from 'lucide-react'
+import { Play, Square } from '@/components/icons'
 import { useRef, useEffect, useState } from 'react'
 import { forceSimulation, forceLink, forceCollide, forceX, forceY, forceZ } from 'd3-force-3d'
 import {
@@ -25,7 +26,7 @@ function reducedMotion() {
   }
 }
 const compact = (n) => n.toLocaleString('en-US')
-import { Scan, Minus, Plus, Orbit, Hand, Box, CircleHelp, RotateCcw } from 'lucide-react'
+import { Scan, Minus, Plus, Orbit, Hand, Box, CircleHelp, RotateCcw } from '@/components/icons'
 const anchors = [
   [0.37, 0.41, 38],
   [0.22, 0.22, -54],
@@ -40,7 +41,7 @@ const anchors = [
 ]
 const clamp = (v, l, h) => Math.max(l, Math.min(h, v)),
   dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y)
-function place(net, w, h, opt) {
+export function place(net, w, h, opt) {
   let seed = 2411
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647
   const { nodes, hubs, links, level } = net,
@@ -1028,7 +1029,7 @@ function mount(el, net, opt, pick, zoom, tip, panMode, previous, onSlice, initia
 }
 export function Btn({ title, children, onClick, active, ...attrs }) {
   return (
-    <button
+    <Pressable
       type="button"
       className={'icon' + (active ? ' active' : '')}
       title={title}
@@ -1037,7 +1038,7 @@ export function Btn({ title, children, onClick, active, ...attrs }) {
       {...attrs}
     >
       {children}
-    </button>
+    </Pressable>
   )
 }
 export default function Graph({
@@ -1161,9 +1162,9 @@ export default function Graph({
           <Btn title="Zoom out" onClick={() => act(-1)}>
             <Minus />
           </Btn>
-          <button className="percentage" onClick={() => act(0)} title="Actual size">
+          <Pressable className="percentage" onClick={() => act(0)} title="Actual size">
             {zoom}%
-          </button>
+          </Pressable>
           <Btn title="Zoom in" onClick={() => act(1)}>
             <Plus />
           </Btn>

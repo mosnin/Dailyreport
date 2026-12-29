@@ -129,6 +129,7 @@ export default function HealthAnalyticsPage() {
   const avgMood = avg(rows.map((r) => r.mood));
 
   const chartData = rows.map((r) => ({
+    date: r.date,
     label: new Date(r.date + "T12:00:00").toLocaleDateString("en-US", {
       month: "short",
       day: "numeric",

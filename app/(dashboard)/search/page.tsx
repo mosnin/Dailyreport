@@ -1,10 +1,16 @@
 "use client";
 
+import { MotionForm } from "@/components/ui/motion";
+
+import { Meter } from "@/components/charts/Meter";
+
+import { Input } from "@/components/ui/fields";
+import { Pressable } from "@/components/ui/button";
 import { useState, useRef } from "react";
 import { useAction } from "@/lib/report-hooks";
 import { api } from "@/convex/_generated/api";
 import { useConvexUser } from "@/hooks/useConvexUser";
-import { Search, BookOpen, NotepadText, Loader2 } from "lucide-react";
+import { Search, BookOpen, NotepadText, Loader2 } from "@/components/icons";
 import { motion, AnimatePresence } from "motion/react";
 import { fadeUp } from "@/lib/motion";
 import { cn } from "@/lib/utils";
@@ -124,10 +130,10 @@ export default function SearchPage() {
       </motion.div>
 
       {/* Search bar */}
-      <motion.form {...fadeUp(0.06)} onSubmit={handleSearch}>
+      <MotionForm {...fadeUp(0.06)} onSubmit={handleSearch}>
         <div className="flex items-center gap-3 rounded-2xl border border-border bg-card shadow-sm px-5 py-4">
           <Search className="w-4 h-4 shrink-0 text-muted-foreground/40" />
-          <input
+          <Input
             ref={inputRef}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
@@ -139,8 +145,8 @@ export default function SearchPage() {
           )}
         </div>
         {/* Hidden submit for Enter key */}
-        <button type="submit" className="sr-only">Search</button>
-      </motion.form>
+        <Pressable type="submit" className="sr-only">Search</Pressable>
+      </MotionForm>
 
       {/* Error */}
       {searchError && (
@@ -165,14 +171,14 @@ export default function SearchPage() {
             </p>
             <div className="flex flex-wrap gap-2">
               {SUGGESTED.map((s) => (
-                <button
+                <Pressable
                   key={s}
                   type="button"
                   onClick={() => handleSuggestion(s)}
                   className="rounded-full border border-border/50 px-3 py-1.5 text-sm text-muted-foreground hover:text-foreground hover:border-border transition-colors cursor-pointer"
                 >
                   {s}
-                </button>
+                </Pressable>
               ))}
             </div>
           </motion.div>
@@ -279,12 +285,7 @@ export default function SearchPage() {
 
                   {/* Relevance bar */}
                   <div className="flex items-center gap-2 pt-1">
-                    <div className="h-px flex-1 bg-border/20 rounded-full overflow-hidden">
-                      <div
-                        className="h-full bg-foreground/20 rounded-full transition-all duration-500"
-                        style={{ width: `${barWidth}%` }}
-                      />
-                    </div>
+                    <Meter value={barWidth} label="Relevance" className="flex-1" height={3} />
                     <span className="text-[10px] text-muted-foreground/30 tabular-nums shrink-0">
                       {Math.round(r.score * 100)}%
                     </span>

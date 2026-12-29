@@ -2,6 +2,7 @@
   "compilerOptions": {
     "target": "ES2017",
     "lib": ["dom", "dom.iterable", "esnext"],
+    "types": ["node", "react", "react-dom", "@webgpu/types"],
     "allowJs": true,
     "skipLibCheck": true,
     "strict": true,

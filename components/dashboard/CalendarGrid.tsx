@@ -1,5 +1,8 @@
 "use client";
 
+import { MotionButton } from "@/components/ui/motion";
+
+import { Pressable } from "@/components/ui/button";
 import { useState } from "react";
 import { useQuery } from "@/lib/report-hooks";
 import { api } from "@/convex/_generated/api";
@@ -18,7 +21,7 @@ import {
   isPast,
 } from "date-fns";
 import { cn } from "@/lib/utils";
-import { ChevronLeft, ChevronRight, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, X } from "@/components/icons";
 import { motion, AnimatePresence } from "motion/react";
 import { fadeUp } from "@/lib/motion";
 
@@ -43,12 +46,12 @@ function ReportDetailPanel({
       transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
       className="mt-4 rounded-xl border border-border bg-muted/50 p-4 relative"
     >
-      <button
+      <Pressable
         onClick={onClose}
         className="absolute top-3 right-3 p-1 rounded-lg hover:bg-accent transition-colors"
       >
         <X className="w-3.5 h-3.5" />
-      </button>
+      </Pressable>
       <p className="text-xs font-semibold text-muted-foreground mb-3">
         {format(new Date(date + "T12:00:00"), "EEEE, MMMM d, yyyy")}
       </p>
@@ -183,22 +186,22 @@ export function CalendarGrid({
       <motion.div {...fadeUp(0)} className="flex items-center justify-between mb-4">
         <h3 className="font-semibold text-sm">{format(current, "MMMM yyyy")}</h3>
         <div className="flex gap-1">
-          <motion.button
+          <MotionButton
             whileTap={{ scale: 0.9 }}
             aria-label="Previous month"
             onClick={() => { setCurrent((d) => new Date(d.getFullYear(), d.getMonth() - 1)); if (!isControlled) setInternalSelectedDate(null); }}
             className="p-1.5 rounded-lg hover:bg-accent transition-colors"
           >
             <ChevronLeft className="w-4 h-4" />
-          </motion.button>
-          <motion.button
+          </MotionButton>
+          <MotionButton
             whileTap={{ scale: 0.9 }}
             aria-label="Next month"
             onClick={() => { setCurrent((d) => new Date(d.getFullYear(), d.getMonth() + 1)); if (!isControlled) setInternalSelectedDate(null); }}
             className="p-1.5 rounded-lg hover:bg-accent transition-colors"
           >
             <ChevronRight className="w-4 h-4" />
-          </motion.button>
+          </MotionButton>
         </div>
       </motion.div>
 
@@ -230,10 +233,12 @@ export function CalendarGrid({
             const ritualsAllDone = ritualInfo && ritualInfo.completed === ritualInfo.total && ritualInfo.total > 0;
             const ritualsSomeDone = ritualInfo && ritualInfo.completed > 0 && !ritualsAllDone;
             return (
-              <motion.button
+              <MotionButton
                 key={day.toISOString()}
                 type="button"
                 aria-label={key + " · " + status}
+                aria-current={isToday(day) ? "date" : undefined}
+                aria-description={[weeklyDone && "Weekly review saved", ritualsAllDone ? "All rituals complete" : ritualsSomeDone && "Some rituals complete"].filter(Boolean).join(". ") || undefined}
                 aria-pressed={selectedDate === key}
                 onClick={() => handleDayClick(day)}
                 disabled={!isClickable}
@@ -243,9 +248,9 @@ export function CalendarGrid({
                 className={cn(
                   "relative aspect-square rounded-lg flex items-center justify-center text-xs font-medium transition-colors",
                   status === "outside" && "opacity-20 text-muted-foreground",
-                  status === "submitted" && "bg-green-500/20 text-green-600 dark:text-green-400",
-                  status === "missed" && "bg-red-500/10 text-red-500 dark:text-red-400",
-                  status === "today" && "bg-amber-500/20 text-amber-600 dark:text-amber-400 ring-1 ring-amber-400",
+                  status === "submitted" && "bg-primary text-primary-foreground",
+                  status === "missed" && "bg-white/5 text-neutral-400",
+                  status === "today" && "bg-white/10 text-white ring-1 ring-white/60",
                   status === "future" && "text-muted-foreground",
                   isSelected && "ring-2 ring-primary ring-offset-1",
                   isClickable && "cursor-pointer",
@@ -254,15 +259,15 @@ export function CalendarGrid({
               >
                 {format(day, "d")}
                 {weeklyDone && (
-                  <span className="absolute top-0.5 right-0.5 w-1.5 h-1.5 rounded-full bg-indigo-400" />
+                  <span className="absolute top-0.5 right-0.5 w-1.5 h-1.5 rounded-sm bg-current rotate-45" />
                 )}
                 {ritualsAllDone && (
-                  <span className="absolute bottom-0.5 left-0.5 w-1.5 h-1.5 rounded-full bg-teal-400" />
+                  <span className="absolute bottom-0.5 left-0.5 w-1.5 h-1.5 rounded-full bg-current" />
                 )}
                 {ritualsSomeDone && (
-                  <span className="absolute bottom-0.5 left-0.5 w-1.5 h-1.5 rounded-full bg-teal-400/50" />
+                  <span className="absolute bottom-0.5 left-0.5 w-1.5 h-1.5 rounded-full bg-current/50" />
                 )}
-              </motion.button>
+              </MotionButton>
             );
           })}
         </motion.div>
@@ -270,19 +275,19 @@ export function CalendarGrid({
 
       <div className="flex flex-wrap items-center gap-3 mt-3 pt-3 border-t border-border text-xs text-muted-foreground">
         <span className="flex items-center gap-1">
-          <span className="w-2 h-2 rounded bg-green-500" /> Submitted
+          <span className="w-2 h-2 rounded bg-primary" /> Submitted
         </span>
         <span className="flex items-center gap-1">
-          <span className="w-2 h-2 rounded bg-red-500" /> Missed
+          <span className="w-2 h-2 rounded bg-neutral-600" /> Missed
         </span>
         <span className="flex items-center gap-1">
-          <span className="w-2 h-2 rounded bg-amber-400" /> Today
+          <span className="w-2 h-2 rounded ring-1 ring-white/60" /> Today
         </span>
         <span className="flex items-center gap-1">
-          <span className="w-1.5 h-1.5 rounded-full bg-indigo-400" /> Weekly done
+          <span className="w-1.5 h-1.5 rounded-sm bg-current rotate-45" /> Weekly done
         </span>
         <span className="flex items-center gap-1">
-          <span className="w-1.5 h-1.5 rounded-full bg-teal-400" /> Rituals done
+          <span className="w-1.5 h-1.5 rounded-full bg-current" /> Rituals done
         </span>
       </div>
 

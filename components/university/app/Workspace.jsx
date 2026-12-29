@@ -1,4 +1,6 @@
 'use client'
+import { Input } from "@/components/ui/fields";
+import { Pressable } from "@/components/ui/button";
 import { useMemo, useState, useRef, useEffect, useCallback } from 'react'
 import {
   Network,
@@ -38,13 +40,14 @@ import {
   CalendarRange,
   Library,
   ClipboardList,
-} from 'lucide-react'
+} from '@/components/icons'
 import { sample } from '../lib/examples.mjs'
-import { analyze, replay, states, colors, snapshot } from '../lib/model.mjs'
+import { analyze, replay, empty, states, colors, snapshot } from '../lib/model.mjs'
 import { atlas, defaults, layouts, descriptions } from '../lib/atlas.mjs'
 import { api, apiPath, Modal, date, download } from './shared'
-import { Curricula, Inspector, Tree, Analytics, Ledger, Agents, Mermaid } from './Views'
-import { Account, Create, Edit, Review, Preferences } from './Forms'
+import { Curricula, Reader, PageIndex } from './Library'
+import { Inspector, Analytics, Ledger, Agents, Mermaid } from './Views'
+import { Account, Create, Extend, Assess, Connect, Edit, Review, Preferences } from './Forms'
 import Graph, { Btn } from './Graph'
 import Resizer from './Resizer'
 import { useLens, FocusPanel, emptyLens } from './Focus'
@@ -68,7 +71,7 @@ const layoutIcons = {
 const sections = [
   ['Knowledge graph', Network],
   ['Curricula', Library],
-  ['Analytics', ChartNoAxesCombined],
+  ['Mastery', ChartNoAxesCombined],
   ['Evidence', ShieldCheck],
   ['Agents & CLI', Plug],
 ]
@@ -78,13 +81,28 @@ const headings = {
   create: 'New curriculum',
   review: 'Review evidence',
   profile: 'Learning preferences',
-  edit: 'Edit context',
+  edit: 'Edit page',
+  extend: 'Add to curriculum',
+  assess: 'Record attempt',
+  connect: 'Link pages',
   search: 'Search',
   history: 'Curriculum history',
   guide: 'Graph guide',
   account: 'Your account',
 }
-const sandbox = sample()
+const destinations = ['graph', 'curricula', 'analytics', 'evidence', 'agents']
+const modes = ['graph', 'table', 'pages']
+
+function syncRoute(page, mode, field, topic = '', diagram = false) {
+  const url = new URL(location.href)
+  for (const key of ['field', 'topic', 'layout']) url.searchParams.delete(key)
+  if (field) url.searchParams.set('field', field)
+  if (topic && topic !== field) url.searchParams.set('topic', topic)
+  url.hash = page ? destinations[page] : diagram ? 'mermaid' : modes[mode]
+  if (location.href !== url.href) window.history.pushState(null, '', url)
+  window.dispatchEvent(new Event('rq:section'))
+}
+
 const compact = () => window.innerWidth < 840
 function locationFor(reports, login, path) {
   return (reports ? '' : login || 'https://www.reports.quest') + path
@@ -96,13 +114,14 @@ export default function Workspace({ reports = false, preview = false }) {
   const [offline, failed] = useState(''),
     [ready, setReady] = useState(publicView),
     [user, setUser] = useState(null)
-  const [page, setPage] = useState(0),
+  const [page, setPage] = useState(publicView ? 0 : 1),
     [mode, setMode] = useState(0),
     [outline, setOutline] = useState(0)
   const [field, setField] = useState(''),
+    [topic, setTopic] = useState(''),
     [selected, setSelected] = useState(''),
     [attempt, setAttempt] = useState('')
-  const [panel, setPanel] = useState('filters'),
+  const [panel, setPanel] = useState(''),
     [width, setWidth] = useState(264),
     [detailWidth, setDetailWidth] = useState(400),
     [expanded, setExpanded] = useState(false),
@@ -157,13 +176,16 @@ export default function Workspace({ reports = false, preview = false }) {
   const [camera, setCamera] = useState({ version: 0 })
   const menuRef = useRef(null),
     deepLink = useRef(false)
-  const current = useMemo(() => (user ? replay(user.record.events) : sandbox), [user])
+  // A personal workspace always starts empty. Only explicit preview routes seed an example.
+  const current = useMemo(() => user ? replay(user.record.events) : publicView ? sample() : empty(), [user, publicView])
   const history = user ? user.record.events : current.attempts
   const historical = rev !== null && rev < history.length
   const state = useMemo(() => snapshot(current, user?.record, rev), [current, user, rev])
   const graph = useMemo(() => analyze(state), [state])
   const root = graph.index.get(field),
-    picked = graph.index.get(selected)
+    picked = graph.index.get(selected),
+    reading = graph.index.get(topic) || root,
+    target = picked || reading
   const roots = root ? [root] : graph.fields
   const net = useMemo(() => atlas(graph, state, root, opt), [graph, state, root, opt])
   const focus = useLens(net)
@@ -225,12 +247,12 @@ export default function Workspace({ reports = false, preview = false }) {
       .catch((e) => failed(e.message))
       .finally(() => setReady(true))
     const key = (e) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
-        if (document.querySelector('dialog[open]')) return
+      if (publicView && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        if (document.querySelector('dialog[open], [role=dialog]')) return
         e.preventDefault()
         show('search')
       }
-      if (e.key === 'Escape' && !document.querySelector('dialog[open]')) {
+      if (e.key === 'Escape' && !document.querySelector('dialog[open], [role=dialog]')) {
         if (menuRef.current) {
           popup('')
           return
@@ -239,55 +261,62 @@ export default function Workspace({ reports = false, preview = false }) {
           dismiss()
           return
         }
-        setPanel((old) =>
-          old === 'detail' || old === 'views' || old === 'focus'
-            ? !compact()
-              ? 'filters'
-              : ''
-            : compact()
-              ? ''
-              : old,
-        )
+        setPanel('')
         setSelected('')
       }
     }
     const outside = (e) => {
       if (!e.target.closest('[data-picker]')) popup('')
     }
+    const search = () => show('search')
+    window.addEventListener('rq:find-topic', search)
     window.addEventListener('keydown', key)
     window.addEventListener('pointerdown', outside)
     return () => {
+      window.removeEventListener('rq:find-topic', search)
       window.removeEventListener('keydown', key)
       window.removeEventListener('pointerdown', outside)
     }
-  }, [refresh, dismiss])
+  }, [refresh, dismiss, publicView])
   useEffect(() => {
-    if (!ready || deepLink.current) return
-    deepLink.current = true
-    const params = new URLSearchParams(location.search)
-    const f = params.get('field'),
-      layout = params.get('layout')
-    if (graph.fields.some((n) => n.id === f)) {
-      setField(f)
-      setMode(2)
-    }
-    if (layouts.includes(layout)) {
-      options((old) => ({ ...old, layout }))
-      setMode(0)
-    }
-    const view = location.hash.slice(1)
-    if (view === 'table') setMode(1)
-    if (['pages', 'tree', 'mermaid'].includes(view)) {
-      setMode(2)
+    if (!ready) return
+    function route() {
+      const params = new URLSearchParams(location.search)
+      const view = location.hash.slice(1)
+      const layout = params.get('layout')
+      const target = graph.index.get(params.get('topic')) || graph.index.get(params.get('field'))
+      const path = destinations.indexOf(view)
+      const reading = ['pages', 'tree', 'mermaid'].includes(view) || (!view && target && !layout)
+      setField(target?.path[0] || '')
+      setTopic(reading && target ? target.id : '')
+      setMode(view === 'table' ? 1 : reading ? 2 : 0)
       setOutline(view === 'mermaid' ? 1 : 0)
-    }
-    if (view === 'mastery') options((old) => ({ ...old, tint: 'Mastery' }))
-    const route = ['graph', 'curricula', 'analytics', 'evidence', 'agents'].indexOf(view)
-    if (route > 0) {
-      setPage(route)
+      setPage(path >= 0 ? path : view || target || publicView || layout ? 0 : 1)
+      if (layouts.includes(layout)) options(old => ({ ...old, layout }))
+      if (view === 'mastery') options(old => ({ ...old, tint: 'Mastery' }))
       setPanel('')
+      setSelected('')
+      setAttempt('')
+      popup('')
+      seek(null)
+      setCamera(c => ({ version: c.version + 1 }))
     }
-  }, [ready, graph])
+    if (!deepLink.current) route()
+    deepLink.current = true
+    window.addEventListener('hashchange', route)
+    window.addEventListener('popstate', route)
+    window.addEventListener('rq:navigate', route)
+    return () => {
+      window.removeEventListener('hashchange', route)
+      window.removeEventListener('popstate', route)
+      window.removeEventListener('rq:navigate', route)
+    }
+  }, [ready, graph, publicView])
+  useEffect(() => {
+    if (!ready) return
+    const headline = stageRef.current?.querySelector('.iq-page h1')
+    headline?.focus({ preventScroll: true })
+  }, [ready, topic, field, page, mode])
   useEffect(() => {
     if (!notice) return
     const t = setTimeout(() => tell(''), 5200)
@@ -338,44 +367,57 @@ export default function Workspace({ reports = false, preview = false }) {
     pick(graph.index.get(point.action.node), point.action.attempt || '')
   }
   const patch = (partial) => options((o) => ({ ...o, ...partial }))
-  function scope(id) {
+  function changeField(id) {
     setField(id)
+    setTopic('')
     setSelected('')
     setAttempt('')
     focus.set(emptyLens, false)
     popup('')
     if (id) patch({ status: -1 })
-    setPanel(compact() || page ? '' : 'filters')
-    setCamera((c) => ({ version: c.version + 1 }))
+    setPanel('')
+    setCamera(c => ({ version: c.version + 1 }))
+  }
+  function scope(id) {
+    changeField(id)
+    syncRoute(page, mode, id, '', !!outline && mode === 2)
   }
   function go(p = 0, f = '', v = 0) {
+    const next = v === 1 ? 2 : v === 2 ? 1 : 0
     setPage(p)
-    setMode(v === 1 ? 2 : v === 2 ? 1 : 0)
+    setMode(next)
     setOutline(0)
-    scope(f)
-    setPanel(!p && !compact() ? 'filters' : '')
+    changeField(f)
+    syncRoute(p, next, f)
     close()
     if (p) seek(null)
+  }
+  function read(n) {
+    if (!n) return
+    const id = n.path[0]
+    changeField(id)
+    setTopic(n.id)
+    setPage(0)
+    setMode(2)
+    setOutline(0)
+    close()
+    syncRoute(0, 2, id, n.id)
   }
   function view(v) {
     setPage(0)
     setMode(v)
+    setOutline(0)
     popup('')
     setSelected('')
-    if (compact()) setPanel('')
-    else if (panel === 'detail' || panel === 'focus' || panel === 'views' || page !== 0)
-      setPanel('filters')
+    setPanel('')
+    syncRoute(0, v, field, v === 2 ? topic : '')
   }
   function reset() {
-    scope('')
-    setPanel(compact() ? '' : 'filters')
     options(defaults)
-    if (page) setPage(0)
+    if (mode !== 2 || page) go()
   }
   function navigate(n) {
-    go(0, n.path[0])
-    patch({ depth: Math.max(opt.depth, n.path.length - 1) })
-    pick(n)
+    read(n)
   }
   const create = () => {
     seek(null)
@@ -391,7 +433,7 @@ export default function Workspace({ reports = false, preview = false }) {
     tell(
       data.graph === 'pending'
         ? 'Saved. Graph sync pending. Retry in Analytics.'
-        : 'Saved to signed record',
+        : 'Saved',
     )
     if (name === 'create_curriculum') go(0, data.entry.data.nodes[0].id, 1)
   }
@@ -405,6 +447,7 @@ export default function Workspace({ reports = false, preview = false }) {
     state,
     pick,
     navigate,
+    read,
     go,
     create,
     run,
@@ -436,9 +479,11 @@ export default function Workspace({ reports = false, preview = false }) {
     setPage(0)
     setMode(0)
     setField(v.field)
+    setTopic('')
+    syncRoute(0, 0, v.field)
     focus.set(v.lens || emptyLens, false)
     setSelected('')
-    setPanel(compact() ? '' : 'filters')
+    setPanel('')
     setCamera((c) => ({ version: c.version + 1, initial: v.camera }))
   }
   const toggle = (name) => popup(pop === name ? '' : name)
@@ -448,7 +493,7 @@ export default function Workspace({ reports = false, preview = false }) {
     )
     .slice(0, 60)
   const indexOnly = page === 0
-  const menuTitle = page ? sections[page][0] : 'Applied IQ'
+  const menuTitle = page ? sections[page][0] : root?.title || 'All fields'
   const bottom = () => {
     setSelected('')
     setPanel(compact() || page ? '' : 'filters')
@@ -463,8 +508,10 @@ export default function Workspace({ reports = false, preview = false }) {
     seek(seq === history.length ? null : seq)
     setSelected('')
     setField('')
+    setTopic('')
+    syncRoute(0, 0, '')
     focus.set(emptyLens, false)
-    setPanel(compact() ? '' : 'filters')
+    setPanel('')
     setPage(0)
     setMode(0)
   }
@@ -475,7 +522,7 @@ export default function Workspace({ reports = false, preview = false }) {
         {offline ? (
           <>
             <p>{offline}</p>
-            <button onClick={() => location.reload()}>Try again</button>
+            <Pressable onClick={() => location.reload()}>Try again</Pressable>
             <a href={daily}>Daily report</a>
           </>
         ) : (
@@ -498,151 +545,28 @@ export default function Workspace({ reports = false, preview = false }) {
   const pageRoots = roots.filter((n) => net.visible.has(n.id))
   return (
     <div className="studio university" data-account={reports ? 'reports' : 'independent'}>
-      <header className="mast">
+      <header className={'mast' + (indexOnly ? '' : ' iq-toolbar')}>
         <div className="row headleft" data-picker="">
-          <Btn
-            title="Workspace menu"
-            aria-expanded={pop === 'menu'}
-            onClick={() => toggle('menu')}
-          >
-            {pop === 'menu' ? <X /> : <Menu />}
-          </Btn>
-          <button
-            className="workspace"
-            aria-expanded={pop === 'fields'}
-            aria-label="Select a field"
-            onClick={() => toggle('fields')}
-          >
-            <span>{menuTitle}</span>
-            <ChevronDown />
-          </button>
-          {!user && <span className="demoFlag">Sample</span>}
-          {pop && pop !== 'layouts' && (
+          {indexOnly ? <Pressable className="workspace" aria-expanded={pop === 'fields'}
+            aria-label="Select a field" onClick={() => toggle('fields')}>
+            <span>{menuTitle}</span><ChevronDown />
+          </Pressable> : <h1>{menuTitle}</h1>}
+          {pop === 'fields' && (
             <div className="menuPopup scroll" ref={menuRef}>
-              {pop === 'fields' ? (
-                <>
-                  <small>Field of study</small>
-                  <button
-                    className="line"
-                    onClick={() => {
-                      if (page === 1 || page === 4) go(0)
-                      else scope('')
-                    }}
-                  >
-                    <Network />
-                    All fields
-                  </button>
-                  {graph.fields.map((n) => (
-                    <button
-                      key={n.id}
-                      className="line"
-                      onClick={() => {
-                        if (page === 1 || page === 4) go(0, n.id)
-                        else scope(n.id)
-                      }}
-                    >
-                      <span>{n.title}</span>
-                      <small>
-                        {n.complete} / {n.leaves.length}
-                      </small>
-                    </button>
-                  ))}
-                  <button className="line" onClick={create}>
-                    <Plus />
-                    New curriculum
-                  </button>
-                </>
-              ) : (
-                <>
-                  <small>Applied IQ</small>
-                  {sections.map(([label, Icon], i) => (
-                    <button
-                      key={i}
-                      className="line"
-                      aria-current={i === page ? 'page' : undefined}
-                      onClick={() => go(i, i === 1 ? '' : field)}
-                    >
-                      <Icon />
-                      {label}
-                    </button>
-                  ))}
-                  <button
-                    className="line"
-                    onClick={() => {
-                      go(0, field, 1)
-                      setOutline(1)
-                    }}
-                  >
-                    <Workflow />
-                    Mermaid
-                  </button>
-                  {history.length > 0 && (
-                    <button className="line" onClick={() => show('history')}>
-                      <History />
-                      History
-                    </button>
-                  )}
-                  <hr />
-                  <small>Daily Report</small>
-                  <a className="line" href={daily}>
-                    <NotebookPen />
-                    Daily report
-                  </a>
-                  <a className="line" href={locationFor(reports, login, '/today')}>
-                    <ClipboardList />
-                    Today
-                  </a>
-                  <a className="line" href={locationFor(reports, login, '/trackers')}>
-                    <BookOpen />
-                    Trackers
-                  </a>
-                  {reports && (
-                    <>
-                      <a className="line" href="/reports/education">
-                        <BookOpen />
-                        Study log
-                      </a>
-                      <a className="line" href="/agents">
-                        <Plug />
-                        Agent connections
-                      </a>
-                    </>
-                  )}
-                  <a className="line" href={locationFor(reports, login, '/calendar')}>
-                    <CalendarDays />
-                    Calendar
-                  </a>
-                  <a className="line" href={locationFor(reports, login, '/reports/weekly')}>
-                    <CalendarRange />
-                    Weekly report
-                  </a>
-                  {!user && (
-                    <a className="line" href={locationFor(reports, login, '/explore/report')}>
-                      <FileText />
-                      Sample report
-                    </a>
-                  )}
-                  <hr />
-                  {user && (
-                    <button className="line" onClick={() => show('profile')}>
-                      <Settings2 />
-                      Learning preferences
-                    </button>
-                  )}
-                  <button className="line" onClick={() => show(user ? 'account' : 'login')}>
-                    <UserRound />
-                    {user ? 'Your account' : 'Sign in'}
-                  </button>
-                  {!user && <small>Sample curricula and simulated evidence</small>}
-                </>
-              )}
+              <small>Field of study</small>
+              <Pressable className="line" onClick={() => scope('')}><Network />All fields</Pressable>
+              {graph.fields.map(n => <Pressable key={n.id} className="line" onClick={() => scope(n.id)}>
+                <span>{n.title}</span><small>{n.complete} / {n.leaves.length}</small>
+              </Pressable>)}
+              <Pressable className="line" onClick={create}><Plus />New curriculum</Pressable>
             </div>
           )}
         </div>
+        {indexOnly && (
         <nav aria-label="Curriculum views">
           {tabs.map(([name, Icon], i) => {
             const button = (
-              <button
+              <Pressable
                 key={name}
                 aria-label={name}
                 aria-current={indexOnly && mode === i ? 'page' : undefined}
@@ -651,28 +575,28 @@ export default function Workspace({ reports = false, preview = false }) {
               >
                 <Icon />
                 <span>{name}</span>
-              </button>
+              </Pressable>
             )
             return i ? (
               button
             ) : (
               <div className="viewChoice" data-picker="" key={name}>
                 {button}
-                <button
+                <Pressable
                   title="Graph layouts"
                   aria-label="Graph layouts"
                   aria-expanded={pop === 'layouts'}
                   onClick={() => toggle('layouts')}
                 >
                   <ChevronDown />
-                </button>
+                </Pressable>
                 {pop === 'layouts' && (
                   <div className="layoutList scroll" ref={menuRef}>
                     <small>Graph layout</small>
                     {layouts.map((layout) => {
                       const Graphic = layoutIcons[layout]
                       return (
-                        <button
+                        <Pressable
                           className="line"
                           key={layout}
                           aria-pressed={opt.layout === layout}
@@ -685,7 +609,7 @@ export default function Workspace({ reports = false, preview = false }) {
                           <Graphic />
                           {layout}
                           {opt.layout === layout && <Check />}
-                        </button>
+                        </Pressable>
                       )
                     })}
                   </div>
@@ -693,38 +617,31 @@ export default function Workspace({ reports = false, preview = false }) {
               </div>
             )
           })}
-        </nav>
+        </nav>)}
         <div className="row right">
-          <a className="journal" href={daily} aria-label="Daily report" title="Daily report">
-            <NotebookPen />
-            <span>Daily report</span>
-          </a>
-          {user ? (
-            <Btn title="Your account" onClick={() => show('account')}>
-              <UserRound />
-            </Btn>
-          ) : (
-            <button className="login" onClick={() => show('login')}>
-              Sign in
-            </button>
+          {page === 2 && user && (
+            <Btn title="Refresh" disabled={busy} onClick={() => run(refresh)}><RefreshCw /></Btn>
           )}
-          <Btn title="Search" onClick={() => show('search')}>
-            <Search />
-          </Btn>
-          <Btn title="New curriculum" data-create onClick={create}>
-            <Plus />
-          </Btn>
-          <Btn
-            title="Filters"
-            aria-expanded={panel === 'filters'}
-            active={panel === 'filters'}
-            onClick={() => {
-              setSelected('')
-              setPanel(panel === 'filters' ? '' : 'filters')
-            }}
-          >
-            <SlidersHorizontal />
-          </Btn>
+          {page === 3 && user && (
+            <Btn title="Export record" onClick={() => download('applied-iq.json', user.record)}><Download /></Btn>
+          )}
+          {page === 3 && !user && <small>Simulated evidence</small>}
+          {history.length > 0 && <Btn title="Curriculum history" onClick={() => show('history')}><History /></Btn>}
+          {user && <Btn title="Learning settings" onClick={() => show('account')}><Settings2 /></Btn>}
+          {!noData && <Btn title="Search pages" onClick={() => show('search')}><Search /></Btn>}
+          {indexOnly && !noData && <>
+            {mode === 2 && <Btn title={outline ? 'Read pages' : 'View diagram'} active={!!outline} onClick={() => {
+              setOutline(outline ? 0 : 1)
+              syncRoute(0, 2, field, topic, !outline)
+            }}><Workflow /></Btn>}
+            <Btn title="Filters" aria-expanded={panel === 'filters'} active={panel === 'filters'}
+              onClick={() => showPanel(panel === 'filters' ? '' : 'filters')}>
+              <SlidersHorizontal />
+            </Btn>
+          </>}
+          {page === 1 && !noData && !historical && <Pressable className="primary iq-new" onClick={create} aria-label="New curriculum">
+            <Plus /><span>New curriculum</span>
+          </Pressable>}
         </div>
       </header>
       <main className="surface">
@@ -735,23 +652,23 @@ export default function Workspace({ reports = false, preview = false }) {
           className="stage"
           aria-label={indexOnly ? tabs[mode][0] : menuTitle}
         >
-          {root && (
+          {root && mode !== 2 && (
             <div className="row crumbs">
               <Btn title="All fields" onClick={() => scope('')}>
                 <ArrowLeft />
               </Btn>
-              <button onClick={() => scope('')}>All fields</button>
+              <Pressable onClick={() => scope('')}>All fields</Pressable>
               <ChevronRight />
-              <button onClick={() => pick(root)}>{root.title}</button>
+              <Pressable onClick={() => pick(root)}>{root.title}</Pressable>
               {picked &&
                 picked !== root &&
                 picked.path.includes(root.id) &&
                 picked.path.slice(1).map((id) => (
                   <span key={id}>
                     <ChevronRight />
-                    <button onClick={() => pick(graph.index.get(id))}>
+                    <Pressable onClick={() => pick(graph.index.get(id))}>
                       {graph.index.get(id).title}
-                    </button>
+                    </Pressable>
                   </span>
                 ))}
             </div>
@@ -759,7 +676,7 @@ export default function Workspace({ reports = false, preview = false }) {
           {historical && (
             <div className="row replay">
               Revision {rev} of {history.length} · Read only
-              <input
+              <Input
                 aria-label="Displayed revision"
                 type="range"
                 min="0"
@@ -767,61 +684,34 @@ export default function Workspace({ reports = false, preview = false }) {
                 value={rev}
                 onChange={(e) => historyAt(+e.target.value)}
               />
-              <button onClick={() => historyAt(history.length)}>Return to latest</button>
-            </div>
-          )}
-          {!indexOnly && (
-            <div className="pageTitle">
-              <h1>{menuTitle}</h1>
-              {page === 2 && user && (
-                <button className="outline" disabled={busy} onClick={() => run(refresh)}>
-                  <RefreshCw />
-                  Refresh
-                </button>
-              )}
-              {page === 3 && user && (
-                <button
-                  className="outline"
-                  onClick={() => download('applied-iq.json', user.record)}
-                >
-                  <Download />
-                  Export record
-                </button>
-              )}
-              {page === 3 && !user && <small>Simulated attempts · unsigned</small>}
-              {page === 1 && (
-                <button className="outline" onClick={create}>
-                  <Plus />
-                  New curriculum
-                </button>
-              )}
+              <Pressable onClick={() => historyAt(history.length)}>Return to latest</Pressable>
             </div>
           )}
           {noData && page !== 4 && page !== 3 ? (
-            <div className="intro">
-              <small>{historical ? 'Historical view' : 'Applied IQ'}</small>
-              <h1>{historical ? 'No curriculum at this revision' : 'Start with one field'}</h1>
+            <div className="intro iq-first">
+              <span className="iq-mark"><Library /></span>
+              <h1>{historical ? 'No curriculum at this revision' : 'What do you want to learn?'}</h1>
               <p>
                 {historical
                   ? 'Move forward in history to inspect a later version.'
-                  : 'Outline a system, define the skill each phase tests and keep the work that demonstrates it.'}
+                  : 'Start with a subject, build your own curriculum or import your work. Your notes and evidence stay with each page.'}
               </p>
               {historical ? (
-                <button className="outline" onClick={() => historyAt(history.length)}>
+                <Pressable className="outline" onClick={() => historyAt(history.length)}>
                   Return to latest
-                </button>
+                </Pressable>
               ) : (
                 <>
                   <div className="row">
-                    <button className="primary" onClick={create}>
+                    <Pressable className="primary" onClick={create}>
                       <Plus />
                       New curriculum
-                    </button>
-                    <button className="outline" onClick={() => go(4)}>
+                    </Pressable>
+                    <Pressable className="outline" onClick={() => go(4)}>
                       Connect an agent
-                    </button>
+                    </Pressable>
                   </div>
-                  <a href={reports ? '/explore' : '/sample'}>
+                  <a href={reports ? '/explore#curricula' : '/sample'}>
                     Explore a sample graph <SquareArrowOutUpRight />
                   </a>
                 </>
@@ -850,53 +740,18 @@ export default function Workspace({ reports = false, preview = false }) {
                 ) : (
                   <div className="intro">
                     <h2>No matching objectives</h2>
-                    <button className="outline" onClick={reset}>
+                    <Pressable className="outline" onClick={reset}>
                       Reset filters
-                    </button>
+                    </Pressable>
                   </div>
                 ))}
               {page === 0 && mode === 1 && <Table net={net} graph={graph} pick={pick} />}
-              {page === 0 && mode === 2 && (
-                <>
-                  <div className="row pageTabs">
-                    {['Outline', 'Mermaid', 'Curricula'].map((p, i) => (
-                      <button
-                        key={p}
-                        aria-pressed={i === outline}
-                        onClick={() => setOutline(i)}
-                      >
-                        {p}
-                      </button>
-                    ))}
-                  </div>
-                  {outline === 0 &&
-                    (!pageRoots.length ? (
-                      <div className="intro">
-                        <h2>No matching objectives</h2>
-                        <button className="outline" onClick={reset}>
-                          Reset filters
-                        </button>
-                      </div>
-                    ) : (
-                      <Tree
-                        {...common}
-                        roots={pageRoots}
-                        filter={opt.status < 0 ? null : opt.status}
-                        visible={net.byId}
-                      />
-                    ))}
-                  {outline === 1 &&
-                    (pageRoots.length ? (
-                      <Mermaid {...common} roots={pageRoots} />
-                    ) : (
-                      <button className="outline" onClick={reset}>
-                        Reset filters
-                      </button>
-                    ))}
-                  {outline === 2 && <Curricula {...common} />}
-                </>
-              )}
-              {page === 1 && <Curricula {...common} />}
+              {page === 0 && mode === 2 && (outline === 1
+                ? <Mermaid {...common} roots={pageRoots} />
+                : reading
+                  ? <Reader {...common} key={reading.id} node={reading} visible={net.visible} reset={reset} />
+                  : <PageIndex {...common} visible={net.visible} reset={reset} />)}
+              {page === 1 && <Curricula {...common} roots={graph.fields} />}
               {page === 2 && <Analytics {...common} />}
               {page === 3 && <Ledger {...common} />}
               {page === 4 && <Agents {...common} />}
@@ -905,7 +760,7 @@ export default function Workspace({ reports = false, preview = false }) {
         </section>
         {currentPanel && (
           <>
-            <button
+            <Pressable
               className="shade"
               onClick={detail ? dismiss : () => showPanel('')}
               tabIndex={-1}
@@ -930,35 +785,35 @@ export default function Workspace({ reports = false, preview = false }) {
               )}
               {detail ? (
                 <div className="detailTools">
-                  <button onClick={back}>
+                  <Pressable onClick={back}>
                     <ArrowLeft />{' '}
                     {trail.length ? 'Back' : 'Back to ' + sourceName.toLowerCase()}
-                  </button>
+                  </Pressable>
                   {!smallScreen && (
-                    <button
+                    <Pressable
                       onClick={() => setExpanded(!expanded)}
                       aria-label={expanded ? 'Collapse details' : 'Expand details'}
                       title={expanded ? 'Collapse details' : 'Expand details'}
                     >
                       {expanded ? <Minimize2 /> : <Maximize2 />}
-                    </button>
+                    </Pressable>
                   )}
-                  <button
+                  <Pressable
                     onClick={dismiss}
                     aria-label="Close details"
                     title="Close details (Esc)"
                   >
                     <X />
-                  </button>
+                  </Pressable>
                 </div>
               ) : (
-                <button
+                <Pressable
                   className="mobileClose"
                   aria-label="Close panel"
                   onClick={() => showPanel('')}
                 >
                   <X />
-                </button>
+                </Pressable>
               )}
               {detail && picked ? (
                 <Inspector
@@ -1014,21 +869,24 @@ export default function Workspace({ reports = false, preview = false }) {
             <Account {...common} signup={modal === 'signup'} />
           )}
           {modal === 'create' && <Create {...common} />}
+          {modal === 'extend' && target && <Extend {...common} n={target} />}
+          {modal === 'assess' && target && <Assess {...common} n={target} />}
+          {modal === 'connect' && target && <Connect {...common} n={target} />}
           {modal === 'profile' && <Preferences {...common} state={current} />}
-          {modal === 'review' && picked && <Review {...common} n={picked} />}
-          {modal === 'edit' && picked && <Edit {...common} n={picked} />}
+          {modal === 'review' && target && <Review {...common} n={target} />}
+          {modal === 'edit' && target && <Edit {...common} n={target} />}
           {modal === 'account' && (
             <>
               <p>{user?.email}</p>
-              <button className="line" onClick={() => show('profile')}>
+              <Pressable className="line" onClick={() => show('profile')}>
                 <Settings2 />
                 Learning preferences
-              </button>
-              <button className="line" onClick={() => go(4)}>
+              </Pressable>
+              <Pressable className="line" onClick={() => go(4)}>
                 <Plug />
                 Agents & CLI
-              </button>
-              <button
+              </Pressable>
+              <Pressable
                 className="line"
                 onClick={() =>
                   run(async () => {
@@ -1040,7 +898,7 @@ export default function Workspace({ reports = false, preview = false }) {
               >
                 <RefreshCw />
                 Refresh curriculum
-              </button>
+              </Pressable>
               {reports ? (
                 <>
                   <a className="line" href="/settings">
@@ -1049,15 +907,15 @@ export default function Workspace({ reports = false, preview = false }) {
                   <a className="line" href={daily}>
                     Daily report <SquareArrowOutUpRight />
                   </a>
-                  <button
+                  <Pressable
                     className="line"
                     onClick={() => window.dispatchEvent(new Event('applied-iq:sign-out'))}
                   >
                     Sign out
-                  </button>
+                  </Pressable>
                 </>
               ) : (
-                <button
+                <Pressable
                   className="line"
                   onClick={() =>
                     run(async () => {
@@ -1067,13 +925,13 @@ export default function Workspace({ reports = false, preview = false }) {
                   }
                 >
                   Sign out
-                </button>
+                </Pressable>
               )}
             </>
           )}
           {modal === 'search' && (
             <>
-              <input
+              <Input
                 type="search"
                 autoFocus
                 aria-label="Search curriculum"
@@ -1086,10 +944,10 @@ export default function Workspace({ reports = false, preview = false }) {
               />
               <div className="results">
                 {hits.map((n) => (
-                  <button key={n.id} className="line" onClick={() => navigate(n)}>
+                  <Pressable key={n.id} className="line" onClick={() => navigate(n)}>
                     <span>{n.title}</span>
                     <small>{n.type}</small>
-                  </button>
+                  </Pressable>
                 ))}
                 {!hits.length && <p>No matching subjects</p>}
               </div>
@@ -1104,7 +962,7 @@ export default function Workspace({ reports = false, preview = false }) {
               </p>
               <label>
                 Revision {rev ?? history.length} of {history.length}
-                <input
+                <Input
                   aria-label="History revision"
                   type="range"
                   min="0"
@@ -1121,10 +979,10 @@ export default function Workspace({ reports = false, preview = false }) {
                 </p>
               )}
               <div className="row">
-                <button className="primary" onClick={close}>
+                <Pressable className="primary" onClick={close}>
                   Show graph
-                </button>
-                <button
+                </Pressable>
+                <Pressable
                   className="outline"
                   onClick={() => {
                     historyAt(history.length)
@@ -1132,7 +990,7 @@ export default function Workspace({ reports = false, preview = false }) {
                   }}
                 >
                   Latest
-                </button>
+                </Pressable>
               </div>
             </>
           )}
@@ -1152,7 +1010,7 @@ export default function Workspace({ reports = false, preview = false }) {
               </p>
               <h3>Graph layouts</h3>
               {layouts.map((k) => (
-                <button
+                <Pressable
                   key={k}
                   className="guideLine"
                   onClick={() => {
@@ -1161,7 +1019,7 @@ export default function Workspace({ reports = false, preview = false }) {
                   }}
                 >
                   <b>{k}</b> {descriptions[k]}
-                </button>
+                </Pressable>
               ))}
               <h3>Mastery</h3>
               {states.map((s, i) => (
@@ -1192,7 +1050,7 @@ export default function Workspace({ reports = false, preview = false }) {
         </Modal>
       )}
       {(notice || (error && !modal)) && (
-        <button
+        <Pressable
           role="status"
           className="notice"
           onClick={() => {
@@ -1202,7 +1060,7 @@ export default function Workspace({ reports = false, preview = false }) {
         >
           {error || notice}
           <X />
-        </button>
+        </Pressable>
       )}
     </div>
   )

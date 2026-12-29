@@ -332,6 +332,9 @@ export default defineSchema({
 
   // Education / skill-learning sessions
   educationLogs: defineTable({
+    // Stable node identity, independent of field renames in Applied IQ.
+    topicId: v.optional(v.string()),
+    editedAt: v.optional(v.number()),
     userId: v.id("users"),
     date: v.string(),
     skill: v.string(),
@@ -344,7 +347,8 @@ export default defineSchema({
     createdAt: v.number(),
   })
     .index("by_user", ["userId"])
-    .index("by_user_date", ["userId", "date"]),
+    .index("by_user_date", ["userId", "date"])
+    .index("by_user_topic", ["userId", "topicId"]),
 
   // Skills to learn + fears to overcome
   growthItems: defineTable({

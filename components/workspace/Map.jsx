@@ -1,4 +1,5 @@
 "use client";
+import { Pressable } from "@/components/ui/button";
 import { useMemo, useState } from "react";
 import Graph from "../university/app/Graph";
 import { defaults } from "../university/lib/atlas.mjs";
@@ -50,10 +51,10 @@ export function MapPlot({ items, choose }) {
     <div className="map-plot university">
       <Graph net={net} opt={opt} onPick={(action) => choose(action.open)} help={() => setHelp(!help)} />
       {help && (
-        <button className="reportGraphHelp" onClick={() => setHelp(false)}>
+        <Pressable className="reportGraphHelp" onClick={() => setHelp(false)}>
           Select an item to review it. Small points show observations from the last seven days. Drag to
           rotate, Shift-drag to pan. Click to dismiss.
-        </button>
+        </Pressable>
       )}
     </div>
   );

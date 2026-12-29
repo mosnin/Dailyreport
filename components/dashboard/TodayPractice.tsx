@@ -1,8 +1,10 @@
 "use client";
 
+import { Meter } from "@/components/charts/Meter";
+
 import type { Id } from "@/convex/_generated/dataModel";
 import Link from "next/link";
-import { NotepadText, Flame, Telescope, CheckCircle2, ChevronRight } from "lucide-react";
+import { NotepadText, Flame, Telescope, CheckCircle2, ChevronRight } from "@/components/icons";
 import { cn } from "@/lib/utils";
 import { useTodayStatus } from "@/hooks/useTodayStatus";
 import { motion } from "motion/react";
@@ -19,7 +21,6 @@ function PracticeCard({
   subtext,
   progress,
   done,
-  barColor,
 }: {
   href: string;
   icon: React.ComponentType<{ className?: string }>;
@@ -29,7 +30,6 @@ function PracticeCard({
   subtext: string;
   progress: number;
   done: boolean;
-  barColor: string;
 }) {
   return (
     <motion.div variants={itemVariants} whileTap={{ scale: 0.98 }}>
@@ -38,7 +38,7 @@ function PracticeCard({
         className={cn(
           "group rounded-2xl border p-4 flex flex-col gap-3 transition-colors hover:bg-accent/40",
           done
-            ? "border-emerald-200 dark:border-emerald-800/40 bg-emerald-50/30 dark:bg-emerald-950/10"
+            ? "border-primary dark:border-neutral-500/40 bg-neutral-900/30 dark:bg-neutral-950/10"
             : "border-border bg-card"
         )}
       >
@@ -50,7 +50,7 @@ function PracticeCard({
             </span>
           </div>
           {done ? (
-            <CheckCircle2 className="w-4 h-4 text-emerald-500" />
+            <CheckCircle2 className="w-4 h-4 text-primary" />
           ) : (
             <ChevronRight className="w-4 h-4 text-muted-foreground/40 group-hover:text-muted-foreground transition-colors" />
           )}
@@ -63,15 +63,7 @@ function PracticeCard({
           <div className="text-xs text-muted-foreground">{subtext}</div>
         </div>
 
-        <div className="h-1.5 rounded-full bg-muted overflow-hidden">
-          <div
-            className={cn(
-              "h-full rounded-full transition-all duration-700",
-              done ? "bg-emerald-400" : barColor
-            )}
-            style={{ width: `${Math.min(progress * 100, 100)}%` }}
-          />
-        </div>
+        <Meter value={progress * 100} label={label} />
       </Link>
     </motion.div>
   );
@@ -100,35 +92,32 @@ export function TodayPractice({ userId }: { userId: Id<"users"> }) {
         <PracticeCard
           href="/reports/daily"
           icon={NotepadText}
-          iconColor="text-emerald-500"
+          iconColor="text-primary"
           label="Daily Report"
           value={reportDone ? "Done" : "Today"}
           subtext={reportDone ? "Submitted" : "Not submitted yet"}
           progress={reportDone ? 1 : 0}
           done={reportDone}
-          barColor="bg-emerald-400"
         />
         <PracticeCard
           href="/affirmations"
           icon={Flame}
-          iconColor="text-amber-500"
+          iconColor="text-neutral-200"
           label="Affirmations"
           value={`${rounds}/${AFFIRMATION_GOAL}`}
           subtext={affirmDone ? "Goal met" : "rounds today"}
           progress={rounds / AFFIRMATION_GOAL}
           done={affirmDone}
-          barColor="bg-amber-400"
         />
         <PracticeCard
           href="/dreams"
           icon={Telescope}
-          iconColor="text-sky-500"
+          iconColor="text-primary"
           label="Visualizations"
           value={`${vizCompleted}/${vizTotal}`}
           subtext={vizDone ? "All complete" : "done today"}
           progress={vizTotal > 0 ? vizCompleted / vizTotal : 0}
           done={vizDone}
-          barColor="bg-sky-400"
         />
       </motion.div>
     </div>

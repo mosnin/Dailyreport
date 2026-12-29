@@ -1,331 +1,208 @@
 "use client";
 
-import { useState } from "react";
-import { useQuery, useMutation } from "@/lib/report-hooks";
+import { useMemo, useState } from "react";
+import Link from "next/link";
+import { format, subDays } from "date-fns";
+import type { Doc } from "@/convex/_generated/dataModel";
 import { api } from "@/convex/_generated/api";
-import type { Id } from "@/convex/_generated/dataModel";
 import { useConvexUser } from "@/hooks/useConvexUser";
-import { todayString, cn, formatDateLabel } from "@/lib/utils";
-import { toast } from "sonner";
-
+import { useQuery, useMutation } from "@/lib/report-hooks";
+import { formatDateLabel, todayString } from "@/lib/utils";
+import { PageHeader } from "@/components/bento/PageHeader";
 import { BentoCard } from "@/components/bento/BentoCard";
 import { ScoreRing } from "@/components/bento/ScoreRing";
-import { PageHeader } from "@/components/bento/PageHeader";
 import { AreaTrend } from "@/components/charts/Charts";
+import { Input, Textarea, Form } from "@/components/ui/fields";
+import { Button, Pressable } from "@/components/ui/button";
+import { Dialog, DialogTitle, DialogContent, DialogDescription } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Button } from "@/components/ui/button";
+import { toast } from "@/components/ui/notifications";
+import { ArrowUpRight, BookOpen, Clock, Library, Search, Trash2 } from "@/components/icons";
+import { ReadingText } from "@/components/university/app/Notebook";
 
-const ACCENT = "var(--progress)";
+type Session = Doc<"educationLogs">;
 
-function fmtDuration(mins: number): string {
-  const h = Math.floor(mins / 60);
-  const m = mins % 60;
-  if (h <= 0) return `${m}m`;
-  if (m === 0) return `${h}h`;
-  return `${h}h ${m}m`;
+function duration(mins: number) {
+  if (mins < 60) return mins + "m";
+  const rest = mins % 60;
+  return Math.floor(mins / 60) + "h" + (rest ? " " + rest + "m" : "");
 }
 
-export default function EducationReportPage() {
-  const { convexUserId } = useConvexUser();
-
-  const todaySessions = useQuery(
-    api.education.getForDate,
-    convexUserId ? { userId: convexUserId, date: todayString() } : "skip"
-  ) as any[] | undefined;
-
-  const recent = useQuery(
-    api.education.getRecent,
-    convexUserId ? { userId: convexUserId, days: 30 } : "skip"
-  ) as any[] | undefined;
-
-  const skillSummary = useQuery(
-    api.education.getSkillSummary,
-    convexUserId ? { userId: convexUserId } : "skip"
-  ) as any[] | undefined;
-
-  const logSession = useMutation(api.education.log);
-  const removeSession = useMutation(api.education.remove);
-
-  const [skill, setSkill] = useState("");
-  const [minutes, setMinutes] = useState("");
-  const [mastery, setMastery] = useState("");
-  const [whatLearned, setWhatLearned] = useState("");
-  const [notes, setNotes] = useState("");
-  const [submitting, setSubmitting] = useState(false);
-
-  const loading = !convexUserId || todaySessions === undefined;
-
-  async function handleSubmit() {
-    if (!convexUserId) return;
-    if (!skill.trim() || !minutes.trim()) {
-      toast.error("Add a skill and minutes to log a session.");
-      return;
-    }
-    const min = Number(minutes);
-    if (!Number.isFinite(min) || min <= 0) {
-      toast.error("Minutes must be a positive number.");
-      return;
-    }
-    setSubmitting(true);
-    try {
-      await logSession({
-        userId: convexUserId,
-        date: todayString(),
-        skill: skill.trim(),
-        minutes: min,
-        whatLearned: whatLearned.trim() || undefined,
-        mastery: mastery.trim() ? Number(mastery) : undefined,
-        notes: notes.trim() || undefined,
-      });
-      setSkill("");
-      setMinutes("");
-      setMastery("");
-      setWhatLearned("");
-      setNotes("");
-      toast.success("Session logged.");
-    } catch {
-      toast.error("Could not log session.");
-    } finally {
-      setSubmitting(false);
-    }
-  }
-
-  async function handleRemove(id: Id<"educationLogs">) {
-    try {
-      await removeSession({ id });
-      toast.success("Session removed.");
-    } catch {
-      toast.error("Could not remove session.");
-    }
-  }
-
-  // Minutes-per-day trend over last 30 days (ASC).
-  const trend = (() => {
-    if (!recent || recent.length === 0) return [] as { label: string; minutes: number }[];
-    const map = new Map<string, number>();
-    for (const s of recent) {
-      map.set(s.date, (map.get(s.date) ?? 0) + (s.minutes ?? 0));
-    }
-    return Array.from(map.entries())
-      .sort((a, b) => (a[0] < b[0] ? -1 : 1))
-      .map(([date, mins]) => ({
-        label: formatDateLabel(date).replace(/, \d{4}$/, ""),
-        minutes: mins,
-      }));
-  })();
-  const trendMax = trend.reduce((m, d) => Math.max(m, d.minutes), 0);
-
-  const inputCls =
-    "w-full bg-background border border-border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring";
-  const eyebrowCls =
-    "text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground/60";
-
-  if (loading) {
-    return (
-      <div className="space-y-4 pb-6">
-        <PageHeader
-          eyebrow="Daily report"
-          title="Study log"
-        action={<a className="q-action" href="/learn">Open Learn</a>}
-        />
-        <Skeleton className="h-64 rounded-3xl" />
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-          {Array.from({ length: 4 }).map((_, i) => (
-            <Skeleton key={i} className="h-40 rounded-3xl" />
-          ))}
-        </div>
+function EntryForm({ onSave, busy }: {
+  onSave: (data: FormData) => Promise<boolean>;
+  busy: boolean;
+}) {
+  const [rating, setRating] = useState("");
+  return (
+    <Form className="rq-entry grid gap-4" onSubmit={async e => {
+      e.preventDefault();
+      const form = e.currentTarget;
+      if (await onSave(new FormData(form))) {
+        form.reset();
+        setRating("");
+      }
+    }}>
+      <h2 className="rq-h2">Log a study session</h2>
+      <div className="grid grid-cols-[minmax(0,1fr)_96px] gap-3">
+        <label>Subject or skill<Input name="skill" required maxLength={160} placeholder="e.g. Spanish" /></label>
+        <label>Minutes<Input name="minutes" type="number" inputMode="numeric" step={1} min={1} max={1440} required placeholder="30" /></label>
       </div>
-    );
+      <label>What did you learn?
+        <Textarea name="what" maxLength={6000} rows={3} placeholder="Write a short explanation or a question to revisit." />
+      </label>
+      <details>
+        <summary className="cursor-pointer text-sm">Source and self-assessment</summary>
+        <label className="mt-3">Notes or source<Textarea name="notes" rows={2} maxLength={2000} /></label>
+        <div className="mt-3 flex items-center justify-between gap-2">
+          <label htmlFor="self-rating">How well do you know this?</label>
+          {rating !== "" && <Pressable onClick={() => setRating("")} type="button" className="text-xs">Clear {rating}%</Pressable>}
+        </div>
+        <Input id="self-rating" type="range" min={0} max={100} step={5} value={rating || "0"}
+          onChange={e => setRating(e.target.value)} className="w-full" />
+        <Input type="hidden" name="mastery" value={rating} />
+      </details>
+      <Button disabled={busy} type="submit" className="justify-self-end">{busy ? "Saving…" : "Save session"}</Button>
+    </Form>
+  );
+}
+
+export default function StudyLog() {
+  const { convexUserId } = useConvexUser();
+  const args = convexUserId ? { userId:convexUserId } : null;
+  const sessions = useQuery(api.education.getRecent, args ? { ...args, days:365 } : "skip");
+  const summary = useQuery(api.education.getSkillSummary, args || "skip");
+  const log = useMutation(api.education.log);
+  const remove = useMutation(api.education.remove);
+  const [busy, setBusy] = useState(false);
+  const [deleting, confirm] = useState<Session | null>(null);
+  const [query, setQuery] = useState("");
+  const [limit, setLimit] = useState(8);
+  const [expanded, showAll] = useState(false);
+  const today = todayString();
+  const { trend, filtered, minutes, days } = useMemo(() => {
+    const first = format(subDays(new Date(today + "T12:00:00"), 29), "yyyy-MM-dd");
+    const totals = new Map<string, number>();
+    const term = query.toLocaleLowerCase().trim();
+    const filtered: Session[] = [];
+    for (const item of sessions || []) {
+      if (item.date >= first && item.date <= today) totals.set(item.date, (totals.get(item.date) ?? 0) + item.minutes);
+      if ([item.skill,item.notes,item.whatLearned].join(" ").toLocaleLowerCase().includes(term)) filtered.push(item);
+    }
+    filtered.sort((a,b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt);
+    const trend = Array.from({ length:30 }, (_,i) => {
+      const date = format(subDays(new Date(today + "T12:00:00"), 29 - i), "yyyy-MM-dd");
+      return { date, minutes: totals.get(date) || 0 };
+    });
+    return { trend, filtered, days:totals.size, minutes:trend.reduce((sum,day) => sum + day.minutes,0) };
+  }, [sessions,query,today]);
+
+  async function save(form: FormData) {
+    if (!convexUserId || busy) return false;
+    const field = (key: string) => String(form.get(key) || "").trim();
+    if (!field("skill")) {
+      toast.error("Add a subject or skill to save your session.");
+      return false;
+    }
+    setBusy(true);
+    try {
+      await log({ userId:convexUserId, date:today, skill:field("skill"), minutes:Number(field("minutes")),
+        whatLearned:field("what") || undefined, mastery:field("mastery") ? Number(field("mastery")) : undefined,
+        notes:field("notes") || undefined });
+      setQuery("");
+      setLimit(8);
+      toast.success("Session saved.");
+      return true;
+    } catch {
+      toast.error("Couldn’t save the session. Your text is still here.");
+      return false;
+    } finally { setBusy(false); }
+  }
+  async function removeEntry() {
+    if (!deleting || busy) return;
+    setBusy(true);
+    try {
+      await remove({ id:deleting._id });
+      confirm(null);
+      toast.success("Session removed.");
+    } catch { toast.error("Couldn’t remove the session. Try again."); }
+    finally { setBusy(false); }
   }
 
   return (
-    <div className="space-y-4 pb-6">
-      <PageHeader
-        eyebrow="Daily report"
-        title="Study log"
-        action={<a className="q-action" href="/learn">Open Learn</a>}
-      />
-
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 sm:gap-4">
-        {/* Log a session */}
-        <BentoCard className="lg:col-span-2">
-          <p className={cn(eyebrowCls, "mb-3")}>Log a session</p>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div className="sm:col-span-2">
-              <label className="text-xs text-muted-foreground mb-1 block">Skill</label>
-              <input
-                className={inputCls}
-                placeholder="e.g. Spanish, React, Piano"
-                value={skill}
-                onChange={(e) => setSkill(e.target.value)}
-              />
-            </div>
-            <div>
-              <label className="text-xs text-muted-foreground mb-1 block">Minutes</label>
-              <input
-                type="number"
-                min={1}
-                className={inputCls}
-                placeholder="30"
-                value={minutes}
-                onChange={(e) => setMinutes(e.target.value)}
-              />
-            </div>
-          </div>
-
-          <div className="mt-3">
-            <div className="flex items-center justify-between mb-1">
-              <label className="text-xs text-muted-foreground">Mastery</label>
-              <span className="text-xs font-semibold numeral" style={{ color: ACCENT }}>
-                {mastery.trim() ? `${Math.max(0, Math.min(100, Number(mastery)))}%` : "-"}
-              </span>
-            </div>
-            <input
-              type="range"
-              min={0}
-              max={100}
-              step={5}
-              value={mastery.trim() ? Number(mastery) : 0}
-              onChange={(e) => setMastery(e.target.value)}
-              className="w-full accent-sky-400"
-              style={{ accentColor: ACCENT }}
-            />
-          </div>
-
-          <div className="mt-3">
-            <label className="text-xs text-muted-foreground mb-1 block">What you learned</label>
-            <textarea
-              className={cn(inputCls, "min-h-[72px] resize-y")}
-              placeholder="Key takeaways from this session…"
-              value={whatLearned}
-              onChange={(e) => setWhatLearned(e.target.value)}
-            />
-          </div>
-
-          <div className="mt-3">
-            <label className="text-xs text-muted-foreground mb-1 block">Notes (optional)</label>
-            <textarea
-              className={cn(inputCls, "min-h-[56px] resize-y")}
-              placeholder="Anything else worth remembering…"
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-            />
-          </div>
-
-          <div className="mt-4 flex justify-end">
-            <Button onClick={handleSubmit} disabled={submitting}>
-              {submitting ? "Adding…" : "Add session"}
-            </Button>
-          </div>
-        </BentoCard>
-
-        {/* Today */}
+    <div className="rq-study flex flex-col gap-5">
+      <PageHeader title="Study log" action={<Link className="rq-text-link" href="/learn"><Library />Curricula<ArrowUpRight /></Link>} />
+      <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
+        <BentoCard><EntryForm onSave={save} busy={busy || !convexUserId} /></BentoCard>
         <BentoCard>
-          <div className="flex items-center justify-between mb-3">
-            <p className={eyebrowCls}>Today</p>
-            <span className="text-xs text-muted-foreground numeral">
-              {(todaySessions ?? []).length} · {fmtDuration(
-                (todaySessions ?? []).reduce((s: number, x: any) => s + (x.minutes ?? 0), 0)
-              )}
-            </span>
+          <div className="flex flex-col h-full">
+            <h2 className="rq-h2 mb-4">Last 30 days</h2>
+            {!sessions ? <Skeleton className="h-40" /> : <>
+              <div className="flex gap-6 items-end mb-4">
+                <div><strong className="rq-figure">{duration(minutes)}</strong><p>Study time</p></div>
+                <div><strong className="rq-figure">{days}</strong><p>{days === 1 ? "Day" : "Days"} studied</p></div>
+                <div><strong className="rq-figure">{duration(trend[29].minutes)}</strong><p>Today</p></div>
+              </div>
+              {minutes > 0 ? <AreaTrend data={trend} dataKey="minutes" name="Study time" suffix="m"
+                title="Study minutes per day" height={192} domain={[0, Math.max(10,...trend.map(t => t.minutes))]} /> :
+                <div className="rq-quiet-pane">
+                  <BookOpen size={26} /><p>Notes you add in Applied IQ count toward your study time here.</p>
+                  <Link className="rq-text-link" href="/learn">Open Applied IQ<ArrowUpRight /></Link>
+                </div>}
+            </>}
           </div>
-
-          {(todaySessions ?? []).length === 0 ? (
-            <div className="flex flex-col items-center justify-center text-center py-8 text-muted-foreground">
-              <p className="text-sm">No sessions yet today.</p>
-              <p className="text-xs text-muted-foreground/70 mt-1">
-                No study sessions yet.
-              </p>
-            </div>
-          ) : (
-            <ul className="space-y-2">
-              {(todaySessions ?? []).map((s: any) => (
-                <li
-                  key={s._id}
-                  className="flex items-center justify-between gap-2 rounded-xl border border-border bg-background/40 px-3 py-2"
-                >
-                  <div className="min-w-0">
-                    <p className="text-sm font-medium truncate">{s.skill}</p>
-                    <p className="text-xs text-muted-foreground numeral">
-                      {fmtDuration(s.minutes ?? 0)}
-                      {typeof s.mastery === "number" ? ` · ${s.mastery}% mastery` : ""}
-                    </p>
-                  </div>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => handleRemove(s._id)}
-                    aria-label="Remove session"
-                    className="text-xs text-muted-foreground"
-                  >
-                    Remove
-                  </Button>
-                </li>
-              ))}
-            </ul>
-          )}
         </BentoCard>
       </div>
-
-      {/* Per-skill summary */}
-      <div>
-        <p className={cn(eyebrowCls, "mb-2")}>Skills</p>
-        {skillSummary === undefined ? (
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-            {Array.from({ length: 4 }).map((_, i) => (
-              <Skeleton key={i} className="h-40 rounded-3xl" />
-            ))}
+      {!!sessions?.length && <BentoCard>
+        <div className="rq-section-head">
+          <h2 className="rq-h2">Sessions and notes</h2>
+          <label className="rq-find"><Search /><Input type="search" aria-label="Search sessions from the last year"
+            placeholder="Search the past year" value={query} onChange={e => { setQuery(e.target.value); setLimit(8); }} /></label>
+        </div>
+        {filtered.slice(0, limit).map(item => <article className="rq-study-entry" key={item._id}>
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              {item.topicId ? <Link href={"/learn?topic=" + encodeURIComponent(item.topicId) + "#pages"} className="rq-text-link">
+                {item.skill}<ArrowUpRight /></Link> : <strong>{item.skill}</strong>}
+              <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground mt-1">
+                {item.date === today ? "Today" : formatDateLabel(item.date)}<Clock size={14} />{duration(item.minutes)}
+                {item.mastery != null && <span>· Self-assessment {item.mastery}%</span>}
+              </div>
+            </div>
+            <Pressable className="rq-icon" title="Remove session" aria-label={"Remove session for " + item.skill} onClick={() => confirm(item)}><Trash2 /></Pressable>
           </div>
-        ) : skillSummary.length === 0 ? (
-          <BentoCard>
-            <p className="text-sm text-muted-foreground">
-              No skills logged yet.
-            </p>
-          </BentoCard>
-        ) : (
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-            {skillSummary.map((row: any, i: number) => {
-              const mastery = typeof row.mastery === "number" ? row.mastery : 0;
-              return (
-                <BentoCard key={row.skill} delay={i * 0.04}>
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <p className="text-sm font-semibold truncate">{row.skill}</p>
-                      <p className="text-xs text-muted-foreground numeral mt-0.5">
-                        {fmtDuration(row.totalMinutes ?? 0)}
-                      </p>
-                    </div>
-                    <ScoreRing value={mastery} color={ACCENT} size={52} stroke={6}>
-                      <span className="text-xs font-bold numeral">{mastery}</span>
-                    </ScoreRing>
-                  </div>
-                  <div className="mt-3 flex items-center justify-between text-xs text-muted-foreground numeral">
-                    <span>{row.sessions ?? 0} sessions</span>
-                    {row.lastDate && (
-                      <span>{formatDateLabel(row.lastDate).replace(/, \d{4}$/, "")}</span>
-                    )}
-                  </div>
-                </BentoCard>
-              );
-            })}
+          {item.whatLearned && <ReadingText text={item.whatLearned} />}
+          {item.notes && <div className="mt-2 text-xs text-muted-foreground"><ReadingText text={item.notes} /></div>}
+        </article>)}
+        {!filtered.length && <p className="mt-5 text-muted-foreground">No sessions match your search.</p>}
+        {filtered.length > limit && <Button variant="secondary" onClick={() => setLimit(limit + 12)}>Show older sessions</Button>}
+      </BentoCard>}
+      {!!summary?.length && <BentoCard>
+        <div className="rq-section-head">
+          <h2 className="rq-h2">Time by subject</h2>
+          {summary.length > 6 && <Pressable className="rq-text-link" onClick={() => showAll(!expanded)}>{expanded ? "Show less" : "All subjects"}</Pressable>}
+        </div>
+        {summary.slice(0, expanded ? summary.length : 6).map(row => <div className="rq-subject" key={row.skill}>
+          <span className="min-w-0 flex-1">{row.skill}</span>
+          <small>{row.sessions} {row.sessions === 1 ? "session" : "sessions"}</small>
+          <strong>{duration(row.totalMinutes)}</strong>
+          {row.rated && <ScoreRing value={row.mastery} size={42} stroke={3} label="Best self-assessment">
+            <span className="text-xs">{row.mastery}</span>
+          </ScoreRing>}
+        </div>)}
+      </BentoCard>}
+      <Dialog open={!!deleting} onOpenChange={open => { if (!open && !busy) confirm(null); }}>
+        <DialogContent>
+          <DialogTitle className="rq-h2">Remove this study session?</DialogTitle>
+          <DialogDescription className="text-sm text-muted-foreground">
+            This deletes {duration(deleting?.minutes || 0)} of study time and any notes for {deleting?.skill}
+            {deleting?.topicId ? " from the study log and Applied IQ" : ""}. This can’t be undone.
+          </DialogDescription>
+          <div className="flex gap-3 justify-end">
+            <Button variant="secondary" disabled={busy} onClick={() => confirm(null)}>Cancel</Button>
+            <Button disabled={busy} onClick={removeEntry}>{busy ? "Removing…" : "Remove session"}</Button>
           </div>
-        )}
-      </div>
-
-      {/* Minutes-per-day trend */}
-      {trend.length >= 2 && (
-        <BentoCard>
-          <p className={cn(eyebrowCls, "mb-3")}>Minutes per day · last 30 days</p>
-          <AreaTrend
-            data={trend}
-            dataKey="minutes"
-            name="Minutes"
-            color={ACCENT}
-            domain={[0, Math.max(trendMax, 10)]}
-            suffix="m"
-          />
-        </BentoCard>
-      )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

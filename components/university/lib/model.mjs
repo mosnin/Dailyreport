@@ -1,5 +1,5 @@
 export const states = ['Unassessed', 'Partial', 'Covered', 'Mastered', 'Demonstrated mastery']
-export const colors = ['#818187', '#e5bd82', '#98bdf0', '#b3a4e3', '#8bcdba']
+export const colors = ['#737471', '#999b96', '#bbbbba', '#dde2cf', '#f9ffe5']
 export const methods = [
   'Systems map',
   'First principles',

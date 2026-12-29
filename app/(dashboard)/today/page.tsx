@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { Pressable } from "@/components/ui/button";
+import { useState } from "react";
 import { useQuery, useMutation, useAction } from "@/lib/report-hooks";
 import { api } from "@/convex/_generated/api";
 import { useConvexUser } from "@/hooks/useConvexUser";
@@ -12,9 +13,8 @@ import { BentoCard } from "@/components/bento/BentoCard";
 import { Workspace, type Item } from "@/components/workspace/Workspace";
 import { useLearningFields } from "@/hooks/useLearningFields";
 import { learningItems } from "@/components/workspace/learning";
-import { TrackerCreator } from "@/components/trackers/TrackerCreator";
 import { trackerColor } from "@/lib/trackers";
-import { toast } from "sonner";
+import { toast } from "@/components/ui/notifications";
 import Link from "next/link";
 
 export default function TodayPage() {
@@ -31,7 +31,7 @@ export default function TodayPage() {
   const start = subDays(day,6);
   const priorMonth=useQuery(api.reports.getCalendarData,
     convexUserId && start.getMonth()!==day.getMonth()?{userId:convexUserId,year:start.getFullYear(),month:start.getMonth()}:"skip");
-  const recent = useQuery(api.trackers.getSeries, convexUserId ? { userId: convexUserId, days: 7 } : "skip");
+  const recent = useQuery(api.trackers.getSeries, convexUserId ? { userId: convexUserId, days: 14 } : "skip");
   const fields = useLearningFields(account?.id);
   const checklist = useQuery(
     api.trackers.getTodayChecklist,
@@ -54,16 +54,17 @@ export default function TodayPage() {
   );
   const toggleRitual = useMutation(api.rituals.toggle);
 
-  // Proactive coach: generate today's insight once if it's missing and there's
-  // at least one scored tracker to talk about.
-  const coachKicked = useRef(false);
-  useEffect(() => {
-    if (coachKicked.current) return;
-    if (!convexUserId || coach === undefined || coach !== null) return;
-    if (!overview?.hasScored) return;
-    coachKicked.current = true;
-    runCoach({ userId: convexUserId, date: today }).catch(() => {});
-  }, [convexUserId, coach, overview?.hasScored, runCoach, today]);
+  const [reviewing, review] = useState(false);
+  async function reviewScores() {
+    if (reviewing || !convexUserId) return;
+    review(true);
+    try {
+      const result = await runCoach({ userId: convexUserId, date: today });
+      if (!result) toast.info("AI review is unavailable. Your tracker history is in Trends.");
+    } catch {
+      toast.error("Couldn’t review scores. Try again later.");
+    } finally { review(false); }
+  }
 
   if (!convexUserId || overview === undefined || checklist === undefined) {
     return (
@@ -93,7 +94,7 @@ export default function TodayPage() {
             entries[format(subDays(day, 6 - idx), "yyyy-MM-dd")] ? 100 : null,
           )
         : [],
-      color: "#96d0ff",
+      color: "#f9ffe5",
       status: reportDone ? "Submitted" : "Due",
       href: "/reports/daily",
       action: reportDone ? "Review report" : "Start reflection",
@@ -119,7 +120,11 @@ export default function TodayPage() {
         color: trackerColor(t.color),
         href: "/trackers/" + t._id,
         action: status === "Due" ? "Log entry" : "Open tracker",
-        samples: recent?.series.map(row => {
+        samples: recent?.series.slice(-7).map(row => {
+          const sample = row[t._id];
+          return typeof sample === "number" ? sample : null;
+        }) ?? [],
+        prior: recent?.series.slice(-14,-7).map(row => {
           const sample = row[t._id];
           return typeof sample === "number" ? sample : null;
         }) ?? [],
@@ -141,7 +146,7 @@ export default function TodayPage() {
         ? Math.round((100 * rituals.filter((r) => completedIds.includes(r._id)).length) / rituals.length)
         : null,
       samples: [],
-      color: "#ffb4a7",
+      color: "#ccc",
       status: rituals.length
         ? rituals.filter((r) => completedIds.includes(r._id)).length + " / " + rituals.length
         : "Set up",
@@ -163,21 +168,17 @@ export default function TodayPage() {
       reportDone={reportDone}
       streak={streak}
     >
-      <nav aria-label="Study and agent tools" className="flex flex-wrap items-center gap-x-6 gap-y-2 py-3">
-        <Link prefetch={false} href="/reports/education" className="q-link">Study log</Link>
-        <a href="/learn" className="q-link">Applied IQ</a>
-        <Link prefetch={false} href="/agents" className="q-link">Agent connections</Link>
-      </nav>
-      {!trackers.length && (
-        <section className="q-onboard">
-          <BentoCard>
-            <h3>Set up your first tracker</h3>
-            <TrackerCreator userId={convexUserId} />
-          </BentoCard>
-        </section>
-      )}
-      {(coach || brief?.content) && (
+      {(coach || brief?.content || (coach === null && overview?.hasScored)) && (
         <section className="q-insights">
+          {coach === null && overview?.hasScored && (
+            <details className="text-sm text-muted-foreground">
+              <summary className="w-fit py-2">Review tracker scores with AI</summary>
+              <p>Share tracker names, scores, trends and streaks with OpenAI for a suggestion.</p>
+              <Pressable type="button" className="rq-text-link py-3" disabled={reviewing} onClick={reviewScores}>
+                {reviewing ? "Reviewing scores…" : "Review scores"}
+              </Pressable>
+            </details>
+          )}
           {coach && (
             <BentoCard>
               <div className="q-between">
@@ -213,7 +214,7 @@ export default function TodayPage() {
               {rituals.map((r) => {
                 const done = completedIds.includes(r._id);
                 return (
-                  <button
+                  <Pressable
                     key={r._id}
                     aria-pressed={done}
                     onClick={() =>
@@ -229,7 +230,7 @@ export default function TodayPage() {
                     )}
                   >
                     {r.title}
-                  </button>
+                  </Pressable>
                 );
               })}
             </div>

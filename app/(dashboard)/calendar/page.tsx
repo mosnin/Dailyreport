@@ -1,5 +1,6 @@
 "use client";
 
+import { Pressable } from "@/components/ui/button";
 import { useRef, useState } from "react";
 import {customResponses} from "@/lib/reflection"
 import { useQuery } from "@/lib/report-hooks";
@@ -179,7 +180,7 @@ function DailyReportView({ userId, date }: { userId: Id<"users">; date: string }
         <Section label="Affirmations">
           <div className="flex items-center gap-1.5">
             {didAffirmations ? (
-              <span className="text-sm text-emerald-600 dark:text-emerald-400 font-medium">Done</span>
+              <span className="text-sm text-primary dark:text-primary font-medium">Done</span>
             ) : (
               <span className="text-sm text-muted-foreground">Skipped</span>
             )}
@@ -308,7 +309,7 @@ function WeeklyReportView({ userId, weekStartDate }: { userId: Id<"users">; week
         <Section label="Affirmations">
           <div className="flex items-center gap-1.5">
             {didAffirmations ? (
-              <span className="text-sm text-emerald-600 dark:text-emerald-400 font-medium">Done</span>
+              <span className="text-sm text-primary dark:text-primary font-medium">Done</span>
             ) : (
               <span className="text-sm text-muted-foreground">Skipped</span>
             )}
@@ -397,20 +398,20 @@ function ReportPanel({ userId, date, isEditable }: { userId: Id<"users">; date: 
           </p>
         </div>
         {isEditable && tab === "daily" && !editing && existingReport && (
-          <button
+          <Pressable
             onClick={() => setEditing(true)}
             className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors shrink-0 mt-0.5"
           >
             Edit
-          </button>
+          </Pressable>
         )}
         {editing && (
-          <button
+          <Pressable
             onClick={() => setEditing(false)}
             className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors shrink-0 mt-0.5"
           >
             Cancel
-          </button>
+          </Pressable>
         )}
       </div>
 
@@ -418,7 +419,7 @@ function ReportPanel({ userId, date, isEditable }: { userId: Id<"users">; date: 
       {!editing && (
         <div className="flex border-b border-border/50">
           {(["daily", "weekly", "rituals"] as const).map((t) => (
-            <button
+            <Pressable
               key={t}
               onClick={() => setTab(t)}
               className={cn(
@@ -434,7 +435,7 @@ function ReportPanel({ userId, date, isEditable }: { userId: Id<"users">; date: 
                   transition={{ type: "spring", damping: 28, stiffness: 280 }}
                 />
               )}
-            </button>
+            </Pressable>
           ))}
         </div>
       )}

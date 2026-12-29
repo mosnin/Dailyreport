@@ -1,11 +1,17 @@
 "use client";
 
+import { MotionButton } from "@/components/ui/motion";
+
+import { Meter } from "@/components/charts/Meter";
+
+import { Input, Form, Textarea } from "@/components/ui/fields";
+import { Pressable } from "@/components/ui/button";
 import { useState } from "react";
 import { useMutation } from "@/lib/report-hooks";
 import { useReportDraft, clearDraft } from "./ReportDraft";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
-import { toast } from "sonner";
+import { toast } from "@/components/ui/notifications";
 import { fadeUp } from "@/lib/motion";
 import {
   Plus,
@@ -15,8 +21,8 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronUp,
-  Sparkles,
-} from "lucide-react";
+  Compass,
+} from "@/components/icons";
 import { cn } from "@/lib/utils";
 import { motion, AnimatePresence } from "motion/react";
 
@@ -125,7 +131,7 @@ function NoteTextarea({
   minHeight?: number;
 }) {
   return (
-    <textarea
+    <Textarea
       value={value}
       onChange={(e) => onChange(e.target.value)}
       placeholder={placeholder}
@@ -151,13 +157,13 @@ function WeekDraftCard({
   return (
     <motion.div {...fadeUp(0.04)} className="mb-7">
       <div className="bg-muted/40 rounded-xl border border-border/30 overflow-hidden">
-        <button
+        <Pressable
           type="button"
           onClick={() => setOpen((v) => !v)}
           className="w-full flex items-center justify-between px-4 py-3 gap-2 hover:bg-muted/60 transition-colors"
         >
           <span className="flex items-center gap-2">
-            <Sparkles className="w-3.5 h-3.5 text-indigo-400" />
+            <Compass className="w-3.5 h-3.5 text-neutral-200" />
             <span className="text-[10px] font-semibold tracking-[0.18em] uppercase text-muted-foreground/60">
               AI draft · tap a bullet to use
             </span>
@@ -167,7 +173,7 @@ function WeekDraftCard({
           ) : (
             <ChevronDown className="w-3.5 h-3.5 text-muted-foreground/50" />
           )}
-        </button>
+        </Pressable>
         <AnimatePresence initial={false}>
           {open && (
             <motion.div
@@ -183,20 +189,20 @@ function WeekDraftCard({
                   const used = activity.split("\n").some((line) => line.trim() === "• " + bullet);
                   return (
                     <li key={i}>
-                      <button
+                      <Pressable
                         type="button"
                         onClick={() => !used && onUseBullet(bullet, i)}
                         disabled={used}
                         className={cn(
                           "w-full text-left text-sm px-3 py-2 rounded-lg border transition-all",
                           used
-                            ? "border-emerald-500/30 bg-emerald-500/5 text-muted-foreground/50 cursor-default"
-                            : "border-border/40 bg-background/60 hover:bg-background hover:border-indigo-400/40 hover:text-foreground text-muted-foreground cursor-pointer",
+                            ? "border-primary/30 bg-primary/5 text-muted-foreground/50 cursor-default"
+                            : "border-border/40 bg-background/60 hover:bg-background hover:border-primary/40 hover:text-foreground text-muted-foreground cursor-pointer",
                         )}
                       >
                         <span className="flex items-start gap-2">
                           {used ? (
-                            <CheckCircle2 className="w-3.5 h-3.5 mt-0.5 text-emerald-500 shrink-0" />
+                            <CheckCircle2 className="w-3.5 h-3.5 mt-0.5 text-primary shrink-0" />
                           ) : (
                             <span className="w-3.5 h-3.5 mt-0.5 shrink-0 flex items-center justify-center text-[10px] text-muted-foreground/40">
                               {i + 1}
@@ -204,7 +210,7 @@ function WeekDraftCard({
                           )}
                           {bullet}
                         </span>
-                      </button>
+                      </Pressable>
                     </li>
                   );
                 })}
@@ -365,7 +371,7 @@ export function WeeklyReportForm({
 
   return (
     <AnimatePresence>
-      <form onSubmit={handleSubmit} className="space-y-0">
+      <Form onSubmit={handleSubmit} className="space-y-0">
         {draftBullets && draftBullets.length > 0 && (
           <WeekDraftCard
             bullets={draftBullets}
@@ -387,20 +393,13 @@ export function WeeklyReportForm({
               <motion.span
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
-                className="text-[11px] font-medium text-emerald-500"
+                className="text-[11px] font-medium text-primary"
               >
                 Complete ✓
               </motion.span>
             )}
           </div>
-          <div className="h-0.5 w-full rounded-full bg-muted overflow-hidden">
-            <motion.div
-              className="h-full rounded-full bg-primary"
-              initial={{ width: 0 }}
-              animate={{ width: `${pct}%` }}
-              transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
-            />
-          </div>
+          <Meter value={pct} label="Weekly review" height={3} />
         </div>
 
         {/* Q1 - This week in brief */}
@@ -432,35 +431,35 @@ export function WeeklyReportForm({
               {r.peopleMetThisWeek.map((person) => (
                 <div key={person.id} className="space-y-2 pb-3">
                   <div className="flex items-center gap-2">
-                    <input
+                    <Input
                       value={person.name}
                       onChange={(e) => updatePerson(person.id, { name: e.target.value })}
                       placeholder="Name"
                       className="flex-1 text-sm bg-transparent border-0 border-b border-border/40 focus:border-foreground/50 focus:outline-none pb-1 transition-colors"
                     />
                     <div className="flex items-center gap-1 shrink-0">
-                      <button
+                      <Pressable
                         type="button"
                         onClick={() => updatePerson(person.id, { goalRelated: true })}
                         className={cn(
                           "text-[11px] px-2 py-0.5 rounded-full border transition-colors",
                           person.goalRelated === true
-                            ? "bg-emerald-500/15 border-emerald-500/30 text-emerald-600 dark:text-emerald-400"
-                            : "border-border/50 text-muted-foreground/50 hover:border-emerald-400/50",
+                            ? "bg-primary/15 border-primary/30 text-primary dark:text-primary"
+                            : "border-border/50 text-muted-foreground/50 hover:border-primary/50",
                         )}
                       >
                         goal
-                      </button>
-                      <button
+                      </Pressable>
+                      <Pressable
                         type="button"
                         onClick={() => removePerson(person.id)}
                         className="text-muted-foreground/30 hover:text-muted-foreground transition-colors p-0.5"
                       >
                         <Trash2 className="w-3 h-3" />
-                      </button>
+                      </Pressable>
                     </div>
                   </div>
-                  <input
+                  <Input
                     value={person.notes}
                     onChange={(e) => updatePerson(person.id, { notes: e.target.value })}
                     placeholder="Notes (optional)"
@@ -468,14 +467,14 @@ export function WeeklyReportForm({
                   />
                 </div>
               ))}
-              <button
+              <Pressable
                 type="button"
                 onClick={addPerson}
                 className="flex items-center gap-1.5 text-xs text-muted-foreground/50 hover:text-muted-foreground transition-colors"
               >
                 <Plus className="w-3.5 h-3.5" />
                 Add person
-              </button>
+              </Pressable>
             </div>
 
             {/* Alignment summary */}
@@ -496,29 +495,29 @@ export function WeeklyReportForm({
             {r.weeklyGoals.map((goal, i) => (
               <div key={i} className="flex items-center gap-2">
                 <span className="text-muted-foreground/30 text-xs tabular-nums shrink-0">{i + 1}.</span>
-                <input
+                <Input
                   value={goal}
                   onChange={(e) => updateGoal(i, e.target.value)}
                   placeholder={`Goal ${i + 1}`}
                   className="flex-1 text-sm bg-transparent border-0 border-b border-border/40 focus:border-foreground/50 focus:outline-none pb-1 transition-colors"
                 />
-                <button
+                <Pressable
                   type="button"
                   onClick={() => removeGoal(i)}
                   className="text-muted-foreground/30 hover:text-muted-foreground transition-colors p-0.5 shrink-0"
                 >
                   <Trash2 className="w-3 h-3" />
-                </button>
+                </Pressable>
               </div>
             ))}
-            <button
+            <Pressable
               type="button"
               onClick={addGoal}
               className="flex items-center gap-1.5 text-xs text-muted-foreground/50 hover:text-muted-foreground transition-colors"
             >
               <Plus className="w-3.5 h-3.5" />
               Add goal
-            </button>
+            </Pressable>
           </div>
         </JournalSection>
 
@@ -539,19 +538,19 @@ export function WeeklyReportForm({
               <div key={problem.id} className="space-y-2 pb-4">
                 <div className="flex items-center gap-2">
                   <span className="text-muted-foreground/30 text-xs tabular-nums shrink-0">{i + 1}.</span>
-                  <input
+                  <Input
                     value={problem.title}
                     onChange={(e) => updateProblem(problem.id, { title: e.target.value })}
                     placeholder="Problem"
                     className="flex-1 text-sm font-medium bg-transparent border-0 border-b border-border/40 focus:border-foreground/50 focus:outline-none pb-1 transition-colors"
                   />
-                  <button
+                  <Pressable
                     type="button"
                     onClick={() => removeProblem(problem.id)}
                     className="text-muted-foreground/30 hover:text-muted-foreground transition-colors p-0.5 shrink-0"
                   >
                     <Trash2 className="w-3 h-3" />
-                  </button>
+                  </Pressable>
                 </div>
                 <NoteTextarea
                   value={problem.solutions}
@@ -561,14 +560,14 @@ export function WeeklyReportForm({
                 />
               </div>
             ))}
-            <button
+            <Pressable
               type="button"
               onClick={addProblem}
               className="flex items-center gap-1.5 text-xs text-muted-foreground/50 hover:text-muted-foreground transition-colors"
             >
               <Plus className="w-3.5 h-3.5" />
               Add problem
-            </button>
+            </Pressable>
           </div>
         </JournalSection>
 
@@ -577,62 +576,62 @@ export function WeeklyReportForm({
           <div className="space-y-2">
             {r.problemsSolvedThisWeek.map((item, i) => (
               <div key={i} className="flex items-center gap-2">
-                <CheckCircle className="w-3.5 h-3.5 text-emerald-500/60 shrink-0" />
-                <input
+                <CheckCircle className="w-3.5 h-3.5 text-primary/60 shrink-0" />
+                <Input
                   value={item}
                   onChange={(e) => updateSolvedProblem(i, e.target.value)}
                   placeholder="Problem solved"
                   className="flex-1 text-sm bg-transparent border-0 border-b border-border/40 focus:border-foreground/50 focus:outline-none pb-1 transition-colors"
                 />
-                <button
+                <Pressable
                   type="button"
                   onClick={() => removeSolvedProblem(i)}
                   className="text-muted-foreground/30 hover:text-muted-foreground transition-colors p-0.5 shrink-0"
                 >
                   <Trash2 className="w-3 h-3" />
-                </button>
+                </Pressable>
               </div>
             ))}
-            <button
+            <Pressable
               type="button"
               onClick={addSolvedProblem}
               className="flex items-center gap-1.5 text-xs text-muted-foreground/50 hover:text-muted-foreground transition-colors mt-1"
             >
               <Plus className="w-3.5 h-3.5" />
               Add solved problem
-            </button>
+            </Pressable>
           </div>
         </JournalSection>
 
         {/* Q7 - Your practice this week */}
         <JournalSection number={7} title="Your practice this week">
           <div className="flex gap-3">
-            <button
+            <Pressable
               type="button"
               onClick={() => set("didAffirmations", true)}
               className={cn(
                 "flex-1 flex items-center justify-center gap-2 py-3.5 rounded-2xl border text-sm font-medium transition-all",
                 r.didAffirmations === true
-                  ? "border-emerald-500/50 bg-emerald-500/8 text-emerald-600 dark:text-emerald-400"
-                  : "border-border/50 text-muted-foreground/60 hover:border-emerald-400/40 hover:text-emerald-600",
+                  ? "border-primary/50 bg-primary/8 text-primary dark:text-primary"
+                  : "border-border/50 text-muted-foreground/60 hover:border-primary/40 hover:text-primary",
               )}
             >
               <CheckCircle className="w-4 h-4" />
               Yes
-            </button>
-            <button
+            </Pressable>
+            <Pressable
               type="button"
               onClick={() => set("didAffirmations", false)}
               className={cn(
                 "flex-1 flex items-center justify-center gap-2 py-3.5 rounded-2xl border text-sm font-medium transition-all",
                 r.didAffirmations === false
-                  ? "border-rose-500/50 bg-rose-500/8 text-rose-600 dark:text-rose-400"
-                  : "border-border/50 text-muted-foreground/60 hover:border-rose-400/40 hover:text-rose-500",
+                  ? "border-primary/50 bg-neutral-300/8 text-neutral-300 dark:text-neutral-300"
+                  : "border-border/50 text-muted-foreground/60 hover:border-primary/40 hover:text-neutral-300",
               )}
             >
               <XCircle className="w-4 h-4" />
               No
-            </button>
+            </Pressable>
           </div>
         </JournalSection>
 
@@ -659,7 +658,7 @@ export function WeeklyReportForm({
           animate={{ opacity: 1 }}
           transition={{ delay: 0.6, duration: 0.5 }}
         >
-          <motion.button
+          <MotionButton
             type="submit"
             disabled={saving}
             whileHover={{ scale: 1.01 }}
@@ -667,9 +666,9 @@ export function WeeklyReportForm({
             className="w-full py-4 rounded-2xl bg-foreground text-background font-heading text-[15px] font-medium hover:bg-foreground/90 transition-colors disabled:opacity-40"
           >
             {saving ? "Saving…" : initialResponses ? "Update review" : "Save review"}
-          </motion.button>
+          </MotionButton>
         </motion.div>
-      </form>
+      </Form>
     </AnimatePresence>
   );
 }

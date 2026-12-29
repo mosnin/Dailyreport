@@ -1,6 +1,8 @@
+@import "@cloudflare/kumo/styles/tailwind";
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "./shadcn-tailwind.css";
+@source "../node_modules/@cloudflare/kumo/dist";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -55,6 +57,41 @@
   --radius-xl: calc(var(--radius) + 6px);
   --radius-2xl: calc(var(--radius) + 12px);
   --radius-3xl: calc(var(--radius) + 20px);
+  --color-chart-line-primary: var(--chart-line-primary);
+  --color-chart-line-secondary: var(--chart-line-secondary);
+  --color-chart-brush-border: var(--chart-brush-border);
+  --color-chart-tooltip-background: var(--chart-tooltip-background);
+  --color-chart-tooltip-foreground: var(--chart-tooltip-foreground);
+  --color-chart-tooltip-muted: var(--chart-tooltip-muted);
+  --color-chart-scale-02: var(--chart-scale-02);
+  --color-chart-scale-03: var(--chart-scale-03);
+  --color-chart-scale-04: var(--chart-scale-04);
+  --color-chart-scale-05: var(--chart-scale-05);
+  --color-chart-segment-line: var(--chart-segment-line);
+  --color-chart-segment-background: var(--chart-segment-background);
+  --color-chart-marker-badge-foreground: var(--chart-marker-badge-foreground);
+  --color-chart-marker-badge-background: var(--chart-marker-badge-background);
+  --color-chart-indicator-secondary-color: var(--chart-indicator-secondary-color);
+  --color-chart-indicator-color: var(--chart-indicator-color);
+  --color-chart-scale-pattern-color: var(--chart-scale-pattern-color);
+  --color-chart-scale-01: var(--chart-scale-01);
+  --color-chart-scale-mix: var(--chart-scale-mix);
+  --color-chart-label: var(--chart-label);
+  --color-chart-marker-foreground: var(--chart-marker-foreground);
+  --color-chart-marker-border: var(--chart-marker-border);
+  --color-chart-marker-background: var(--chart-marker-background);
+  --color-chart-grid: var(--chart-grid);
+  --color-chart-crosshair: var(--chart-crosshair);
+  --color-chart-foreground-muted: var(--chart-foreground-muted);
+  --color-chart-foreground: var(--chart-foreground);
+  --color-chart-background: var(--chart-background);
+  --color-chart-negative: var(--chart-negative);
+  --color-chart-positive: var(--chart-positive);
+  --color-legend-track: var(--legend-track);
+  --color-legend-muted-foreground: var(--legend-muted-foreground);
+  --color-legend-muted: var(--legend-muted);
+  --color-legend-foreground: var(--legend-foreground);
+  --color-legend: var(--legend);
 }
 
 :root,
@@ -63,11 +100,11 @@
   --font-geist-sans: "Inter Variable", Inter, Arial, sans-serif;
   --background: #000;
   --foreground: #f4f4f5;
-  --card: #000;
+  --card: #0a0a0a;
   --card-foreground: #efefef;
   --popover: #080808;
   --popover-foreground: #f1f1f1;
-  --primary: #ededed;
+  --primary: var(--ivory);
   --primary-foreground: #0d0d0d;
   --secondary: #171717;
   --secondary-foreground: #dfdfdf;
@@ -78,25 +115,26 @@
   --destructive: #dc9595;
   --border: #242424;
   --input: #272727;
-  --ring: #a7a7a7;
+  --ring: var(--ivory);
   --health: #d1d1d1;
   --goals: #e4e4e4;
   --finance: #bdbdbd;
   --emotional: #bbb;
   --progress: #ddd;
   --execution: #cecece;
-  --chart-1: #b8c6da;
-  --chart-2: #a2cbbf;
-  --chart-3: #e0c69a;
-  --chart-4: #c6a8e8;
-  --chart-5: #caa5a0;
-  --chart-6: #afcae2;
+  --ivory: #f9ffe5;
+  --chart-1: var(--ivory);
+  --chart-2: #a7aba2;
+  --chart-3: #717471;
+  --chart-4: #ffffff;
+  --chart-5: #c4c7bf;
+  --chart-6: #8b9085;
   --sidebar: #000;
   --sidebar-foreground: #eee;
   --sidebar-accent: #181818;
   --sidebar-border: #222;
   --brand-blue: #eee;
-  --radius: 4px;
+  --radius: 10px;
 }
 @layer base {
   * {
@@ -130,9 +168,12 @@
 .report-surface,
 .bento {
   position: relative;
-  border: 1px solid #222;
-  background: #000;
-  border-radius: 4px;
+  border: 1px solid #262626;
+  background: var(--card);
+  border-radius: 14px;
+  box-shadow:none;
+  padding:0;
+  gap:0;
   min-width: 0;
 }
 .report-surface.surface-link:hover {
@@ -187,3 +228,112 @@ body {
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
 }
+
+/* Shared tokens for the Kumo controls and Bklit visualisations. */
+:root, .dark {
+  --chart-positive: var(--ivory);
+  --chart-negative: #91918f;
+  --chart-background: #090909;
+  --chart-foreground: #d1d1cf;
+  --chart-foreground-muted: #9c9c9a;
+  --chart-line-primary: var(--chart-1);
+  --chart-line-secondary: var(--chart-2);
+  --chart-crosshair: #838381;
+  --chart-grid: #292927;
+  --chart-brush-border: var(--chart-grid);
+  --chart-tooltip-background: #151515;
+  --chart-tooltip-foreground: #fafafa;
+  --chart-tooltip-muted: #b1b1af;
+  --chart-marker-background: #1f1f1f;
+  --chart-marker-border: #353535;
+  --chart-marker-foreground: #eee;
+  --chart-label: #a6a6a6;
+  --chart-scale-mix: #181818;
+  --chart-scale-01: #242424;
+  --chart-scale-02: #545551;
+  --chart-scale-03: #8d8f86;
+  --chart-scale-04: #c4c9b2;
+  --chart-scale-05: var(--chart-1);
+  --chart-scale-pattern-color: #000;
+  --chart-indicator-color: #fff;
+  --chart-indicator-secondary-color: #141414;
+  --chart-marker-badge-background: #fff;
+  --chart-marker-badge-foreground: #171717;
+  --chart-segment-background: #ffffff0c;
+  --chart-segment-line: #ffffff36;
+  --legend: #111;
+  --legend-foreground: #eee;
+  --legend-muted: #222;
+  --legend-muted-foreground: #aaa;
+  --legend-track: #333;
+  --color-kumo-canvas: #000;
+  --color-kumo-base: #080808;
+  --color-kumo-elevated: #101010;
+  --color-kumo-recessed: #000;
+  --color-kumo-control: #111;
+  --color-kumo-interact: #1a1a1a;
+  --color-kumo-fill: #202020;
+  --color-kumo-fill-hover: #2c2c2c;
+  --color-kumo-tint: #181818;
+  --color-kumo-brand: var(--ivory);
+  --color-kumo-brand-hover: #e6ecd4;
+  --color-kumo-line: #272727;
+  --color-kumo-hairline: #1d1d1d;
+  --color-kumo-focus: var(--ivory);
+  --text-color-kumo-default: #eee;
+  --text-color-kumo-inverse: #111;
+  --text-color-kumo-subtle: #aaa;
+  --text-color-kumo-inactive: #8e8e8e;
+  --text-color-kumo-placeholder: #858585;
+  --text-color-kumo-brand: var(--ivory);
+  --text-color-kumo-link: var(--ivory);
+}
+.chart-frame { min-width: 0; width: 100%; font-variant-numeric: tabular-nums; }
+.chart-round { display: grid; place-items: center; justify-content: center; gap: 12px; max-width: 100%; }
+.chart-key { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; column-gap: 14px; font-size: 12px; }
+.chart-key :is(button, span) { display:inline-flex; align-items:center; gap:6px; min-height:32px; color:#ccc; }
+.chart-key button[aria-pressed=false] { color: #858585; text-decoration: line-through; }
+.chart-key i { width: 8px; height: 8px; border-radius: 50%; }
+.chart-unit, .chart-empty, .chart-single { text-align: center; font-size: 12px; color: #a2a2a2; }
+.chart-single, .chart-empty { display:grid; gap:6px; place-content:center; min-height:108px; }
+.chart-single b { margin-inline-start:8px; color:var(--ivory); }
+.chart-frame [role=application], .chart-frame [role=img] { max-width:100%; }
+svg[data-jiggicon] { flex-shrink:0; }
+.rq-button { border-radius:7px; font-size:13px; font-weight:540; min-height:34px; letter-spacing:-.014em; }
+.rq-button:disabled { cursor:not-allowed; }
+.rq-dialog { background:#0c0c0c; color:#f4f4f4; border:1px solid #2b2b2b; border-radius:14px; font-size:14px; }
+.rq-close { position:absolute; right:10px; top:10px; width:34px; height:34px; display:grid; place-items:center; }
+.rq-notices { position:fixed; inset:auto 18px calc(20px + env(safe-area-inset-bottom)) auto; z-index:200; display:flex; flex-direction:column; gap:6px; width:min(340px, calc(100vw - 36px)); }
+.rq-notice { display:flex; justify-content:space-between; align-items:center; padding:10px 12px 10px 16px; gap:10px; background:#171717; color:#fafafa; border:1px solid #353535; border-radius:12px; font-size:13px; box-shadow:0 8px 32px #0008; }
+.rq-notice>div { display:flex; gap:9px; align-items:center; }
+.rq-notice>div svg { color:var(--ivory); }
+.rq-notice button { display:grid; place-items:center; height:28px; width:28px; color:#aaa; }
+@media(max-width:840px) {.rq-notices { bottom:calc(84px + env(safe-area-inset-bottom)); }}
+
+/* Keep Kumo's portal and backdrop above the sticky sidebar and graph toolbar. */
+[data-base-ui-portal]:has([role="dialog"]), [data-base-ui-portal]:has([role="alertdialog"]) {
+  position:relative;
+  z-index:120;
+}
+[role="dialog"]:has(.rq-palette) { max-width:min(580px,calc(100vw - 28px)); border-radius:15px; border:1px solid #323232; overflow:hidden; }
+[role="dialog"]:has(.rq-palette) > div { background:#0e0e0e; color:#eee; }
+[role="dialog"]:has(.rq-palette) input { color:#fff; min-width:0; font-size:16px; }
+.rq-palette { border-top:1px solid #272727; max-height:min(60dvh,480px); overflow:auto; padding:8px; font-size:13px; background:#0b0b0b; }
+.rq-palette .rq-choice { display:flex; align-items:center; gap:10px; padding:10px 12px; color:#d3d3d1; font-size:14px; line-height:1.4; cursor:pointer; border-radius:7px; }
+.rq-palette .rq-choice[data-highlighted] { color:var(--ivory); background:#20211e; }
+.rq-choice svg { flex-shrink:0; }
+.rq-choice small { flex-shrink:0; margin-left:auto; color:#a5a5a3; font-size:12px; }
+.rq-palette-x { width:32px; height:32px; display:grid; place-items:center; color:#ccc; }
+.rq-button[data-rq-button="primary"] > span { color:#0b0b0b; }
+.rq-segments {
+  display:inline-flex; align-items:stretch; gap:2px; max-width:100%;
+  padding:3px; border:1px solid #262626; border-radius:10px; background:#0a0a0a;
+}
+.rq-segments button {
+  display:inline-flex; align-items:center; justify-content:center; gap:7px; flex:1;
+  border:0; border-radius:7px; background:none; color:#a5a5a4; font:inherit; font-size:13px; font-weight:475;
+  cursor:pointer; min-height:32px; padding:5px 13px; min-width:max-content; position:relative;
+}
+.rq-segments button:hover { color:#fff; background:#141414; }
+.rq-segments button[aria-pressed=true] { background:#23241f; color:var(--ivory); }
+.rq-segments button:focus-visible { outline:1px solid var(--ivory); }

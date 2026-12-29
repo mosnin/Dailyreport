@@ -403,7 +403,8 @@ export const getSeries = query({
           present.push(cur.score);
         }
       }
-      row.composite = present.length ? Math.round(present.reduce((a, b) => a + b, 0) / present.length) : 0;
+      // An unmeasured date is a gap, not a score of zero.
+      row.composite = present.length ? Math.round(present.reduce((a, b) => a + b, 0) / present.length) : null;
       series.push(row);
     }
     return { series, trackers: trackers.map((t) => ({ id: t._id, name: t.name, color: t.color })) };

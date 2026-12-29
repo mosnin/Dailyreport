@@ -8,6 +8,7 @@ export const log = mutation({
     date: v.string(),
     skill: v.string(),
     minutes: v.number(),
+    topicId: v.optional(v.string()),
     whatLearned: v.optional(v.string()),
     mastery: v.optional(v.number()),
     linkedGoalId: v.optional(v.id("goals")),
@@ -16,6 +17,10 @@ export const log = mutation({
   },
   handler: async (ctx, args) => {
     await requireOwner(ctx, args.userId);
+    if (args.topicId !== undefined) {
+      if (!args.topicId.trim() || args.topicId.length > 128) throw Error("Invalid topic");
+      validateReflection(args);
+    }
     const { userId, ...rest } = args;
     return ctx.db.insert("educationLogs", { userId, ...rest, createdAt: Date.now() });
   },
@@ -74,16 +79,57 @@ export const getSkillSummary = query({
       .query("educationLogs")
       .withIndex("by_user", (q) => q.eq("userId", args.userId))
       .collect();
-    const map = new Map<string, { skill: string; totalMinutes: number; sessions: number; lastDate: string; mastery: number }>();
+    const map = new Map<string, { skill: string; totalMinutes: number; sessions: number; lastDate: string; rated: boolean; mastery: number }>();
     for (const r of rows) {
       const key = r.skill.toLowerCase().trim();
-      const ex = map.get(key) ?? { skill: r.skill, totalMinutes: 0, sessions: 0, lastDate: r.date, mastery: 0 };
+      const ex = map.get(key) ?? { skill: r.skill, totalMinutes: 0, sessions: 0, lastDate: r.date, rated: false, mastery: 0 };
       ex.totalMinutes += r.minutes;
       ex.sessions += 1;
       if (r.date > ex.lastDate) ex.lastDate = r.date;
-      if (typeof r.mastery === "number") ex.mastery = Math.max(ex.mastery, r.mastery);
+      if (typeof r.mastery === "number") { ex.rated = true; ex.mastery = Math.max(ex.mastery, r.mastery); }
       map.set(key, ex);
     }
     return Array.from(map.values()).sort((a, b) => b.totalMinutes - a.totalMinutes);
+  },
+});
+
+function validateReflection(args: { minutes: number; whatLearned?: string; notes?: string }) {
+  if (!Number.isInteger(args.minutes) || args.minutes < 1 || args.minutes > 1440)
+    throw Error("Enter the number of minutes you studied");
+  if (!args.whatLearned?.trim() || args.whatLearned.length > 6000 || (args.notes?.length ?? 0) > 600)
+    throw Error("Check the length of your note or source");
+}
+
+// Notes are owned by the Reports profile. A topic identifier alone never
+// grants read access. The independently signed assessment log stays intact.
+export const notesForTopic = query({
+  args: { userId: v.id("users"), topicId: v.string(), before: v.optional(v.number()) },
+  handler: async (ctx, { userId, topicId, before }) => {
+    await requireOwner(ctx, userId);
+    const notes = await ctx.db.query("educationLogs")
+      .withIndex("by_user_topic", q => {
+        const range = q.eq("userId", userId).eq("topicId", topicId);
+        return before === undefined ? range : range.lt("_creationTime", before);
+      }).order("desc").take(21);
+    return { items: notes.slice(0, 20), more: notes.length > 20 };
+  },
+});
+
+export const reviseNote = mutation({
+  args: {
+    id: v.id("educationLogs"),
+    expected: v.number(),
+    minutes: v.number(),
+    whatLearned: v.string(),
+    notes: v.string(),
+  },
+  handler: async (ctx, { id, expected, ...changes }) => {
+    const record = await ctx.db.get("educationLogs", id);
+    if (!record?.topicId) throw Error("Study note unavailable");
+    await requireOwner(ctx, record.userId);
+    if ((record.editedAt ?? record.createdAt) !== expected)
+      throw Error("This note changed on another device. Reopen it before editing.");
+    validateReflection(changes);
+    await ctx.db.patch("educationLogs", id, { ...changes, editedAt: Math.max(Date.now(), expected + 1) });
   },
 });

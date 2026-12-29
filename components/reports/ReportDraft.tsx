@@ -1,5 +1,6 @@
 "use client";
 
+import { Pressable } from "@/components/ui/button";
 import { useState } from "react";
 
 // New entries survive a browser restart. Once a report is on the server,
@@ -58,7 +59,7 @@ export function useReportDraft<T>(
           account.
         </p>
         <div className="flex gap-4 flex-wrap mt-3">
-          <button
+          <Pressable
             type="button"
             className="q-action"
             onClick={() => {
@@ -67,8 +68,8 @@ export function useReportDraft<T>(
             }}
           >
             Restore edits
-          </button>
-          <button
+          </Pressable>
+          <Pressable
             type="button"
             className="q-link"
             onClick={() => {
@@ -78,7 +79,7 @@ export function useReportDraft<T>(
             }}
           >
             Discard edits
-          </button>
+          </Pressable>
         </div>
       </section>
     ) : null;

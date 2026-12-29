@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useQuery } from "@/lib/report-hooks";
 import { api } from "@/convex/_generated/api";
 import { useConvexUser } from "@/hooks/useConvexUser";
@@ -9,9 +10,10 @@ import { PageHeader } from "@/components/bento/PageHeader";
 import { TrackerCreator } from "@/components/trackers/TrackerCreator";
 import { TrackerMark } from "@/components/trackers/TrackerMark";
 import { trackerColor, scoreLabel } from "@/lib/trackers";
-import { Flame } from "lucide-react";
+import { Flame } from "@/components/icons";
 
 export default function TrackersPage() {
+  const router = useRouter();
   const { convexUserId } = useConvexUser();
   const overview = useQuery(api.trackers.getOverview, convexUserId ? { userId: convexUserId } : "skip");
   const trackers = overview?.trackers ?? [];
@@ -25,7 +27,7 @@ export default function TrackersPage() {
 
       <BentoCard delay={0.02}>
         <h2 className="font-semibold mb-3">Create a tracker</h2>
-        {convexUserId && <TrackerCreator userId={convexUserId} />}
+        {convexUserId && <TrackerCreator userId={convexUserId} onSaved={id => { if (id) router.push("/trackers/" + encodeURIComponent(id)); }} />}
       </BentoCard>
 
       {overview === undefined ? (
@@ -41,7 +43,7 @@ export default function TrackersPage() {
                 <div className="flex items-center justify-between">
                   <TrackerMark name={t.name} color={t.color} size={40} />
                   {!t.needsData && t.trend !== 0 && (
-                    <span className={`text-xs font-medium ${t.trend > 0 ? "text-emerald-400" : "text-rose-400"}`}>{t.trend > 0 ? "+" : ""}{t.trend}</span>
+                    <span className={`text-xs font-medium ${t.trend > 0 ? "text-primary" : "text-neutral-300"}`}>{t.trend > 0 ? "+" : ""}{t.trend}</span>
                   )}
                 </div>
                 <div>

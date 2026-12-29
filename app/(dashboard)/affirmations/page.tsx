@@ -1,5 +1,11 @@
 "use client";
 
+import { MotionButton } from "@/components/ui/motion";
+
+import { Input, Form, Textarea } from "@/components/ui/fields";
+import { Pressable } from "@/components/ui/button";
+import { ScoreRing } from "@/components/bento/ScoreRing";
+
 import { useState, useRef, useEffect } from "react";
 import { useQuery, useMutation, useAction } from "@/lib/report-hooks";
 import { api } from "@/convex/_generated/api";
@@ -8,7 +14,7 @@ import type { Id } from "@/convex/_generated/dataModel";
 import { useConvexUser } from "@/hooks/useConvexUser";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
-import { toast } from "sonner";
+import { toast } from "@/components/ui/notifications";
 import { motion, AnimatePresence } from "motion/react";
 import { fadeUp } from "@/lib/motion";
 import { StagingArea } from "@/components/affirmations/StagingArea";
@@ -34,33 +40,12 @@ type StagingItem = {
 // ── Progress ring ─────────────────────────────────────────────────────────
 
 function ProgressRing({ current, total }: { current: number; total: number }) {
-  const size = 56;
-  const radius = (size - 8) / 2;
-  const circumference = 2 * Math.PI * radius;
-  const progress = total > 1 ? current / (total - 1) : 1;
-  const offset = circumference - progress * circumference;
-
   return (
-    <div className="relative" style={{ width: size, height: size }}>
-      <svg className="-rotate-90" width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
-        <circle cx={size / 2} cy={size / 2} r={radius} fill="none" stroke="currentColor" strokeWidth="4" className="text-muted" />
-        <circle
-          cx={size / 2} cy={size / 2} r={radius}
-          fill="none" stroke="currentColor" strokeWidth="4"
-          strokeDasharray={circumference}
-          strokeDashoffset={offset}
-          strokeLinecap="round"
-          className="text-amber-400 transition-all duration-300"
-        />
-      </svg>
-      <span className="absolute inset-0 flex items-center justify-center text-xs font-bold tabular-nums">
-        {current + 1}/{total}
-      </span>
-    </div>
+    <ScoreRing size={56} stroke={5} value={100 * (current + 1) / Math.max(1, total)} label="Reading progress">
+      <span className="text-xs font-bold tabular-nums">{current + 1}/{total}</span>
+    </ScoreRing>
   );
 }
-
-// ── Round progress dots ───────────────────────────────────────────────────
 
 function RoundDots({ completed, goal = GOAL_ROUNDS }: { completed: number; goal?: number }) {
   const display = Math.max(goal, completed);
@@ -75,7 +60,7 @@ function RoundDots({ completed, goal = GOAL_ROUNDS }: { completed: number; goal?
           className={cn(
             "w-2.5 h-2.5 rounded-full transition-colors",
             i < completed
-              ? i < goal ? "bg-amber-400" : "bg-amber-300"
+              ? i < goal ? "bg-neutral-200" : "bg-neutral-200"
               : "bg-background/15"
           )}
         />
@@ -117,20 +102,20 @@ function AffirmationRow({
 
   return (
     <div className="group flex items-center gap-2.5 rounded-xl px-2 py-2.5 hover:bg-muted/50 transition-colors">
-      <motion.button
+      <MotionButton
         whileTap={{ scale: 0.75 }}
         onClick={onTogglePin}
         className={cn(
           "shrink-0 text-xs font-medium transition-colors",
-          isPinned ? "text-amber-400" : "text-muted-foreground/40 hover:text-muted-foreground/70"
+          isPinned ? "text-neutral-200" : "text-muted-foreground/40 hover:text-muted-foreground/70"
         )}
         title={isPinned ? "Unpin" : "Pin to top"}
       >
         {isPinned ? "Pinned" : "Pin"}
-      </motion.button>
+      </MotionButton>
 
       {editing ? (
-        <input
+        <Input
           ref={inputRef}
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
@@ -151,30 +136,30 @@ function AffirmationRow({
       )}
 
       {isAI && (
-        <span className="text-[10px] font-medium bg-sky-500/10 text-sky-500 dark:text-sky-400 rounded-full px-1.5 py-0.5 shrink-0 leading-none">
+        <span className="text-[10px] font-medium bg-primary/10 text-primary dark:text-primary rounded-full px-1.5 py-0.5 shrink-0 leading-none">
           AI
         </span>
       )}
 
       <div className="shrink-0 flex items-center gap-0.5">
         {!editing && (
-          <motion.button
+          <MotionButton
             whileTap={{ scale: 0.85 }}
             onClick={() => setEditing(true)}
             className="p-1 text-xs text-muted-foreground/40 hover:text-foreground transition-colors"
             title="Edit"
           >
             Edit
-          </motion.button>
+          </MotionButton>
         )}
-        <motion.button
+        <MotionButton
           whileTap={{ scale: 0.85 }}
           onClick={onRemove}
           className="p-1 text-xs text-muted-foreground/40 hover:text-destructive transition-colors"
           title="Delete"
         >
           Delete
-        </motion.button>
+        </MotionButton>
       </div>
     </div>
   );
@@ -239,13 +224,13 @@ function RoundSession({
   return (
     <div className="flex flex-col flex-1">
       <div className="flex items-center justify-between mb-6">
-        <motion.button
+        <MotionButton
           whileTap={{ scale: 0.97 }}
           onClick={onCancel}
           className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors"
         >
           Cancel round
-        </motion.button>
+        </MotionButton>
         <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
           Round {roundNumber}
         </span>
@@ -254,13 +239,13 @@ function RoundSession({
 
       <div className="flex justify-center gap-1.5 mb-8">
         {affirmations.map((_, i) => (
-          <motion.button
+          <MotionButton
             key={i}
             whileTap={{ scale: 0.85 }}
             onClick={() => { setDirection(i > index ? 1 : -1); setIndex(i); }}
             className={cn(
               "h-1.5 rounded-full transition-all duration-200",
-              i === index ? "w-6 bg-amber-400" : i < index ? "w-2 bg-amber-300" : "w-2 bg-neutral-200 dark:bg-neutral-700"
+              i === index ? "w-6 bg-neutral-200" : i < index ? "w-2 bg-neutral-200" : "w-2 bg-neutral-200 dark:bg-neutral-700"
             )}
           />
         ))}
@@ -286,31 +271,31 @@ function RoundSession({
       </div>
 
       <div className="flex items-center justify-center gap-4 mt-8">
-        <motion.button
+        <MotionButton
           whileTap={{ scale: 0.9 }}
           onClick={goPrev}
           disabled={index === 0}
           className="px-5 py-2.5 rounded-full border border-border hover:bg-accent text-sm font-medium transition-colors disabled:opacity-30"
         >
           Prev
-        </motion.button>
+        </MotionButton>
 
         {isLast ? (
-          <motion.button
+          <MotionButton
             whileTap={{ scale: 0.97 }}
             onClick={onComplete}
-            className="flex items-center gap-2 px-6 py-2.5 rounded-full bg-amber-400 hover:bg-amber-300 text-neutral-900 font-medium text-sm transition-colors"
+            className="flex items-center gap-2 px-6 py-2.5 rounded-full bg-neutral-200 hover:bg-neutral-200 text-neutral-900 font-medium text-sm transition-colors"
           >
             Complete round
-          </motion.button>
+          </MotionButton>
         ) : (
-          <motion.button
+          <MotionButton
             whileTap={{ scale: 0.97 }}
             onClick={goNext}
             className="flex items-center gap-2 px-6 py-2.5 rounded-full border border-border hover:bg-accent text-sm font-medium transition-colors"
           >
             Next
-          </motion.button>
+          </MotionButton>
         )}
       </div>
 
@@ -332,14 +317,14 @@ function RecapScreen({ onContinue }: { onContinue: () => void }) {
       <motion.p {...fadeUp(0.28)} className="text-sm text-muted-foreground/70 max-w-xs">
         The words are in you now. Let them work.
       </motion.p>
-      <motion.button
+      <MotionButton
         {...fadeUp(0.38)}
         whileTap={{ scale: 0.97 }}
         onClick={onContinue}
         className="mt-4 text-xs text-muted-foreground/50 hover:text-muted-foreground transition-colors"
       >
         Continue →
-      </motion.button>
+      </MotionButton>
     </div>
   );
 }
@@ -370,8 +355,8 @@ function AddRow({
 
   if (adding) {
     return (
-      <form onSubmit={handleSubmit} className="flex items-center gap-2 px-2 py-2.5">
-        <input
+      <Form onSubmit={handleSubmit} className="flex items-center gap-2 px-2 py-2.5">
+        <Input
           ref={ref}
           value={text}
           onChange={(e) => setText(e.target.value)}
@@ -380,24 +365,24 @@ function AddRow({
           placeholder="I am... / I have... / I can..."
           className="flex-1 text-sm bg-transparent border-b border-primary focus:outline-none pb-0.5"
         />
-        <button type="submit" disabled={!text.trim()} className="text-xs font-medium text-primary disabled:opacity-40">
+        <Pressable type="submit" disabled={!text.trim()} className="text-xs font-medium text-primary disabled:opacity-40">
           Add
-        </button>
-        <button type="button" onClick={() => { setAdding(false); setText(""); }} className="text-xs text-muted-foreground hover:text-foreground">
+        </Pressable>
+        <Pressable type="button" onClick={() => { setAdding(false); setText(""); }} className="text-xs text-muted-foreground hover:text-foreground">
           Cancel
-        </button>
-      </form>
+        </Pressable>
+      </Form>
     );
   }
 
   return (
-    <motion.button
+    <MotionButton
       whileTap={{ scale: 0.97 }}
       onClick={() => setAdding(true)}
       className="flex items-center gap-2.5 text-sm text-muted-foreground hover:text-foreground transition-colors px-2 py-2.5 w-full"
     >
       Add affirmation
-    </motion.button>
+    </MotionButton>
   );
 }
 
@@ -607,7 +592,7 @@ export default function AffirmationsPage() {
         className={cn(
           "rounded-2xl p-6 space-y-4",
           goalMet
-            ? "bg-emerald-500/10 border border-emerald-500/20"
+            ? "bg-primary/10 border border-primary/20"
             : "bg-foreground text-background"
         )}
       >
@@ -616,7 +601,7 @@ export default function AffirmationsPage() {
             <p
               className={cn(
                 "text-[11px] font-semibold tracking-[0.16em] uppercase",
-                goalMet ? "text-emerald-600 dark:text-emerald-400" : "text-background/50"
+                goalMet ? "text-primary dark:text-primary" : "text-background/50"
               )}
             >
               {goalMet ? "Daily goal complete" : "Today's practice"}
@@ -654,21 +639,21 @@ export default function AffirmationsPage() {
         </div>
 
         {goalMet ? (
-          <motion.button
+          <MotionButton
             whileTap={{ scale: 0.98 }}
             onClick={() => setShowRecap(true)}
-            className="w-full flex items-center justify-center gap-2 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-white font-semibold text-sm transition-colors"
+            className="w-full flex items-center justify-center gap-2 py-3 rounded-xl bg-primary hover:bg-white text-primary-foreground font-semibold text-sm transition-colors"
           >
             All done - view recap
-          </motion.button>
+          </MotionButton>
         ) : sorted.length > 0 ? (
-          <motion.button
+          <MotionButton
             whileTap={{ scale: 0.98 }}
             onClick={() => setInRound(true)}
             className="w-full flex items-center justify-center gap-2 py-3 rounded-xl bg-background text-foreground hover:bg-background/90 font-semibold text-sm transition-colors"
           >
             {rounds === 0 ? "Begin practice" : `Start round ${rounds + 1}`}
-          </motion.button>
+          </MotionButton>
         ) : (
           <p className="text-sm text-background/40 text-center py-1">
             Add affirmations below to begin
@@ -739,14 +724,14 @@ export default function AffirmationsPage() {
 
       {/* Generate with AI */}
       <motion.div {...fadeUp(0.18)} className="flex justify-center pt-1">
-        <motion.button
+        <MotionButton
           whileTap={{ scale: 0.97 }}
           onClick={handleGenerate}
           disabled={generating || staging.length > 0}
           className="flex items-center gap-1.5 mx-auto text-xs text-muted-foreground hover:text-foreground transition-colors disabled:opacity-40"
         >
           {generating ? "Generating..." : "Generate with AI"}
-        </motion.button>
+        </MotionButton>
       </motion.div>
 
       {/* From a vision */}
@@ -755,9 +740,9 @@ export default function AffirmationsPage() {
           <p className="text-[11px] font-semibold tracking-[0.16em] uppercase text-muted-foreground/40 mb-3">
             From a vision
           </p>
-          <form onSubmit={handleParseVision} className="rounded-2xl border border-border bg-card shadow-sm overflow-hidden">
+          <Form onSubmit={handleParseVision} className="rounded-2xl border border-border bg-card shadow-sm overflow-hidden">
             <div className="px-4 pt-4 pb-3">
-              <textarea
+              <Textarea
                 value={visionText}
                 onChange={(e) => setVisionText(e.target.value)}
                 onKeyDown={(e) => {
@@ -778,22 +763,22 @@ export default function AffirmationsPage() {
                     initial={{ opacity: 0, x: -4 }}
                     animate={{ opacity: 1, x: 0 }}
                     exit={{ opacity: 0 }}
-                    className="flex items-center gap-1 text-xs text-emerald-500 font-medium"
+                    className="flex items-center gap-1 text-xs text-primary font-medium"
                   >
                     {visionAdded} affirmation{visionAdded === 1 ? "" : "s"} added
                   </motion.span>
                 )}
                 {visionAdded === 0 && <span />}
               </AnimatePresence>
-              <button
+              <Pressable
                 type="submit"
                 disabled={!visionText.trim() || visionParsing}
                 className="flex items-center gap-1.5 text-xs font-semibold text-primary disabled:opacity-30 hover:opacity-80 transition-opacity"
               >
                 {visionParsing ? "Transforming..." : "Transform"}
-              </button>
+              </Pressable>
             </div>
-          </form>
+          </Form>
         </div>
       </motion.div>
     </div>

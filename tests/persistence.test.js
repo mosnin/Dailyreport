@@ -193,3 +193,43 @@ describe("Better Auth profile migration", () => {
     expect(await user.ensure()).toMatchObject({ email, clerkId: "user_456", authId: user.claims.subject });
   });
 });
+
+describe("Applied IQ study notes", () => {
+  it("keeps topic notes inside their owner's log and requires a current revision to edit", async () => {
+    const { owner, userId, other, peerId } = await fixture();
+    const topicId = "retrieval";
+    const reading = { userId, date, topicId, skill: "Retrieval", whatLearned: "Testing effect", minutes: 12 };
+    const id = await owner.mutation(api.education.log, reading);
+    const query = { userId, topicId };
+    const { items: [note] } = await owner.query(api.education.notesForTopic, query);
+    expect(note._id).toBe(id);
+    const revision = { id, expected: note.createdAt, minutes: 14, whatLearned: "Free recall", notes: "Experiment 2" };
+    await expect(other.query(api.education.notesForTopic, query)).rejects.toThrow();
+    await expect(other.mutation(api.education.reviseNote, revision)).rejects.toThrow();
+    expect(await other.query(api.education.notesForTopic, { userId: peerId, topicId })).toEqual({ items: [], more: false });
+    await owner.mutation(api.education.reviseNote, revision);
+    await expect(owner.mutation(api.education.reviseNote, revision)).rejects.toThrow(/changed/);
+    const [saved] = await owner.query(api.education.getForDate, { userId, date });
+    expect(saved).toMatchObject({ topicId, whatLearned: "Free recall", notes: "Experiment 2", minutes: 14 });
+    expect(saved.mastery).toBeUndefined();
+    await expect(owner.mutation(api.education.log, { ...reading, minutes: 0 })).rejects.toThrow();
+    await expect(owner.mutation(api.education.log, { ...reading, whatLearned: "  " })).rejects.toThrow();
+  });
+
+  it("paginates a busy topic without skipping older entries or duplicating the boundary", async () => {
+    const { owner, userId } = await fixture();
+    const query = { userId, topicId: "probability" };
+    const ids = [];
+    for (let i = 0; i < 22; i++) {
+      vi.advanceTimersByTime(1000);
+      ids.unshift(await owner.mutation(api.education.log, {
+        ...query, date, skill: "Probability", minutes: 5, whatLearned: "Trial " + i,
+      }));
+    }
+    const a = await owner.query(api.education.notesForTopic, query);
+    const b = await owner.query(api.education.notesForTopic, { ...query, before: a.items.at(-1)._creationTime });
+    expect(a.more).toBe(true);
+    expect(b.more).toBe(false);
+    expect(a.items.concat(b.items).map(t => t._id)).toEqual(ids);
+  });
+});
