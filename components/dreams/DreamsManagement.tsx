@@ -57,7 +57,7 @@ function EditorForm({ userId, initial, close, stale }: Editor) {
   return (
     <Form className="rq-entry grid gap-4" onSubmit={submit}>
       <label>
-        What do you want to picture?
+        What moment do you want to rehearse?
         <Textarea
           name="vision"
           disabled={busy}
@@ -82,7 +82,7 @@ function EditorForm({ userId, initial, close, stale }: Editor) {
       {stale ? (
         <p role="alert">This vision changed elsewhere. Reopen it to edit the latest version.</p>
       ) : error ? (
-        <p role="alert">Couldn’t save. Check your connection and try again.</p>
+        <p role="alert">We couldn’t confirm the save. Check your visions before trying again.</p>
       ) : null}
       <div className="flex gap-3 justify-end">
         {close && (
@@ -126,7 +126,7 @@ export function DreamsManagement({ userId, completed, open }: ManagementProps) {
         </div>
         {!items.length ? (
           <div className="grid gap-5">
-            <p>Choose a moment you want to rehearse. You can picture it with a timer whenever you like.</p>
+            <p>Save a moment you want to rehearse. Each practice has a one-minute timer.</p>
             <EditorForm userId={userId} />
           </div>
         ) : (
@@ -147,7 +147,7 @@ export function DreamsManagement({ userId, completed, open }: ManagementProps) {
                       label={"Remove " + name}
                       action="Remove vision"
                       title="Remove this vision?"
-                      detail="You can still see completed practices in History."
+                      detail="This permanently removes your vision. Completed practices stay in History."
                       onConfirm={async () => {
                         await remove({ dreamId: item._id, expectedTitle: item.title });
                         toast.success("Vision removed.");

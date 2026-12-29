@@ -81,18 +81,18 @@ export default function PatternsPage() {
               <h2>Reflection and study</h2>
               <p className="mt-2 text-muted-foreground text-sm">
                 {data.current.both === 1
-                  ? "You studied and wrote a report on the same day once."
+                  ? "One day included both a report and a study session."
                   : data.current.both
-                    ? "You studied and wrote a report on " + data.current.both + " days."
+                    ? "You logged both a study session and a report on " + data.current.both + " days."
                     : data.current.reports || data.current.study
-                      ? "No days with both a report and a logged session."
+                      ? "No day had both a report and a study session."
                       : "No reports or study sessions in this period."}
               </p>
             </div>
             {data.current.reports || data.current.study ? (
               <div className="px-2 pb-4 sm:px-5">
                 <LineTrend
-                  title="Running total of days with a report or a study session"
+                  title="Running totals for report days and study days"
                   data={data.trend}
                   xKey="date"
                   domain={[0, Math.max(2, data.current.reports, data.current.study)]}
@@ -152,7 +152,7 @@ export default function PatternsPage() {
             <section className="mt-9">
               <h2>Reports with study sessions</h2>
               <p className="mt-1 text-sm text-muted-foreground">
-                Read the daily report alongside the first study session you logged that day.
+                Each date links to your report and the first study session you logged that day.
               </p>
               <ul className="divide-y divide-border mt-3">
                 {data.pairs.slice(0, show).map((pair) => (

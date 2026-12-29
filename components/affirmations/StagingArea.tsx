@@ -45,7 +45,7 @@ export function StagingArea({
           <span className="text-sm font-semibold">{allDecided ? "All reviewed" : "AI suggestions"}</span>
         </div>
         <span role="status" className="text-xs text-muted-foreground tabular-nums">
-          {decided} / {items.length} decided
+          {decided} of {items.length} reviewed
         </span>
       </div>
 
@@ -85,11 +85,11 @@ export function StagingArea({
           <p className="text-sm text-muted-foreground">
             {accepted > 0
               ? `${accepted} affirmation${accepted === 1 ? "" : "s"} added to your list.`
-              : "None kept - generate again to try new ones."}
+              : "You skipped all the suggestions. Your list is unchanged."}
           </p>
           <Pressable
             onClick={onDone}
-            className="text-xs text-primary hover:text-primary font-medium transition-colors"
+            className="text-sm min-h-11 min-w-11 text-primary font-medium transition-colors"
           >
             Done
           </Pressable>

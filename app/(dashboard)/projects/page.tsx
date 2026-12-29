@@ -58,7 +58,7 @@ function ProjectCard({ project: p, goals }: { project: Project; goals?: GoalOpti
       await update({ ...action, archived: !p.archived });
       toast.success(p.archived ? "Project restored." : "Moved to Archive.");
     } catch {
-      toast.error("Couldn’t move the project. Check the latest version.");
+      toast.error("We couldn’t confirm the move. Check the project status and try again.");
     } finally {
       wait(false);
     }
@@ -197,10 +197,10 @@ export default function ProjectsPage() {
               </h2>
               <p className="mt-2 text-sm text-muted-foreground">
                 {view === "archive"
-                  ? "Archive a project to keep its updates for later."
+                  ? "Archive a project to hide it from open projects and keep its updates."
                   : view === "done"
                     ? "Projects move here when they reach 100%."
-                    : "Start with a project, then record milestones and time spent."}
+                    : "Create a project to track milestones and hours."}
               </p>
             </BentoCard>
           )}

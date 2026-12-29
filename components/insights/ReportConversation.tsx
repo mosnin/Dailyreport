@@ -25,11 +25,11 @@ type Message = { role: "user"; text: string } | { role: "assistant"; text: strin
 const STARTER_PROMPTS = [
   "Which plans did I carry over last week?",
   "Chart my reporting days by week.",
-  "Where did I change my approach?",
+  "Which plan changed after I tried it?",
 ];
 
 const HISTORY_PROMPTS = [
-  "When did I last solve a similar problem?",
+  "Which problems did I resolve more than once?",
   "What helped me regain focus?",
   "What goals have I returned to most often?",
 ];
@@ -111,7 +111,7 @@ export function ReportConversation({ recent = false }: { recent?: boolean }) {
         ...prev,
         {
           role: "assistant",
-          text: result.message ?? "No response.",
+          text: result.message,
           chart: result.chart ?? null,
         },
       ]);
@@ -134,12 +134,12 @@ export function ReportConversation({ recent = false }: { recent?: boolean }) {
     <section className="flex flex-col gap-3 pb-6 min-w-0 [overflow-wrap:anywhere]">
       <h2 className="rq-h2">{recent ? "Ask about recent reports" : "Search past reports by meaning"}</h2>
       <p id="chat-scope" className="text-sm text-muted-foreground">
-        Sending a question shares this conversation and{" "}
+        When you send a question, Reports shares this conversation and{" "}
         {recent
           ? "up to 30 daily reports and 12 weekly reviews"
           : "up to 5 related daily reports and 3 weekly reviews"}{" "}
         with OpenAI.
-        {!recent && " Matches come from reports indexed while automatic analysis was on."}
+        {!recent && " Only reports indexed during automatic analysis can appear in these results."}
       </p>
       {!messages.length && (
         <Link href={recent ? "/chat" : "/search"} className="rq-text-link min-h-10 self-start">
@@ -206,6 +206,7 @@ export function ReportConversation({ recent = false }: { recent?: boolean }) {
                 setError(false);
                 inputRef.current?.focus();
               }}
+              aria-label={"Use question “" + p + "”"}
               className="text-left min-h-10 text-sm border border-border rounded-xl px-3 py-1.5 text-muted-foreground hover:bg-accent hover:text-foreground transition-colors flex items-center gap-1.5"
             >
               <BarChart2 className="w-3 h-3" />
@@ -217,7 +218,7 @@ export function ReportConversation({ recent = false }: { recent?: boolean }) {
 
       {error && (
         <p role="alert" className="text-sm">
-          Couldn’t get an answer. Your question is still here. Try again.
+          We couldn’t get an answer. Your question is still in the box. Try again.
         </p>
       )}
       <Form onSubmit={handleSubmit} className="shrink-0 pt-3 border-t border-border flex gap-2 items-end">

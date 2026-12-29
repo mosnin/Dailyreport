@@ -43,7 +43,7 @@ function Rehearsal({
     ? {
         title: practice.dream.title,
         description:
-          "Picture where you are. What do you notice? Imagine taking the next step, including how you’ll handle a setback.",
+          "Picture the setting. What do you notice first? Imagine your next step and how you’ll respond if something goes wrong.",
       }
     : practice.source.scenarios[practice.index];
   async function finish() {
@@ -110,7 +110,7 @@ function Rehearsal({
             >
               <span role="timer" className="text-2xl tabular-nums">
                 {remaining}
-                <span className="sr-only"> seconds left</span>
+                <span className="sr-only">{remaining === 1 ? " second left" : " seconds left"}</span>
               </span>
             </ScoreRing>
             <Button variant="secondary" onClick={finish}>
@@ -121,7 +121,7 @@ function Rehearsal({
         {phase === "saving" && <p role="status">Saving…</p>}
         {phase === "retry" && (
           <>
-            <p role="alert">Couldn’t save. Try again or reopen the practice if it changed.</p>
+            <p role="alert">We couldn’t save your practice. Try again. If the scene changed, reopen it first.</p>
             <Button onClick={finish}>Try again</Button>
           </>
         )}
@@ -162,7 +162,7 @@ export function DreamsClient({ userId }: { userId: Id<"users"> }) {
     try {
       await generate({ userId, date: day, force: count > 0 });
     } catch {
-      fail("Couldn’t create scenes. Your visions are still here. Try again later.");
+      fail("We couldn’t create scenes. You can still practice a personal vision.");
     } finally {
       wait(false);
     }
@@ -227,14 +227,13 @@ export function DreamsClient({ userId }: { userId: Id<"users"> }) {
           <DisclosureTitle>{count ? "Change guided scenes" : "Create guided scenes with AI"}</DisclosureTitle>
           <div className="rq-review-choice">
             <p>
-              Send visions, current goals, open problems and style preferences to OpenAI for a set of
-              one-minute scenes.
+              OpenAI uses your visions, goals, open problems and writing preferences to draft one-minute scenes.
             </p>
             <div className="flex flex-wrap items-center gap-4">
               {count ? (
                 <Confirm
                   title="Replace today’s guided scenes?"
-                  detail="This clears progress on today’s guided scenes. Your personal practice and previous days stay in History."
+                  detail="This replaces today’s guided scenes and clears their progress. Personal practices and previous days stay in History."
                   action="Replace scenes"
                   onConfirm={create}
                   disabled={pending}

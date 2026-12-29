@@ -60,7 +60,7 @@ const icons: Record<string, AppIcon> = {
 const activities = [
   ["Save a daily report", rewards.report],
   ["Log a tracker", rewards.trackers],
-  ["Complete a ritual, affirmation or visualization", rewards.practice],
+  ["Complete a ritual, affirmation round or visualization", rewards.practice],
   ["Record study time", rewards.minutes],
   ["Submit an assessment in Applied IQ", rewards.attempts],
 ] as const;
@@ -77,7 +77,7 @@ function PointsGuide() {
         <DialogContent className="quest-guide">
           <DialogTitle>How points work</DialogTitle>
           <DialogDescription>
-            Each activity earns experience points (XP) once per day. Every {levelSize} XP adds a level.
+            Earn experience points (XP) once a day for each activity below. Every {levelSize} XP adds a level.
           </DialogDescription>
           <dl>
             {activities.map(([name, points]) => (
@@ -88,12 +88,10 @@ function PointsGuide() {
             ))}
           </dl>
           <p>
-            Any of these activities keeps your streak going. You have until midnight in your time zone to count
-            today.
+            Any one of these activities keeps your streak going. Points count toward the date of the activity, even if you log it later.
           </p>
           <p>
-            Edits update your totals. Repeating an activity on the same date won’t add points. Applied IQ
-            measures mastery separately, using your assessment evidence.
+            Editing an entry can change your totals. Applied IQ uses assessment evidence to measure mastery separately.
           </p>
         </DialogContent>
       </Dialog>
@@ -201,7 +199,7 @@ function Pattern({ stats }: { stats: Progress }) {
             key={length}
             data={points}
             title="Experience points earned each day"
-            domain={[0, 40]}
+            domain={[0, Object.values(rewards).reduce((sum, xp) => sum + xp, 0)]}
             suffix=" XP"
             height={218}
             series={[
@@ -323,8 +321,8 @@ function FirstSteps() {
   return (
     <BentoCard className="quest-first">
       <div>
-        <h2>Start your first streak</h2>
-        <p>Write about today or record what you learned. Either one counts.</p>
+        <h2>Start a streak</h2>
+        <p>Save a report or log study time to earn your first points.</p>
       </div>
       <div>
         <Link className="rq-primary-link" href="/reports/daily">
@@ -410,7 +408,7 @@ export default function ProgressPage() {
         </div>
       ) : p === null ? (
         <BentoCard className="quest-note">
-          <p role="alert">Couldn’t load your progress. Try again when you’re connected.</p>
+          <p role="alert">We couldn’t load your progress. Check your connection and try again.</p>
           <Button onClick={retry} disabled={pending}>
             {pending ? "Retrying…" : "Try again"}
           </Button>
@@ -422,7 +420,7 @@ export default function ProgressPage() {
           ) : (
             <BentoCard className="quest-note">
               <p role="status">
-                Showing Reports only. Reconnect to Applied IQ to see your full streak, level and badges.
+                Showing Reports only. We couldn’t load your assessments. Try again to see your full streak, level and badges.
               </p>
               <Button onClick={retry} disabled={pending}>
                 {pending ? "Retrying…" : "Try again"}

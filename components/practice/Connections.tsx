@@ -63,8 +63,7 @@ function ImportPanel({ userId }: { userId: Id<"users"> }) {
       </Collapsible.Trigger>
       <Collapsible.Panel>
         <p className="text-sm text-muted-foreground mt-2 mb-1">
-          Import up to 100 boards or spaces. Sync updates names and links, keeping your deadlines, notes and
-          progress.
+          Import up to 100 Trello boards or ClickUp spaces. Sync updates names and links. Your deadlines, notes and progress stay the same.
         </p>
         {platforms.map((platform) => {
           const linked = !stale[platform] && !!accounts?.some((a) => a.platform === platform && a.connected);
@@ -78,7 +77,7 @@ function ImportPanel({ userId }: { userId: Id<"users"> }) {
                 disabled={!!busy || !accounts}
                 onClick={() => run(platform, linked)}
               >
-                {busy === platform ? "Working…" : label}
+                {busy === platform ? linked ? "Syncing…" : "Connecting…" : label}
               </Button>
             </div>
           );

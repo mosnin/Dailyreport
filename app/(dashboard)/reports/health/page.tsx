@@ -17,7 +17,7 @@ const groups: Group[] = [
       { key: "sleepHours", title: "Sleep (hours)", kind: "number", min: 0, max: 24 },
       { key: "water", title: "Water (glasses)", kind: "number", min: 0 },
       { key: "exerciseMinutes", title: "Exercise (minutes)", kind: "number", min: 0, max: 1440 },
-      { key: "exerciseType", title: "Activity", kind: "text", hint: "Walk, swim, cycle…" },
+      { key: "exerciseType", title: "Activity", kind: "text", hint: "A walk after lunch" },
       { key: "weight", title: "Weight", kind: "number", min: 0 },
       { key: "nutrition", title: "Nutrition · 1 poor to 10 excellent", kind: "scale" },
     ],
@@ -31,7 +31,7 @@ const groups: Group[] = [
     ],
   },
   {
-    title: "Reflections",
+    title: "Reflection",
     fields: [
       { key: "win", title: "What went well?", kind: "text" },
       { key: "gratitude", title: "What did you appreciate?", kind: "text" },

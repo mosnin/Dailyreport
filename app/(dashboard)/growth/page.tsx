@@ -42,7 +42,7 @@ function Skill({ item, goals }: { item: Practice; goals?: GoalOption[] }) {
       await update({ ...identity, status: "achieved", progress: 100 });
       toast.success("Marked as achieved.");
     } catch {
-      toast.error("Couldn’t save. Check your latest progress.");
+      toast.error("We couldn’t confirm the change. Check your progress and try again.");
     } finally {
       wait(false);
     }
@@ -69,7 +69,7 @@ function Skill({ item, goals }: { item: Practice; goals?: GoalOption[] }) {
             className="rq-icon"
             title={"Delete this " + label.toLowerCase() + "?"}
             action={"Delete " + label.toLowerCase()}
-            detail={"“" + item.title + "” and its progress will be removed. Your study log will stay intact."}
+            detail={"“" + item.title + "” and its progress will be permanently deleted. Your study sessions stay in the log."}
             onConfirm={async () => {
               await remove(identity);
               toast.success(label + " removed.");
@@ -167,8 +167,8 @@ export default function GrowthPage() {
               <h2>{!items.length ? "Choose something to practice" : "No matches"}</h2>
               <p className="mt-2 text-sm text-muted-foreground">
                 {!items.length
-                  ? "Name a skill to develop or a fear to work through. Record what you tried after each session."
-                  : "Select All to see your other entries."}
+                  ? "Choose a skill to build or a fear to work through. Log what you tried after each session."
+                  : "Choose All to see every skill and fear."}
               </p>
             </BentoCard>
           )}

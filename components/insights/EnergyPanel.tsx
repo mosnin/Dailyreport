@@ -50,7 +50,7 @@ function FactorList({
       </div>
 
       {factors.length === 0 ? (
-        <p className="text-sm text-muted-foreground italic">No patterns detected yet.</p>
+        <p className="text-sm text-muted-foreground italic">No recurring factors in these notes.</p>
       ) : (
         <ul className="space-y-3">
           {factors.map(({ factor, count }) => (
@@ -85,7 +85,7 @@ export function EnergyPanel({ userId }: { userId: Id<"users"> }) {
         "skipped" in result ? "Add an energy note to your daily report first." : "Energy review updated.",
       );
     } catch {
-      setMessage("Couldn’t update your review. You can still read your energy notes below.");
+      setMessage("We couldn’t update the review. Your energy notes are still available above.");
     } finally {
       setLoading(false);
     }
@@ -103,7 +103,7 @@ export function EnergyPanel({ userId }: { userId: Id<"users"> }) {
         </div>
         {entries.length === 0 ? (
           <p className="text-sm text-muted-foreground">
-            Use the Energy question in your daily report to note what helped you recharge or left you tired.
+            In your daily report, note what gave you energy or left you tired.
           </p>
         ) : (
           <ul className="divide-y divide-border max-h-72 overflow-auto">
@@ -127,7 +127,7 @@ export function EnergyPanel({ userId }: { userId: Id<"users"> }) {
       </BentoCard>
       {entries.length > 0 && (
         <div className="rq-review-choice">
-          <p>Share the energy notes from your last 90 reports with OpenAI to look for patterns.</p>
+          <p>OpenAI can look for patterns in energy notes from up to 90 recent daily reports.</p>
           <Button onClick={review} disabled={loading}>
             {loading ? "Reviewing…" : analysis ? "Update review" : "Review with AI"}
           </Button>

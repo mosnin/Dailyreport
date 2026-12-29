@@ -43,7 +43,7 @@ export default function RitualsPage() {
       await operation();
       after?.();
     } catch {
-      fail("Couldn’t save. Check the latest version and try again.");
+      fail("We couldn’t confirm the change. Check your rituals before trying again.");
     } finally {
       wait("");
     }
@@ -134,7 +134,7 @@ export default function RitualsPage() {
                               onChange={(e) => select({ ...field, value: e.target.value })}
                             />
                           </label>
-                          {field.before !== r.title && <p role="alert">Saved in another tab · {r.title}</p>}
+                          {field.before !== r.title && <p role="alert">Updated elsewhere · {r.title}</p>}
                           <div className="flex gap-3 justify-end">
                             <Button
                               type="button"
@@ -189,7 +189,7 @@ export default function RitualsPage() {
                               detail={
                                 "“" +
                                 r.title +
-                                "” will leave your daily list. Saved check-ins will remain in History."
+                                "” will be removed from your daily list. Past check-ins stay in History."
                               }
                               onConfirm={async () => {
                                 await remove({ ritualId: r._id, expectedTitle: r.title });
@@ -208,7 +208,7 @@ export default function RitualsPage() {
               </div>
             </div>
           ) : (
-            <h2>Choose a daily ritual</h2>
+            <h2>What would you like to do each day?</h2>
           )}
           <Form
             className="rq-entry rq-practice-new"

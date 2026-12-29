@@ -93,8 +93,8 @@ function Goal({ item }: { item: Doc<"goals"> }) {
         {(failed || item.title !== edit.original) && (
           <p className="w-full text-sm" role="alert">
             {item.title !== edit.original
-              ? "This goal changed in another tab. Copy your edits before reopening it."
-              : "Couldn’t update this goal. Try again."}
+              ? "This goal changed elsewhere. Copy your edits, then reopen it to see the latest version."
+              : "We couldn’t save this goal. Try again."}
           </p>
         )}
       </Form>
@@ -112,7 +112,7 @@ function Goal({ item }: { item: Doc<"goals"> }) {
             await toggle({ goalId: item._id, completed: !item.completed });
             toast.success(item.completed ? "Goal reopened." : "Goal completed.");
           } catch {
-            toast.error("Couldn’t update this goal. Try again.");
+            toast.error("We couldn’t save this goal. Try again.");
           } finally {
             wait(false);
           }
@@ -134,7 +134,7 @@ function Goal({ item }: { item: Doc<"goals"> }) {
       </Pressable>
       <Confirm
         title="Delete this goal?"
-        detail={"This permanently removes “" + item.title + "” from your goals."}
+        detail={"This permanently deletes “" + item.title + "”. Linked projects and study sessions stay in your account."}
         onConfirm={async () => {
           await remove({ goalId: item._id, expectedTitle: item.title });
           toast.success("Goal deleted.");
@@ -242,7 +242,7 @@ export function GoalSection({
           </Button>
           {error === key && (
             <p role="alert" className="text-sm">
-              Couldn’t save your goal. Your draft is here.
+              We couldn’t confirm the save. Your draft is still here. Check the list before trying again.
             </p>
           )}
         </Form>
@@ -264,7 +264,7 @@ export function GoalSection({
           </ul>
         </section>
       ) : (
-        <p className="mt-5 text-sm text-muted-foreground">No goals for this period.</p>
+        <p className="mt-5 text-sm text-muted-foreground">No goals for these dates.</p>
       )}
       {category === "weekly" && (
         <div className="mt-6 flex gap-5 flex-wrap">

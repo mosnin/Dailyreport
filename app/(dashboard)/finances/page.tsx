@@ -26,7 +26,7 @@ const groups: Group[] = [
     fields: [
       { key: "income", title: "Income", kind: "number" },
       { key: "spending", title: "Spending", kind: "number" },
-      { key: "saved", title: "Savings", kind: "number", hint: "Defaults to income minus spending" },
+      { key: "saved", title: "Savings", kind: "number", hint: "Leave blank to use income minus spending" },
       { key: "netWorth", title: "Net worth", kind: "number" },
     ],
   },
@@ -34,7 +34,7 @@ const groups: Group[] = [
     title: "Context",
     fields: [
       { key: "financialStress", title: "Financial stress · 1 calm to 10 overwhelmed", kind: "scale" },
-      { key: "category", title: "Main category", kind: "text", hint: "Housing, groceries, travel…" },
+      { key: "category", title: "Main category", kind: "text", hint: "Groceries" },
       { key: "notes", title: "Notes", kind: "notes" },
     ],
   },
@@ -96,13 +96,13 @@ function Finances() {
           <BentoCard>
             <h2>No check-ins in the last 90 days</h2>
             <p className="my-3 text-sm text-muted-foreground">
-              Record income and spending together to see your savings rate.
+              To see a savings rate, enter income above zero and either spending or savings for the same day.
             </p>
             <Button onClick={() => change("checkin")}>Log amounts</Button>
           </BentoCard>
         ) : (
           <div className="space-y-5">
-            <h2>Latest figures · 90 days</h2>
+            <h2>Latest values · Past 90 days</h2>
             <MetricOverview
               area={scores?.areas.find((a) => a.key === "finance")}
               name="Finance"

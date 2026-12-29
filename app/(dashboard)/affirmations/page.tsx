@@ -47,7 +47,7 @@ function Row({ item }: { item: Item }) {
       edit(null);
       toast.success("Affirmation saved.");
     } catch {
-      fail("Couldn’t save. Check your changes and try again.");
+      fail("We couldn’t save your edit. Check the latest version and try again.");
     } finally {
       wait(false);
     }
@@ -68,7 +68,7 @@ function Row({ item }: { item: Item }) {
         </label>
         {stale ? (
           <div className="rq-conflict" role="alert">
-            <p>Saved elsewhere · {item.text}</p>
+            <p>Updated elsewhere · {item.text}</p>
             <Pressable
               type="button"
               className="rq-text-link min-h-11"
@@ -103,7 +103,7 @@ function Row({ item }: { item: Item }) {
           try {
             await pin({ id: item._id, pinned: !isPinned });
           } catch {
-            toast.error("Couldn’t change the pin. Try again.");
+            toast.error("We couldn’t update your pins. Try again.");
           } finally {
             wait(false);
           }
@@ -125,7 +125,7 @@ function Row({ item }: { item: Item }) {
           title="Remove this affirmation?"
           label={"Remove " + title}
           className="rq-icon"
-          detail="This removes it from future rounds. Your completed rounds will stay in History."
+          detail="This permanently removes the affirmation from your list. Completed rounds stay in History."
           onConfirm={async () => {
             await remove(identity);
             toast.success("Affirmation removed.");
@@ -192,15 +192,15 @@ function Round({ reading, userId, close }: { reading: Reading; userId: Id<"users
           <div className="rq-round-end">
             <ScoreRing value={(number / target) * 100} size={118} label="Completed rounds">
               <strong>
-                {number} / {target}
+                {number > target ? number : number + " / " + target}
               </strong>
             </ScoreRing>
             <DialogDescription>
               {number >= target
-                ? "You reached today’s practice goal."
+                ? "You’ve reached today’s goal."
                 : number === target - 1
-                  ? "One more round to reach today’s goal."
-                  : target - number + " rounds left today."}
+                  ? "One more round to reach your goal."
+                  : target - number + " rounds to reach your goal."}
             </DialogDescription>
             <Button onClick={close}>Done</Button>
           </div>
@@ -213,7 +213,7 @@ function Round({ reading, userId, close }: { reading: Reading; userId: Id<"users
             <p className="rq-round-text" key={index} aria-live="polite">
               {items[index].text}
             </p>
-            {failed && <p role="alert">Couldn’t confirm this round. Check your connection and try again.</p>}
+            {failed && <p role="alert">We couldn’t confirm this round. Check your connection and finish it again.</p>}
             <div className="flex items-center gap-3 justify-between">
               <Button variant="secondary" disabled={!index || busy} onClick={() => move(index - 1)}>
                 <ArrowLeft size={16} />
@@ -268,7 +268,7 @@ function Suggestions({ userId }: { userId: Id<"users"> }) {
       if (!rows.length) throw Error();
       show(rows.map((text, i) => ({ id: "idea-" + i, text, status: "pending" })));
     } catch {
-      toast.error("Couldn’t draft suggestions. Your writing is still here.");
+      toast.error("We couldn’t draft suggestions. Try again or write your own affirmation.");
     } finally {
       wait("");
     }
@@ -289,7 +289,7 @@ function Suggestions({ userId }: { userId: Id<"users"> }) {
                 await save({ userId, text: item.text, source: "ai" });
                 result(id, "accepted");
               } catch {
-                toast.error("Couldn’t save. Try again.");
+                toast.error("We couldn’t confirm the save. Check your list before adding this suggestion again.");
               } finally {
                 wait("");
               }
@@ -301,8 +301,7 @@ function Suggestions({ userId }: { userId: Id<"users"> }) {
           <>
             <div className="rq-review-choice">
               <p>
-                Use up to five recent reports, current goals, dreams and writing preferences to draft
-                suggestions with OpenAI.
+                OpenAI uses up to five recent reports, current goals, visions and writing preferences to suggest affirmations.
               </p>
               <Pressable
                 type="button"
@@ -334,7 +333,7 @@ function Suggestions({ userId }: { userId: Id<"users"> }) {
                 />
               </label>
               <p className="text-sm text-muted-foreground">
-                Send this text to OpenAI. Choose which suggestions to keep.
+                OpenAI uses this text to suggest affirmations. You choose which ones to save.
               </p>
               <Pressable type="submit" className="rq-text-link min-h-11" disabled={!text.trim() || !!pending}>
                 {pending === "vision" ? "Drafting…" : "Suggest from vision"}
@@ -369,7 +368,7 @@ export default function Affirmations() {
       type("");
       toast.success("Affirmation added.");
     } catch {
-      fail("Couldn’t save. Your affirmation is still here.");
+      fail("We couldn’t confirm the save. Your text is still here. Check your list before trying again.");
     } finally {
       wait(false);
     }
@@ -385,7 +384,7 @@ export default function Affirmations() {
             <BentoCard className="rq-round-header">
               <ScoreRing size={72} stroke={6} label="Rounds today" value={(count / target) * 100}>
                 <strong>
-                  {count} / {target}
+                  {count > target ? count : count + " / " + target}
                 </strong>
               </ScoreRing>
               <div>

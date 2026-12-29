@@ -143,7 +143,7 @@ export function CheckIn({ date, entries, sections, save, navigate, action }: Pro
         )}
         {stale(key) && (
           <div role="alert" className="rq-conflict">
-            <p>Saved in another session · {String(initial(key) ?? "Cleared")}</p>
+            <p>Latest saved answer · {String(initial(key) ?? "Cleared")}</p>
             <Pressable
               type="button"
               className="rq-text-link min-h-11"
@@ -187,7 +187,7 @@ export function CheckIn({ date, entries, sections, save, navigate, action }: Pro
       keep((old) => ({ ...old, [date]: {} }));
       toast.success(action + " saved.");
     } catch {
-      fail("Couldn’t save. Check your values and try again.");
+      fail("We couldn’t confirm the save. Check your entries and try again.");
     } finally {
       wait(false);
     }
@@ -244,9 +244,9 @@ export function CheckIn({ date, entries, sections, save, navigate, action }: Pro
             <p role="status">
               {error ||
                 (conflict ? (
-                  "Compare your edits above."
+                  "Choose which answers to keep above."
                 ) : dirty && !filled ? (
-                  "Keep at least one answer."
+                  "Keep one answer to save this check-in."
                 ) : busy ? (
                   "Saving…"
                 ) : !dirty && stored ? (

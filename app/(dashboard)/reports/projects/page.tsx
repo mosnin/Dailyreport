@@ -72,7 +72,7 @@ function ProjectReport() {
       });
       toast.success(Number(draft.progress) === 100 ? "Project completed." : "Progress saved.");
     } catch {
-      fail("Couldn’t save this update. Check your entries and try again.");
+      fail("We couldn’t confirm the save. Check your updates before trying again.");
     } finally {
       wait(false);
     }
@@ -94,6 +94,7 @@ function ProjectReport() {
       ) : !project ? (
         <BentoCard>
           <h2>No open projects</h2>
+          <p className="text-sm text-muted-foreground">Create a project or reopen one to log progress.</p>
           <Link className="rq-text-link min-h-11" href="/projects">
             Manage projects
             <ArrowUpRight />
@@ -147,7 +148,7 @@ function ProjectReport() {
               </label>
               {stale ? (
                 <div role="alert">
-                  Progress changed elsewhere to {project.progress}%.
+                  This project changed elsewhere. The latest progress is {project.progress}%. You can keep your note and hours.
                   <Pressable
                     className="rq-text-link ml-2 min-h-11"
                     type="button"

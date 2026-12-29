@@ -30,7 +30,7 @@ export function GoalPicker({
       <Picker value={selected} onChange={(e) => change(e.target.value)} disabled={!options}>
         <option value="">No goal</option>
         {selected && !available.some((g) => g._id === selected) && (
-          <option value={selected}>{options ? "Previous goal" : "Loading…"}</option>
+          <option value={selected}>{options ? "Goal unavailable" : "Loading…"}</option>
         )}
         {available.map((g) => (
           <option key={g._id} value={g._id}>

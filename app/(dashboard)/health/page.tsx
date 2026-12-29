@@ -49,7 +49,7 @@ export default function Health() {
         <BentoCard>
           <h2>Start with last night’s sleep</h2>
           <p className="my-2 text-sm text-muted-foreground">
-            Record your sleep and mood on two days to compare them here.
+            Record sleep and mood together on two days to compare them.
           </p>
           {link}
         </BentoCard>
@@ -86,7 +86,7 @@ export default function Health() {
       <MetricOverview area={scores?.areas.find((a) => a.key === "health")} name="Health" metrics={metrics} />
       <div className="rq-metric-grid">
         {sleep.length >= 2 && (
-          <MetricGraph title="Sleep per night">
+          <MetricGraph title="Hours of sleep per night">
             <AreaTrend data={sleep} dataKey="sleepHours" name="Sleep" domain={[0, 12]} suffix=" h" />
           </MetricGraph>
         )}
@@ -96,7 +96,7 @@ export default function Health() {
           </MetricGraph>
         )}
         {exercise.length >= 2 && (
-          <MetricGraph title="Daily exercise">
+          <MetricGraph title="Exercise minutes per day">
             <AreaTrend
               data={exercise}
               dataKey="exerciseMinutes"

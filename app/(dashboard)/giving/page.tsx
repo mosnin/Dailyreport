@@ -59,9 +59,9 @@ function EntryRow({ item }: { item: Entry }) {
           />
         </label>
         {editing.before !== item.text ? (
-          <p role="alert">This entry changed in another tab. Copy your edits before reopening it.</p>
+          <p role="alert">This entry changed elsewhere. Copy your edits before reopening it.</p>
         ) : (
-          failed && <p role="alert">Couldn’t save. Your changes are still here.</p>
+          failed && <p role="alert">We couldn’t confirm the save. Your edits are still here.</p>
         )}
         <div className="flex gap-3">
           <Button type="submit" disabled={busy || !editing.text.trim() || item.text !== editing.before}>
@@ -92,7 +92,7 @@ function EntryRow({ item }: { item: Entry }) {
         title="Delete this entry?"
         label={"Delete entry " + item.text.slice(0, 60)}
         className="rq-icon"
-        detail={"This removes the entry from " + dateName(item.date) + ". You can’t undo this."}
+        detail={"This permanently deletes your entry for " + dateName(item.date) + "."}
         action="Delete entry"
         onConfirm={async () => {
           await remove({ id: item._id, expectedText: item.text });
@@ -183,13 +183,13 @@ export default function GivingPage() {
             <Textarea
               required
               rows={3}
-              placeholder="Time, advice, a practical favor…"
+              placeholder="I helped a classmate prepare for an interview."
               disabled={busy}
               value={text}
               onChange={(e) => keep({ ...drafts, [day]: e.target.value })}
             />
           </label>
-          {failed && <p role="alert">Couldn’t add this entry. Try again when you’re connected.</p>}
+          {failed && <p role="alert">We couldn’t confirm the save. Check the entries below before trying again.</p>}
           <div>
             <Button type="submit" disabled={busy || !userId || !text.trim()}>
               {busy ? "Saving…" : "Add entry"}

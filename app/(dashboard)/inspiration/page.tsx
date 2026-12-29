@@ -131,13 +131,12 @@ function Reading({ userId, today }: { userId: Id<"users">; today: string }) {
       {current && source !== undefined && (
         <div className="rq-review-choice">
           <p>
-            Send recent activity, energy notes, visions, goals and open problems to OpenAI to write short
-            stories for today.
+            OpenAI uses activity and energy notes from up to 10 recent reports, plus your visions, goals and open problems, to write today’s stories.
           </p>
           {posted.length ? (
             <Confirm
               title="Replace today’s stories?"
-              detail="You won’t be able to reopen this set. Stories from earlier days will stay saved."
+              detail="This permanently replaces today’s stories. Stories from earlier days stay saved."
               action="Replace stories"
               disabled={busy}
               onConfirm={request}

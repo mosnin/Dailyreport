@@ -46,9 +46,9 @@ export default function ProblemsPage() {
     try {
       const { analyzed } = await analyze({ userId });
       if (analyzed) toast.success("Review complete. Check the suggestions below.");
-      else toast.info("No matches in the last 60 reports.");
+      else toast.info("No possible resolutions found in your last 60 reports.");
     } catch {
-      toast.error("Couldn’t review your reports. You can still update problems here.");
+      toast.error("We couldn’t review your reports. You can still mark problems as resolved.");
     } finally {
       setAnalyzing(false);
     }
@@ -72,8 +72,7 @@ export default function ProblemsPage() {
           <Puzzle size={24} />
           <h2>What still needs a solution?</h2>
           <p>
-            Record the problem and a next step in your daily report. Use the same title to collect ideas
-            across reports.
+            Give a problem the same title in each daily report to see all your ideas for solving it here.
           </p>
           <Link className="rq-text-link min-h-11 mt-3" href="/reports/daily?prompt=4">
             Open daily report
@@ -104,7 +103,7 @@ export default function ProblemsPage() {
                     <span>
                       {p.title}
                       <small>
-                        Last on {format(parseISO(p.lastSeen), "MMM d, yyyy")} · {p.occurrences}{" "}
+                        Last noted {format(parseISO(p.lastSeen), "MMM d, yyyy")} · {p.occurrences}{" "}
                         {p.occurrences === 1 ? "entry" : "entries"}
                         {p.aiResolved && p.solvedManually === null ? " · Possible resolution" : ""}
                       </small>
@@ -156,8 +155,7 @@ export default function ProblemsPage() {
           {filter === "open" && open > 0 && (
             <section className="rq-review-option">
               <p>
-                Share problems, proposed solutions, resolved items and next steps from your last 60 reports
-                with OpenAI. You decide which problems to close.
+                OpenAI checks problems, solutions and next steps from up to 60 recent reports. You choose which problems to mark as resolved.
               </p>
               <Button variant="secondary" disabled={analyzing} onClick={review}>
                 {analyzing ? "Reviewing…" : "Review with AI"}

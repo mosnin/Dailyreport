@@ -21,7 +21,7 @@ export function DreamsWrapper() {
     migrate({ userId: convexUserId }).catch(() => {
       if (migrated.current !== convexUserId) return;
       migrated.current = null;
-      toast.error("Couldn’t load older goals. Reload to try again.");
+      toast.error("We couldn’t bring in your earlier goals. Reload to try again.");
     });
   }, [convexUserId, convexUser, migrate]);
 

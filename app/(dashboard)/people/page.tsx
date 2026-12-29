@@ -42,8 +42,8 @@ export default function PeoplePage() {
       ) : !data.totalUnique ? (
         <section className="rq-first-entry">
           <Users size={24} />
-          <h2>Who did you speak with today?</h2>
-          <p>Save a name and a note in your daily report. You can find the conversation here later.</p>
+          <h2>Who did you talk to today?</h2>
+          <p>Add a name under People and goals in your daily report. Your notes will appear here.</p>
           <Link className="rq-text-link min-h-11 mt-3" href={report(today)}>
             Open daily report
             <ArrowUpRight />
@@ -79,7 +79,7 @@ export default function PeoplePage() {
           <section className="mt-7">
             <h2>Conversations</h2>
             <p className="mt-1 text-sm text-muted-foreground">
-              Goal connections count only conversations you marked yes or no.
+              Goal connections include only conversations where you chose Yes or No.
             </p>
             {!people.length && (
               <p className="my-5">
@@ -96,7 +96,7 @@ export default function PeoplePage() {
                     <span>
                       <strong>{p.name}</strong>
                       <small>
-                        {p.count} {p.count === 1 ? "entry" : "entries"} · Last on{" "}
+                        {p.count} {p.count === 1 ? "entry" : "entries"} · Last logged{" "}
                         {format(parseISO(p.lastSeen), "MMM d, yyyy")}
                       </small>
                     </span>
@@ -108,7 +108,7 @@ export default function PeoplePage() {
                         <Meter label={p.name + " · Goal connections"} value={p.goalAlignmentPct} height={4} />
                       </span>
                     ) : (
-                      <small>No goal response</small>
+                      <small>Goal link unanswered</small>
                     )}
                     <ArrowUpRight size={17} />
                   </Link>

@@ -168,7 +168,7 @@ export function summarize(history: History) {
     {
       id: "pair",
       title: "In context",
-      description: "Study and write a report on the same day 3 times",
+      description: "On 3 different days, study and save a daily report",
       earned: together,
       goal: 3,
       unit: "days",
@@ -177,7 +177,7 @@ export function summarize(history: History) {
     {
       id: "log",
       title: "Field notes",
-      description: "Log a tracker on 10 different days",
+      description: "Record a tracker entry on 10 different days",
       earned: days.filter((d) => d.trackers > 0).length,
       goal: 10,
       unit: "days",
@@ -204,7 +204,7 @@ export function summarize(history: History) {
     {
       id: "transfer",
       title: "Transfer",
-      description: "Demonstrate mastery on a new task after a week",
+      description: "Demonstrate mastery on a new task at least a week later",
       earned: history.learning?.demonstrated ?? 0,
       goal: 1,
       unit: "objective",

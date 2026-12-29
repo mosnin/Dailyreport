@@ -17,16 +17,16 @@ type Scores = { momentum: number; execution: number; wellbeing: number; growth: 
 type Insight = { weekStartDate: string; scores?: Scores; content?: string };
 
 function momentumLabel(v: number) {
-  if (v >= 30) return "Accelerating";
-  if (v >= 10) return "Improving";
+  if (v >= 30) return "Up";
+  if (v >= 10) return "Up slightly";
   if (v > -10) return "Steady";
-  if (v > -30) return "Slipping";
-  return "Declining";
+  if (v > -30) return "Down slightly";
+  return "Down";
 }
 
 function MomentumDisplay({ value }: { value: number }) {
-  const isUp = value > 10;
-  const isDown = value < -10;
+  const isUp = value >= 10;
+  const isDown = value <= -10;
   const Icon = isUp ? TrendingUp : isDown ? TrendingDown : Minus;
   const color = isUp
     ? "text-primary"
@@ -77,10 +77,10 @@ export function ProgressDashboard({ userId }: { userId: Id<"users"> }) {
     notify("");
     try {
       const result = await analyzeProgress({userId});
-      notify(result === "empty" ? "Save a daily or weekly report to start a review." :
+      notify(result === "empty" ? "Save a daily report or weekly review to get your first scores." :
         result === "current" ? "Your weekly scores are up to date." :
-        result === "updated" ? "Weekly review saved." : "Couldn’t update your review. Try again later.");
-    } catch { notify("Couldn’t update your review. Try again later."); }
+        result === "updated" ? "Weekly scores updated." : "We couldn’t update your scores. Try again later.");
+    } catch { notify("We couldn’t update your scores. Try again later."); }
     finally { setBusy(false); }
   }
 
@@ -101,7 +101,7 @@ export function ProgressDashboard({ userId }: { userId: Id<"users"> }) {
   const scored = (history as Insight[]).filter((i) => i.scores);
   const controls = <div className="space-y-3">
     <div className="rq-review-choice">
-      <p>Share recent daily and weekly reports and previous scores with OpenAI for a weekly review.</p>
+      <p>OpenAI uses up to 30 daily reports, 12 weekly reviews and previous scores to estimate your progress each week.</p>
       <Button disabled={busy} onClick={review}>{busy ? "Reviewing…" : "Review with AI"}</Button>
     </div>
     {message && <p role="status" className="text-sm text-muted-foreground">{message}</p>}
@@ -138,7 +138,7 @@ export function ProgressDashboard({ userId }: { userId: Id<"users"> }) {
       {chartData.length >= 2 && (
         <div>
           <p className="text-[10px] font-semibold tracking-[0.15em] uppercase text-muted-foreground/50 mb-2">
-            Momentum - {chartData.length}-week trend
+            Momentum across {chartData.length} weeks
           </p>
           <LineTrend
             data={chartData}

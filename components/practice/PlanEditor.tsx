@@ -95,6 +95,7 @@ export function PlanEditor(props: Props) {
   }
   const common = { title: title.trim(), description: description.trim() };
   const linkedGoalId = goals?.find((g) => g._id === goal)?._id;
+  const missingGoal = Boolean(goal && !linkedGoalId && goal !== item?.linkedGoalId);
   const patch = {
     ...common,
     progress: Number(progress),
@@ -103,7 +104,7 @@ export function PlanEditor(props: Props) {
   };
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (saving || stale || !common.title || (goal && !linkedGoalId && goal !== item?.linkedGoalId)) return;
+    if (saving || stale || !common.title || missingGoal) return;
     wait(true);
     fail(false);
     try {
@@ -174,7 +175,7 @@ export function PlanEditor(props: Props) {
               />
             </label>
             <label>
-              {project ? "What does done look like?" : "What would progress look like?"}
+              {project ? "What will you deliver?" : "How will you know you’re improving?"}
               <Textarea
                 rows={2}
                 value={description}
@@ -204,25 +205,27 @@ export function PlanEditor(props: Props) {
               )}
             </div>
             <GoalPicker selected={goal} options={goals} change={choose} />
+            {missingGoal && goals && <p role="alert">This goal is unavailable. Choose another goal or select No goal.</p>}
             {showProgress && <Completion value={progress} onChange={setProgress} />}
             {stale && item ? (
               <div role="alert" className="rq-conflict">
                 <p>
-                  Updated elsewhere · {item.title} · {item.status} · {item.progress}%
+                  Updated elsewhere · {item.title} · {(project ? phases : states).find((s) => s.value === item.status)?.label ?? item.status} · {item.progress}%
                 </p>
                 {item.description && <p>{item.description}</p>}
+                <p>Saving your draft will replace these details. Cancel to keep the saved version.</p>
                 <Button variant="secondary" type="button" onClick={() => review(item.updatedAt)}>
                   Keep editing my version
                 </Button>
               </div>
             ) : failed ? (
-              <p role="alert">Couldn’t save. Your changes are still here.</p>
+              <p role="alert">We couldn’t confirm the save. Your edits are still here.</p>
             ) : null}
             <div className="flex flex-wrap justify-end gap-3">
               <Button type="button" variant="secondary" onClick={close}>
                 Cancel
               </Button>
-              <Button type="submit" disabled={saving || !common.title || stale}>
+              <Button type="submit" disabled={saving || !common.title || stale || missingGoal}>
                 {saving ? "Saving…" : item ? "Save changes" : project ? "Create project" : "Add " + kind}
               </Button>
             </div>
