@@ -1,5 +1,6 @@
 "use client";
 
+import { DisclosureTitle } from "@/components/ui/disclosure";
 import { Collapsible } from "@cloudflare/kumo/primitives/collapsible";
 import { useRef, useState, type ReactNode } from "react";
 import { api } from "@/convex/_generated/api";
@@ -275,7 +276,6 @@ function Editor({
       if (current === version.current) {
         clearDraft(draftKey);
         mark("saved");
-        toast.success("Weekly review saved.");
       }
     } catch {
       mark("failed");
@@ -306,7 +306,7 @@ function Editor({
         <section className="saveReceipt" role="alert">
           <p>This review changed in another session. Compare the versions. Saving your draft will replace the latest answers.</p>
           <details>
-            <summary>Compare the latest review</summary>
+            <DisclosureTitle>Compare the latest review</DisclosureTitle>
             <SavedAnswers answers={initialResponses} />
           </details>
           <div className="flex flex-wrap gap-3">

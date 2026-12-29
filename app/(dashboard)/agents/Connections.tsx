@@ -1,4 +1,5 @@
 "use client";
+import { DisclosureTitle } from "@/components/ui/disclosure";
 import { useExpectedAccount } from "@/components/AccountBoundary";
 
 import { Input, Form, Picker } from "@/components/ui/fields";
@@ -68,7 +69,7 @@ function Setup({ url, learningEnabled }: { url: string; learningEnabled: boolean
       <p>Choose Streamable HTTP, paste the server URL and use your token for bearer authentication.</p>
       <code className="agentSnippet">Authorization: Bearer &lt;your token&gt;</code>
       <details>
-        <summary>Set up Codex</summary>
+        <DisclosureTitle>Set up Codex</DisclosureTitle>
         <p>
           Save the token as <code>REPORTS_MCP_TOKEN</code> in your environment. Run this command and start a new
           Codex session.
@@ -77,7 +78,7 @@ function Setup({ url, learningEnabled }: { url: string; learningEnabled: boolean
         <CopyButton text={command} label="Copy command" />
       </details>
       <details>
-        <summary>Set up a desktop client with stdio</summary>
+        <DisclosureTitle>Set up a desktop client with stdio</DisclosureTitle>
         <p>
           Install Node.js 22 or newer.{" "}
           <a className="underline" href="/reports-mcp.mjs" download>
@@ -94,7 +95,7 @@ function Setup({ url, learningEnabled }: { url: string; learningEnabled: boolean
         </p>
       </details>
       <details>
-        <summary>What to ask your agent</summary>
+        <DisclosureTitle>What to ask your agent</DisclosureTitle>
         <p>“Review my last seven days of practice. What changed?”</p>
         <p>“Help me write today’s report. Show me a draft before saving.”</p>
         <p>“Pick one objective due for review and quiz me on it.”</p>

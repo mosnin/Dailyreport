@@ -1,3 +1,4 @@
+import { DisclosureTitle } from '@/components/ui/disclosure'
 import { Input, Form, Picker } from "@/components/ui/fields";
 import { Confirm } from "@/components/ui/confirm";
 import { toast } from "@/components/ui/notifications";
@@ -22,7 +23,7 @@ import { skills } from '../lib/skills.mjs'
 export function Attempt({ a, open = false }) {
   return (
     <details className="attempt" open={open}>
-      <summary>
+      <DisclosureTitle>
         <span>
           {date(a.at)} · {a.method}
         </span>
@@ -30,7 +31,7 @@ export function Attempt({ a, open = false }) {
           {a.review === 'reject' ? 'Excluded' : passed(a) ? 'Passed' : 'Not passed'} ·{' '}
           {score(a)}%
         </b>
-      </summary>
+      </DisclosureTitle>
       <h4>{a.task}</h4>
       <p>
         {a.support} · {a.transfer ? 'Transfer' : 'Standard'} · {a.actor}
@@ -298,7 +299,7 @@ export function Ledger({ root, state, user, graph, pick }) {
           <CopyText text={user.record.publicKey} label="Copy public key" />
           {user.record.head && <CopyText text={user.record.head} label="Copy head" />}
           <details>
-            <summary>Phase results</summary>
+            <DisclosureTitle>Phase results</DisclosureTitle>
             {user.record.events
               .at(-1)
               ?.phases?.filter((p) => !root || graph.index.get(p.id).path.includes(root.id))
@@ -312,7 +313,7 @@ export function Ledger({ root, state, user, graph, pick }) {
               ))}
           </details>
           <details>
-            <summary>Curriculum history</summary>
+            <DisclosureTitle>Curriculum history</DisclosureTitle>
             {user.record.events
               .filter(
                 (e) =>
@@ -418,7 +419,7 @@ export function Agents({ user, show, run, refresh, busy, reports }) {
       </article>}
       <article>
         <details>
-        <summary>Create a curriculum-only key</summary>
+        <DisclosureTitle>Create a curriculum-only key</DisclosureTitle>
         <p>Use this server for Applied IQ alone. These keys cannot read reports or tracker entries.</p>
         <p>
           Use Streamable HTTP with a bearer token. For desktop clients using stdio, run node
@@ -478,7 +479,7 @@ export function Agents({ user, show, run, refresh, busy, reports }) {
         )}
         </details>
         <details>
-        <summary>Command line</summary>
+        <DisclosureTitle>Command line</DisclosureTitle>
         <p>
           In the repository, install dependencies with npm ci. Set EDUCATE_TOKEN through your
           secret manager.
@@ -493,7 +494,7 @@ export function Agents({ user, show, run, refresh, busy, reports }) {
         <h2>Agent skills</h2>
         {Object.entries(skills).map(([name, text]) => (
           <details key={name}>
-            <summary>{name}</summary>
+            <DisclosureTitle>{name}</DisclosureTitle>
             <p>{text}</p>
             <CopyText text={text} label="Copy instructions" />
           </details>
@@ -625,7 +626,7 @@ export function Mermaid({ roots, graph }) {
         <div style={{ zoom: factor }} ref={ref} />
       </div>
       <details>
-        <summary>Mermaid source</summary>
+        <DisclosureTitle>Mermaid source</DisclosureTitle>
         <pre>{code}</pre>
       </details>
     </div>

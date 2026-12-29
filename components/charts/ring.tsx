@@ -1,5 +1,6 @@
 "use client";
 
+import { useMotionOff } from "@/hooks/useInterfaceMotion";
 import { type MotionValue, m, useTransform } from "motion/react";
 import { memo, useCallback, useId, useRef } from "react";
 import { arcPath } from "./arc-path";
@@ -12,7 +13,6 @@ import {
   useRingStable,
 } from "./ring-context";
 import { useEnterComplete } from "./use-enter-complete";
-import { useHydratedReducedMotion } from "./use-hydrated-reduced-motion";
 import { useMountProgress } from "./use-mount-progress";
 import { useValueMorph } from "./use-value-morph";
 
@@ -208,7 +208,7 @@ export const Ring = memo(function Ring({
     ringGap,
   } = useRingStable();
   const { hoveredIndex, setHoveredIndex } = useRingHover();
-  const reducedMotion = useHydratedReducedMotion();
+  const reducedMotion = useMotionOff();
 
   const expandDelay = index * 0.08 * enterStaggerScale;
   const expandProgress = useMountProgress(

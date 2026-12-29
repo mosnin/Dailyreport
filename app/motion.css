@@ -1,0 +1,191 @@
+/* Control timings match lib/motion.ts. Keep page and chart movement in
+   Motion. Use the native state of Kumo controls for press and focus. */
+:root {
+  --rq-ease: cubic-bezier(.2,.78,.24,1);
+  --rq-press: 75ms;
+  --rq-feedback: 140ms;
+  --rq-settle: 200ms;
+  --rq-panel: 240ms;
+}
+:where(.rq-shell, .rq-dialog, .accountAccess, .rq-palette, .rq-notices)
+  :where(a, button, summary, select, input, textarea, [role=option], [role=switch]) {
+  -webkit-tap-highlight-color: transparent;
+  transition-property: background-color, color, border-color, box-shadow;
+  transition-duration: var(--rq-feedback);
+  transition-timing-function: var(--rq-ease);
+}
+:where(.rq-shell, .rq-dialog, .accountAccess, .rq-palette)
+  :where(a, button, summary, [role=switch], [tabindex="0"]):focus-visible {
+  outline: 2px solid var(--ivory);
+  outline-offset: 2px;
+}
+:where(.rq-shell, .rq-dialog, .accountAccess) :where(input, textarea, button) {
+  scroll-margin-block: 84px calc(82px + var(--rq-tabs-space, 0px));
+}
+:where(.rq-shell, .rq-dialog, .accountAccess) :where(button):enabled:active,
+:where(.rq-shell, .accountAccess) a:active,
+.rq-disclosure-title:active {
+  filter: brightness(.86);
+  transition-duration: var(--rq-press);
+}
+:where(.rq-button, .rq-icon, .accountContinue, .q-action, .q-layout, .rq-close, .rq-search),
+.university button:is(.primary, .outline), .rq-notice button {
+  transition-property: background-color, border-color, color, scale, box-shadow, filter;
+  transition-duration: var(--rq-feedback);
+  transition-timing-function: var(--rq-ease);
+}
+:where(.rq-button, .rq-icon, .accountContinue, .q-action, .q-layout, .rq-close, .rq-search):enabled:active,
+.university button:is(.primary, .outline):enabled:active, .rq-notice button:active {
+  scale: .98;
+  filter: brightness(.88);
+  transition-duration: var(--rq-press);
+}
+.rq-button[data-saved=true] svg, .rq-receipt > svg {
+  animation: rq-confirm var(--rq-panel) var(--rq-ease);
+}
+@keyframes rq-confirm {
+  from { opacity: .2; scale: .82; }
+  to { opacity: 1; scale: 1; }
+}
+
+.rq-switch a, .rq-segments button, .university .mast nav button, .rq-destination {
+  position: relative;
+  isolation: isolate;
+}
+.rq-switch a[aria-current], .rq-segments button[aria-pressed=true] {
+  background: transparent;
+  box-shadow: none;
+}
+.rq-selection {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: #232420;
+  border-radius: var(--selection-radius, 6px);
+  box-shadow: inset 0 0 0 1px #ffffff08, 0 1px 3px #0004;
+}
+.rq-link-pending {
+  position: absolute;
+  pointer-events: none;
+  inset: auto 12% 1px;
+  border-bottom: 1px solid var(--ivory);
+  animation: rq-breathe 1.3s var(--rq-ease) 140ms infinite alternate;
+}
+.rq-wait::before {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin: 0 9px 2px 0;
+  border-radius: 50%;
+  background: var(--ivory);
+  animation: rq-breathe 1.3s var(--rq-ease) infinite alternate;
+}
+@keyframes rq-breathe { from { opacity: .35; } to { opacity: 1; } }
+.rq-shell .rq-side[data-mobile] {
+  transition: translate var(--rq-settle) var(--rq-ease), visibility 0s;
+}
+.rq-shell .rq-side[data-mobile][aria-hidden=true] {
+  transition-delay: 0s, var(--rq-settle);
+}
+
+summary.rq-disclosure-title {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 38px;
+  list-style: none;
+  cursor: pointer;
+}
+summary.rq-disclosure-title::marker { content: ""; }
+summary.rq-disclosure-title::-webkit-details-marker { display: none; }
+.rq-disclosure-title .rq-caret { margin-inline-start: auto; color: #acada8; flex: none; }
+details[open] > .rq-disclosure-title .rq-caret { transform: rotate(180deg); }
+.rq-caret, summary > svg:last-child, button[aria-expanded] > svg:last-child {
+  transition: transform var(--rq-settle) var(--rq-ease), color var(--rq-feedback) var(--rq-ease);
+}
+@media (prefers-reduced-motion: no-preference) {
+  html[data-motion=full] details[open]::details-content { animation: rq-read var(--rq-settle) var(--rq-ease); }
+}
+@keyframes rq-read { from { opacity: .6; } to { opacity: 1; } }
+.rq-fold > .rq-nav-group, .journal-disclosure > .journal-extra {
+  height: var(--collapsible-panel-height);
+  transition: height var(--rq-settle) var(--rq-ease), opacity var(--rq-feedback) var(--rq-ease);
+}
+.rq-fold > .rq-nav-group:is([data-starting-style], [data-ending-style]),
+.journal-disclosure > .journal-extra:is([data-starting-style], [data-ending-style]) {
+  overflow: hidden;
+  opacity: 0;
+  height: 0;
+  min-height: 0;
+}
+.rq-fold > .rq-nav-group[data-ending-style], .journal-disclosure > .journal-extra[data-ending-style] {
+  pointer-events: none;
+}
+.journal-disclosure .journal-extra[hidden] { display:none; }
+
+.rq-dialog, [role=dialog]:has(.rq-palette) {
+  transition: scale var(--rq-settle) var(--rq-ease), opacity var(--rq-feedback) var(--rq-ease);
+}
+:is(.rq-dialog, [role=dialog]:has(.rq-palette)):is([data-starting-style], [data-ending-style]) {
+  opacity: 0;
+  scale: .985;
+}
+.university :is(.layoutList, .menuPopup, .menuBody) {
+  animation: rq-pop var(--rq-feedback) var(--rq-ease);
+}
+@keyframes rq-pop { from { opacity: .35; translate: 0 -3px; } }
+.university .surface > aside {
+  animation: rq-panel var(--rq-panel) var(--rq-ease);
+}
+@keyframes rq-panel { from { opacity: .65; translate: 10px 0; } }
+.rq-notices { pointer-events: none; }
+.rq-notice, .university .notice {
+  transition: opacity var(--rq-feedback) var(--rq-ease), translate var(--rq-settle) var(--rq-ease);
+  overflow-wrap: anywhere;
+}
+.rq-notice[data-limited] { display: none; }
+.rq-notice button { pointer-events: auto; flex-shrink: 0; }
+.rq-notice:is([data-starting-style], [data-ending-style]) { opacity: 0; translate: 0 5px; }
+.rq-notice[data-ending-style] button { pointer-events: none; }
+.rq-notice[data-kind=error] > div svg { color: #ffc9bf; }
+.rq-notice[data-kind=warning] > div svg { color: #eeebd4; }
+@media (max-width: 900px) {
+  summary.rq-disclosure-title { min-height: 44px; }
+  .rq-notices {
+    inset: calc(5px + env(safe-area-inset-top)) 50% auto auto;
+    translate: 50% 0;
+    width: min(390px, calc(100vw - 24px));
+  }
+  .rq-notice { padding: 2px 3px 2px 14px; min-height: 48px; }
+  .rq-notice button { width: 42px; min-height: 42px; }
+  .rq-notice:is([data-starting-style], [data-ending-style]) { translate: 0 -5px; }
+  .university .surface > aside { animation-name: rq-sheet; }
+}
+@keyframes rq-sheet { from { opacity: .65; translate: 0 9px; } }
+
+/* Include portals. Preserve focus, expanded states, saved text and all data. */
+html[data-motion=still] *, html[data-motion=still] *::before, html[data-motion=still] *::after {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::after, *::before {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+@media print {
+  .rq-notices, .rq-link-pending { display: none; }
+}
+.rq-receipt {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ivory);
+  font-size: 13px;
+}
+.rq-tracker-view .rq-receipt:not(:empty) { margin-top: 12px; justify-content: center; }

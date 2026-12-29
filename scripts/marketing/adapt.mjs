@@ -1,7 +1,7 @@
 // Adapter for one pinned, owner-supplied release of the React Bits Pro site.
 // The theme is built separately. Its source and distribution stay out of Git.
-// Change the data and journal geometry only, keeping the original components,
-// responsive layout, effects, transitions and controls.
+// Keep the original components, layout, effects, transitions and controls.
+// Adapt copy, journal geometry, and the theme's system motion preference.
 import mark from "../../lib/reports-mark.json" with { type: "json" };
 import { parse } from "acorn";
 import { journal } from "./journal.mjs";
@@ -210,6 +210,26 @@ export function adapt(source) {
         return true;
       }
     }
+    // The theme subscribes through useSyncExternalStore. Share the app
+    // preference, including cross-tab changes, with the original hook.
+    if (
+      fn === "l3" && node.type === "MemberExpression" && node.property.name === "matches" &&
+      node.object.arguments?.[0]?.value === "(prefers-reduced-motion: reduce)"
+    ) {
+      replace(node, "reportsMotion.motionOff()");
+      touched.add("introMotion");
+      return true;
+    }
+    // Skip creating a high-power WebGL renderer when the initial state is
+    // Still. The same journal is rendered as dots in the static SVG slot.
+    if (
+      fn === "wD" && node.type === "CallExpression" &&
+      node.callee.property?.name === "getContext" && node.arguments[0]?.value === "webgl2"
+    ) {
+      replace(node, "(!reportsMotion.motionOff() && " + source.slice(node.start, node.end) + ")");
+      touched.add("heroMotion");
+      return true;
+    }
     // Replace the closing background painter in its existing theme slot.
     if (fn === "T2" && node.type === "CallExpression" &&
         node.arguments[0]?.name === "fa" && node.arguments[1]?.type === "ObjectExpression" &&
@@ -220,6 +240,8 @@ export function adapt(source) {
     }
     if (node.type === "FunctionDeclaration") {
       const functions = {
+        NB: "function NB(update){return reportsMotion.observeMotion(update)}",
+        UB: "function UB(){return reportsMotion.motionOff()}",
         pD: "async function pD(){return (" + journal.toString() + ")()}",
         cv: "function cv(y,slot){return {height:Math.min(slot*.86,window.innerWidth*.68,550),centerY:y+slot*.5}}",
         Xk: logo,
@@ -341,6 +363,10 @@ export function adapt(source) {
     "cv",
     "_3",
     "closingField",
+    "NB",
+    "UB",
+    "heroMotion",
+    "introMotion",
     "pageTone",
     "pageNormal",
     "ink",

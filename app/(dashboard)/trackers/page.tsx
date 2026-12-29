@@ -1,5 +1,6 @@
 "use client";
 
+import { DisclosureTitle } from "@/components/ui/disclosure";
 import { useState } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
@@ -129,7 +130,7 @@ export default function TrackersPage() {
       )}
       {archived.length > 0 && (
         <details className="rq-archive">
-          <summary>Archived · {archived.length}</summary>
+          <DisclosureTitle>Archived · {archived.length}</DisclosureTitle>
           {archived.map((t) => (
             <Link key={t._id} prefetch={false} className="rq-archived-link" href={"/trackers/" + t._id}>
               <TrackerMark name={t.name} color={t.color} size={30} />

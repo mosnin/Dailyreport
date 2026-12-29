@@ -5,6 +5,7 @@ import "./globals.css";
 import "./workspace.css";
 import "./reports.css";
 import "./shell.css";
+import "./motion.css";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { Toaster } from "@/components/ui/notifications";
 

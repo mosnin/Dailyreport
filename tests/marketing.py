@@ -21,6 +21,15 @@ def check(engine, mobile, webgl):
     tab = browser.new_page(viewport=size, is_mobile=mobile, has_touch=mobile, color_scheme="light",
                            reduced_motion="no-preference" if webgl else "reduce",
                            ignore_https_errors=bool(os.environ.get("TEST_PROXY")))
+    tab.add_init_script("""{
+      const context = HTMLCanvasElement.prototype.getContext;
+      window.journalWebGL = 0;
+      HTMLCanvasElement.prototype.getContext = function(kind, ...args) {
+        if(kind === "webgl2" && args[0]?.powerPreference === "high-performance")
+          window.journalWebGL++;
+        return context.call(this, kind, ...args);
+      }
+    }""")
     errors, requests = [], []
     tab.on("pageerror", lambda error: errors.append(str(error)[:160]))
     tab.on("request", lambda event: requests.append(urlsplit(event.url)))
@@ -53,11 +62,14 @@ def check(engine, mobile, webgl):
     expect(tab.locator("a", has_text="Start a daily report").first).to_have_attribute(
         "href", "/sign-up?redirect_url=%2Freports%2Fdaily")
     expect(tab.locator("html.dark")).to_have_count(1)
+    expect(tab.locator("html")).to_have_attribute("data-motion", "full" if webgl else "still")
     if webgl:
         tab.locator("[data-journal-ready]").first.wait_for(state="attached", timeout=40000)
     else:
         expect(tab.locator("[data-journal-slot]")).to_be_attached()
     tab.wait_for_timeout(2100 if webgl else 550)
+    if not webgl:
+        assert tab.evaluate("window.journalWebGL") == 0
     assert_public()
     shot("home")
     if mobile:

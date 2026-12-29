@@ -1,5 +1,6 @@
 "use client";
 
+import { DisclosureTitle } from "@/components/ui/disclosure";
 import { useState } from "react";
 import Link from "next/link";
 import { format, parseISO } from "date-fns";
@@ -165,7 +166,7 @@ export default function AnalyticsPage() {
                 </div>
               )}
               <details className="rq-how-score">
-                <summary>How scores work</summary>
+                <DisclosureTitle>How scores work</DisclosureTitle>
                 <p>
                   Each point averages the scores you logged over the preceding 14 days for daily trackers or
                   56 days for weekly trackers, including that day. The overall score weights each tracker with

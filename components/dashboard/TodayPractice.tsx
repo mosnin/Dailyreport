@@ -7,8 +7,6 @@ import Link from "next/link";
 import { NotepadText, Flame, Telescope, CheckCircle2, ChevronRight } from "@/components/icons";
 import { cn } from "@/lib/utils";
 import { useTodayStatus } from "@/hooks/useTodayStatus";
-import { motion } from "motion/react";
-import { fadeUp, listVariants, itemVariants } from "@/lib/motion";
 
 const AFFIRMATION_GOAL = 5;
 
@@ -32,14 +30,14 @@ function PracticeCard({
   done: boolean;
 }) {
   return (
-    <motion.div variants={itemVariants} whileTap={{ scale: 0.98 }}>
+    <div>
       <Link
         href={href}
         className={cn(
           "group rounded-2xl border p-4 flex flex-col gap-3 transition-colors hover:bg-accent/40",
           done
             ? "border-primary dark:border-neutral-500/40 bg-neutral-900/30 dark:bg-neutral-950/10"
-            : "border-border bg-card"
+            : "border-border bg-card",
         )}
       >
         <div className="flex items-center justify-between">
@@ -57,15 +55,13 @@ function PracticeCard({
         </div>
 
         <div>
-          <div className="text-2xl font-bold tabular-nums leading-none mb-0.5">
-            {value}
-          </div>
+          <div className="text-2xl font-bold tabular-nums leading-none mb-0.5">{value}</div>
           <div className="text-xs text-muted-foreground">{subtext}</div>
         </div>
 
         <Meter value={progress * 100} label={label} />
       </Link>
-    </motion.div>
+    </div>
   );
 }
 
@@ -75,20 +71,13 @@ export function TodayPractice({ userId }: { userId: Id<"users"> }) {
 
   return (
     <div className="space-y-3">
-      <motion.div {...fadeUp(0)} className="flex items-end justify-between px-0.5">
+      <div className="flex items-end justify-between px-0.5">
         <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">
           Today&apos;s Practice
         </h2>
-        <span className="text-xs text-muted-foreground tabular-nums">
-          {totalDone}/3 complete
-        </span>
-      </motion.div>
-      <motion.div
-        className="grid grid-cols-1 sm:grid-cols-3 gap-3"
-        initial="hidden"
-        animate="visible"
-        variants={listVariants}
-      >
+        <span className="text-xs text-muted-foreground tabular-nums">{totalDone}/3 complete</span>
+      </div>
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <PracticeCard
           href="/reports/daily"
           icon={NotepadText}
@@ -119,7 +108,7 @@ export function TodayPractice({ userId }: { userId: Id<"users"> }) {
           progress={vizTotal > 0 ? vizCompleted / vizTotal : 0}
           done={vizDone}
         />
-      </motion.div>
+      </div>
     </div>
   );
 }

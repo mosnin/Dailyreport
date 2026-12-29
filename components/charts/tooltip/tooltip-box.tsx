@@ -1,5 +1,6 @@
 "use client";
 
+import { useMotionOff } from "@/hooks/useInterfaceMotion";
 import {
   AnimatePresence,
   type AnimationPlaybackControls,
@@ -12,7 +13,6 @@ import {
   type MotionValue,
   m,
   type Process,
-  useReducedMotion,
   useReducedMotionConfig,
   useSpring,
 } from "motion/react";
@@ -597,7 +597,7 @@ function TooltipBoxInner({
   const { tooltipBoxSpring } = useChartConfig();
   // Reduced motion: position jumps instead of springing and the panel skips
   // its scale/slide; opacity fades are kept.
-  const reducedMotion = useReducedMotion() === true;
+  const reducedMotion = useMotionOff() === true;
   const effectiveSpring = springConfig ?? tooltipBoxSpring;
 
   const tooltipRef = useRef<HTMLDivElement>(null);

@@ -1,5 +1,6 @@
 "use client";
 
+import { useMotionOff } from "@/hooks/useInterfaceMotion";
 import {
   AnimatePresence,
   animate as animateValue,
@@ -7,7 +8,6 @@ import {
   LazyMotion,
   type MotionValue,
   m,
-  useReducedMotion,
   useSpring,
 } from "motion/react";
 import {
@@ -64,7 +64,6 @@ const DATA_TRANSITION_EASE = [0.85, 0, 0.15, 1] as const;
 const HOVER_FADE = "opacity 400ms ease-in-out";
 const HIGHLIGHT_SPRING: SparklineSpringConfig = { stiffness: 180, damping: 28 };
 const DEFAULT_SPARKLINE_HEIGHT = 32;
-const REDUCED_MOTION_FADE_MS = 200;
 
 export type SparklineCrosshair = "dashed" | "solid" | "gradient" | false;
 
@@ -200,17 +199,9 @@ function useSparklineWidth(
   return fixedWidth ?? measured;
 }
 
-function prefersReducedMotion(): boolean {
-  return (
-    typeof window !== "undefined" &&
-    window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true
-  );
-}
-
 /**
  * Plays the enter animation once, when the sparkline first has a size.
- * Uses WAAPI so there is no per-instance animation runtime; under reduced
- * motion the reveal becomes a short opacity fade.
+ * Jump to the final values if the viewer turns off motion mid-flight.
  */
 function useEnterAnimation(
   ref: RefObject<SVGGElement | null>,
@@ -222,7 +213,9 @@ function useEnterAnimation(
     keyframes: Keyframe[];
   }
 ) {
+  const reduced = useMotionOff();
   const played = useRef(false);
+  const reveal = useRef<Animation | null>(null);
   const { animate, duration, easing, keyframes } = options;
   useLayoutEffect(() => {
     const element = ref.current;
@@ -233,15 +226,12 @@ function useEnterAnimation(
     if (!animate || duration <= 0 || typeof element.animate !== "function") {
       return;
     }
-    if (prefersReducedMotion()) {
-      element.animate([{ opacity: 0 }, { opacity: 1 }], {
-        duration: REDUCED_MOTION_FADE_MS,
-        easing: "ease-out",
-      });
-      return;
-    }
-    element.animate(keyframes, { duration, easing });
-  }, [ref, ready, animate, duration, easing, keyframes]);
+    if (!reduced) reveal.current = element.animate(keyframes, { duration, easing });
+  }, [ref, ready, animate, duration, easing, keyframes, reduced]);
+  useLayoutEffect(() => {
+    if (reduced) reveal.current?.cancel();
+    return () => { reveal.current?.cancel(); };
+  }, [reduced]);
 }
 
 /** True when two layouts draw the same shape (e.g. a re-created `data` array). */
@@ -270,6 +260,7 @@ function useDataTransition(
   duration: number,
   draw: (frame: SparklineLayout) => void
 ) {
+  const reduced = useMotionOff();
   const displayed = useRef<SparklineLayout | null>(null);
   const prevWidth = useRef(width);
   const running = useRef(false);
@@ -288,7 +279,7 @@ function useDataTransition(
       sameShape(from, layout) ||
       resized ||
       duration <= 0 ||
-      prefersReducedMotion()
+      reduced
     ) {
       // An interrupted tween may have left the DOM mid-frame.
       if (running.current) {
@@ -314,7 +305,7 @@ function useDataTransition(
       },
     });
     return () => control.stop();
-  }, [layout, width, duration]);
+  }, [layout, width, duration, reduced]);
 }
 
 const wipeKeyframes: Keyframe[] = [
@@ -688,7 +679,7 @@ function HoverMarks({
   fallbackY,
   ...rest
 }: HoverMarksProps & { spring: SparklineSpringConfig | null }) {
-  const reducedMotion = useReducedMotion();
+  const reducedMotion = useMotionOff();
   if (spring && !reducedMotion) {
     return (
       <SpringHoverMarks
@@ -730,6 +721,7 @@ function SparklineHighlight({
   strokeWidth: number;
 }) {
   const clipId = useId();
+  const reduced = useMotionOff();
   const highlightRef = useRef<SVGPathElement>(null);
   const { points } = layout;
   const start = points[Math.max(0, hoverIndex - 1)]?.x ?? 0;
@@ -743,7 +735,7 @@ function SparklineHighlight({
       "d",
       lineRef.current?.getAttribute("d") ?? ""
     );
-    if (prefersReducedMotion()) {
+    if (reduced) {
       x.jump(start);
       width.jump(end - start);
     } else {

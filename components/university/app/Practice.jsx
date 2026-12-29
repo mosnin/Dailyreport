@@ -1,7 +1,8 @@
 'use client'
 
+import { DisclosureTitle } from '@/components/ui/disclosure'
 import { useState } from 'react'
-import { ArrowRight, ArrowUpRight, BookOpenText, CheckBook, ChevronDown } from '@/components/icons'
+import { ArrowRight, ArrowUpRight, BookOpenText, CheckBook } from '@/components/icons'
 import { Pressable } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/fields'
 import { readStudy, saveStudy, studyKey } from '@/lib/study-draft'
@@ -49,7 +50,7 @@ export function Practice({ node, field, user, show, canWrite }) {
       {study && <details onToggle={event => {
         if (event.currentTarget.open && !compared && draft.guided !== 'yes') update({guided:'yes'})
       }}>
-        <summary><BookOpenText />Read the principle<ChevronDown /></summary>
+        <DisclosureTitle><BookOpenText />Read the principle</DisclosureTitle>
         <p>{study.principle}</p>
       </details>}
       <div className="iq-prompt">
@@ -69,7 +70,7 @@ export function Practice({ node, field, user, show, canWrite }) {
             <p>{study.check}</p>
             <h3>{study.extension ? 'Check your extension' : 'Change one condition'}</h3>
             <p>{study.variation}</p>
-            {draft.first !== draft.answer && <details><summary>First response</summary><p>{draft.first}</p></details>}
+            {draft.first !== draft.answer && <details><DisclosureTitle>First response</DisclosureTitle><p>{draft.first}</p></details>}
           </div>}
           {canWrite && answer.trim() && <div className="iq-ready">
             {supported && <p>You used the principle or revised your answer after the comparison. This counts as guided practice.</p>}

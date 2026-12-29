@@ -7,7 +7,6 @@ import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { BentoCard } from "@/components/bento/BentoCard";
 import { toast } from "@/components/ui/notifications";
-import { motion } from "motion/react";
 
 type Pattern = { title: string; detail: string; area: string };
 
@@ -45,8 +44,8 @@ export function AIPatterns({ userId }: { userId: Id<"users"> }) {
 
       {!patterns && !loading && (
         <p className="text-sm text-muted-foreground">
-          Let AI scan every area together - sleep, mood, money, execution, projects - and surface the cross-domain
-          patterns moving your Life Score.
+          Let AI scan every area together - sleep, mood, money, execution, projects - and surface the
+          cross-domain patterns moving your Life Score.
         </p>
       )}
 
@@ -55,18 +54,12 @@ export function AIPatterns({ userId }: { userId: Id<"users"> }) {
       {patterns && patterns.length > 0 && (
         <div className="space-y-2">
           {patterns.map((p, i) => (
-            <motion.div
-              key={i}
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: i * 0.05 }}
-              className="rounded-2xl border border-border bg-background/40 p-3.5"
-            >
+            <div key={i} className="rounded-2xl border border-border bg-background/40 p-3.5">
               <div className="min-w-0">
                 <p className="text-sm font-semibold">{p.title}</p>
                 <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">{p.detail}</p>
               </div>
-            </motion.div>
+            </div>
           ))}
         </div>
       )}

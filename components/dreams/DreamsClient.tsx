@@ -1,5 +1,6 @@
 "use client";
 
+import { DisclosureTitle } from "@/components/ui/disclosure";
 import Link from "next/link";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { format, parseISO } from "date-fns";
@@ -223,7 +224,7 @@ export function DreamsClient({ userId }: { userId: Id<"users"> }) {
       )}
       {viz !== undefined && (
         <details className="rq-draft-choice">
-          <summary>{count ? "Change guided scenes" : "Create guided scenes with AI"}</summary>
+          <DisclosureTitle>{count ? "Change guided scenes" : "Create guided scenes with AI"}</DisclosureTitle>
           <div className="rq-review-choice">
             <p>
               Send visions, current goals, open problems and style preferences to OpenAI for a set of

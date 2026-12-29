@@ -14,8 +14,9 @@ import { Button } from "@/components/ui/button";
 import { Send, BarChart2 } from "@/components/icons";
 import ReactMarkdown from "react-markdown";
 import type { Components } from "react-markdown";
-import { motion, AnimatePresence } from "motion/react";
-import { listVariants, itemVariants } from "@/lib/motion";
+import { motion } from "motion/react";
+import { useMotionOff } from "@/hooks/useInterfaceMotion";
+import { appear, press } from "@/lib/motion";
 
 type HistoryItem = { role: "user" | "assistant"; content: string };
 
@@ -67,6 +68,7 @@ const mdComponents: Components = {
 };
 
 export function ReportConversation({ recent = false }: { recent?: boolean }) {
+  const still = useMotionOff();
   const { convexUserId } = useConvexUser();
   const chat = useAction(api.ai.chat);
   const insightsChat = useAction(api.ai.insightsChat);
@@ -153,46 +155,40 @@ export function ReportConversation({ recent = false }: { recent?: boolean }) {
         tabIndex={messages.length ? 0 : -1}
         className="max-h-[60dvh] overflow-y-auto space-y-5 pr-1 empty:hidden"
       >
-        <AnimatePresence initial={false}>
-          {messages.map((msg, i) => (
-            <motion.div
-              key={i}
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.38, ease: [0.16, 1, 0.3, 1] }}
-              className={msg.role === "user" ? "flex justify-end" : "flex justify-start"}
-            >
-              {msg.role === "user" ? (
-                <div className="bg-primary text-primary-foreground rounded-2xl rounded-tr-sm px-4 py-2.5 max-w-[80%] text-sm">
-                  {msg.text}
+        {messages.map((msg, i) => (
+          <motion.div
+            key={i}
+            {...appear(still)}
+            className={msg.role === "user" ? "flex justify-end" : "flex justify-start"}
+          >
+            {msg.role === "user" ? (
+              <div className="bg-primary text-primary-foreground rounded-2xl rounded-tr-sm px-4 py-2.5 max-w-[80%] text-sm">
+                {msg.text}
+              </div>
+            ) : (
+              <div className="max-w-[92%] space-y-2">
+                <div className="rounded-2xl rounded-tl-sm bg-muted/60 border border-border/40 px-5 py-4">
+                  <ReactMarkdown
+                    skipHtml
+                    disallowedElements={["img", "a"]}
+                    unwrapDisallowed
+                    components={mdComponents}
+                  >
+                    {msg.text}
+                  </ReactMarkdown>
                 </div>
-              ) : (
-                <div className="max-w-[92%] space-y-2">
-                  <div className="rounded-2xl rounded-tl-sm bg-muted/60 border border-border/40 px-5 py-4">
-                    <ReactMarkdown
-                      skipHtml
-                      disallowedElements={["img", "a"]}
-                      unwrapDisallowed
-                      components={mdComponents}
-                    >
-                      {msg.text}
-                    </ReactMarkdown>
-                  </div>
-                  {msg.chart && <ChartBlock chart={msg.chart} />}
-                </div>
-              )}
-            </motion.div>
-          ))}
-        </AnimatePresence>
+                {msg.chart && <ChartBlock chart={msg.chart} />}
+              </div>
+            )}
+          </motion.div>
+        ))}
 
         {loading && messages.length > 0 && (
           <div className="flex justify-start">
             <div className="rounded-2xl rounded-tl-sm bg-muted/60 border border-border/40 px-4 py-3">
-              <div className="flex gap-1 items-center">
-                <span className="w-1.5 h-1.5 rounded-full bg-muted-foreground animate-bounce [animation-delay:0ms]" />
-                <span className="w-1.5 h-1.5 rounded-full bg-muted-foreground animate-bounce [animation-delay:150ms]" />
-                <span className="w-1.5 h-1.5 rounded-full bg-muted-foreground animate-bounce [animation-delay:300ms]" />
-              </div>
+              <span role="status" className="rq-wait">
+                Reviewing reports…
+              </span>
             </div>
           </div>
         )}
@@ -200,17 +196,11 @@ export function ReportConversation({ recent = false }: { recent?: boolean }) {
 
       {/* Starter prompts */}
       {messages.filter((m) => m.role === "user").length === 0 && !loading && (
-        <motion.div
-          initial="hidden"
-          animate="visible"
-          variants={listVariants}
-          className="grid justify-items-start gap-2 pb-3"
-        >
+        <motion.div {...appear(still)} className="grid justify-items-start gap-2 pb-3">
           {(recent ? STARTER_PROMPTS : HISTORY_PROMPTS).map((p) => (
             <MotionButton
               key={p}
-              variants={itemVariants}
-              whileTap={{ scale: 0.96 }}
+              whileTap={still ? undefined : press}
               onClick={() => {
                 setInput(p);
                 setError(false);
@@ -254,7 +244,7 @@ export function ReportConversation({ recent = false }: { recent?: boolean }) {
           className="flex-1 resize-none rounded-xl border border-border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/50"
           disabled={loading}
         />
-        <motion.div whileTap={{ scale: 0.93 }}>
+        <motion.div whileTap={still ? undefined : press}>
           <Button
             aria-label="Send question to OpenAI"
             type="submit"

@@ -1,6 +1,7 @@
 "use client";
 
-import { AnimatePresence, m, useReducedMotion } from "motion/react";
+import { useMotionOff } from "@/hooks/useInterfaceMotion";
+import { AnimatePresence, m } from "motion/react";
 import { memo, useEffect, useMemo, useRef } from "react";
 import { createPortal } from "react-dom";
 import { cn } from "@/lib/utils";
@@ -143,7 +144,7 @@ const BarValueXAxis = memo(function BarValueXAxis({
   // Ticks come from the settled domain and glide on the live one, so a data
   // change swaps the labels once instead of on every frame of the tween.
   const settledScale = useSettledYScale();
-  const reducedMotion = useReducedMotion() ?? false;
+  const reducedMotion = useMotionOff() ?? false;
   const ticks = useMemo(
     () => settledScale.ticks(numTicks),
     [settledScale, numTicks]

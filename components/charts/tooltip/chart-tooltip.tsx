@@ -1,6 +1,7 @@
 "use client";
 
-import { m, useReducedMotion, useSpring } from "motion/react";
+import { useMotionOff } from "@/hooks/useInterfaceMotion";
+import { m, useSpring } from "motion/react";
 import { type CSSProperties, memo, useEffect, useLayoutEffect, useMemo } from "react";
 import { createPortal } from "react-dom";
 import {
@@ -761,7 +762,7 @@ function DatePillTrackerInner({
   velocity,
 }: DatePillTrackerProps) {
   const { tooltipSpring } = useChartConfig();
-  const reduceMotion = useReducedMotion() === true;
+  const reduceMotion = useMotionOff() === true;
   const effectiveSpring = springConfig ?? tooltipSpring;
   const animatedX = useSpring(xWithMargin, effectiveSpring);
   const swell = useVelocityStretch(

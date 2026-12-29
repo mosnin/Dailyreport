@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 
 // Gmail-style two-key navigation: press `g` then a destination letter
 // within 1.2 seconds. Skipped while the user is typing into any input
@@ -22,8 +22,10 @@ const ROUTES: Record<string, string> = {
 
 export function useKeyboardNav() {
   const router = useRouter();
+  const path = usePathname();
 
   useEffect(() => {
+    if (path === "/learn") return;
     let armed = false;
     let armedAt = 0;
 
@@ -36,7 +38,8 @@ export function useKeyboardNav() {
     }
 
     function onKey(e: KeyboardEvent) {
-      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+      if (document.querySelector('[role="dialog"], [role="alertdialog"]')) return;
       if (isTypingTarget(e.target)) return;
 
       const key = e.key.toLowerCase();
@@ -62,5 +65,5 @@ export function useKeyboardNav() {
 
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [router]);
+  }, [path, router]);
 }

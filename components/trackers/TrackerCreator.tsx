@@ -1,5 +1,6 @@
 "use client";
 
+import { DisclosureTitle } from "@/components/ui/disclosure";
 import { Input } from "@/components/ui/fields";
 import { Pressable } from "@/components/ui/button";
 import { useState } from "react";
@@ -11,6 +12,8 @@ import { TRACKER_TEMPLATES } from "@/lib/trackerTemplates";
 import { TrackerMark } from "@/components/trackers/TrackerMark";
 import { toast } from "@/components/ui/notifications";
 import { motion } from "motion/react";
+import { useMotionOff } from "@/hooks/useInterfaceMotion";
+import { appear } from "@/lib/motion";
 
 import { TrackerEditor } from "./TrackerEditor";
 import { blankTracker, normalizeDraft, validationIssue } from "@/lib/trackerDesign";
@@ -36,6 +39,7 @@ export function TrackerCreator({
   const create = useMutation(api.trackers.create);
   const update = useMutation(api.trackers.update);
 
+  const still = useMotionOff();
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -165,7 +169,7 @@ export function TrackerCreator({
       )}
 
       <details className="rq-tracker-assistant">
-        <summary>Design with AI</summary>
+        <DisclosureTitle>Design with AI</DisclosureTitle>
         <p className="text-sm text-muted-foreground my-3">
           Only your instructions and this tracker design go to OpenAI.
         </p>
@@ -196,8 +200,7 @@ export function TrackerCreator({
       )}
       {draft && preview && (
         <motion.div
-          initial={{ opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0 }}
+          {...appear(still)}
           className="mt-4 rounded-2xl border border-border bg-background/40 p-4"
         >
           <div className="mb-4 flex items-center gap-3">

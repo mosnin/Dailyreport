@@ -1,5 +1,6 @@
 "use client";
 
+import { useMotionOff } from "@/hooks/useInterfaceMotion";
 import { type CurveFactory, curveMonotoneX } from "d3-shape";
 import {
   animate,
@@ -18,7 +19,6 @@ import {
   useState,
 } from "react";
 import { createPortal } from "react-dom";
-import { useHydratedReducedMotion } from "./use-hydrated-reduced-motion";
 import {
   selectIsChartHovering,
   useChartHoverSelector,
@@ -2514,7 +2514,7 @@ export function ParticleLine({
   const [webglUnavailable, setWebglUnavailable] = useState(false);
   /** WebGL while revealing / transitioning; a plain SVG line at rest. */
   const [requestedPhase, setPhase] = useState<"webgl" | "svg">("webgl");
-  const particlesEnabled = !(useHydratedReducedMotion() || webglUnavailable);
+  const particlesEnabled = !(useMotionOff() || webglUnavailable);
   const phase = particlesEnabled ? requestedPhase : "svg";
   const phaseRef = useRef(phase);
   useLayoutEffect(() => {

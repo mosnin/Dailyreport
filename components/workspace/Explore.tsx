@@ -1,4 +1,5 @@
 "use client";
+import { DisclosureTitle } from "@/components/ui/disclosure";
 import { Pressable } from "@/components/ui/button";
 import { useState, useSyncExternalStore } from "react";
 import { TrackerEditor } from "@/components/trackers/TrackerEditor";
@@ -100,9 +101,9 @@ export function Explore() {
                 ))}
               </div>
               <details>
-                <summary className="cursor-pointer text-sm font-medium text-primary py-2">
+                <DisclosureTitle className="cursor-pointer text-sm font-medium text-primary py-2">
                   Edit fields for {draft.name || "new tracker"}
-                </summary>
+                </DisclosureTitle>
                 <TrackerEditor draft={draft} change={setDraft} />
               </details>
             </BentoCard>

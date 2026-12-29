@@ -386,8 +386,8 @@
 .journal-count { font-size:11px; text-align:right; color:#949492; font-variant-numeric:tabular-nums; }
 .journal-disclosure { border-top:1px solid #252525; }
 .journal-disclosure > button { display:flex; align-items:center; width:100%; min-height:54px; color:#cdceca; text-align:left; gap:12px; font-size:14px; font-weight:450; }
-.journal-disclosure > button svg:last-child { margin-inline-start:auto; color:#929290; }
-.journal-disclosure > button[aria-expanded=true] svg:last-child { transform:rotate(180deg); }
+.journal-disclosure > button > svg:last-child { margin-inline-start:auto; color:#929290; }
+.journal-disclosure > button[aria-expanded=true] > svg:last-child { transform:rotate(180deg); }
 .journal-disclosure > button :where(span,svg:first-child) { color:var(--ivory); }
 .journal-disclosure > button:hover, .journal-disclosure > button[aria-expanded=true] { color:#fff; }
 .journal-extra { font-size:14px; color:#ddd; padding-bottom:16px; }

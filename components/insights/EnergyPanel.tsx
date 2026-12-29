@@ -12,8 +12,9 @@ import { Meter } from "@/components/charts/Meter";
 import { useState } from "react";
 import { useAction, useQuery } from "@/lib/report-hooks";
 import { api } from "@/convex/_generated/api";
-import { motion, AnimatePresence } from "motion/react";
-import { fadeUp, listVariants, itemVariants } from "@/lib/motion";
+import { motion } from "motion/react";
+import { useMotionOff } from "@/hooks/useInterfaceMotion";
+import { appear } from "@/lib/motion";
 import { ArrowUpRight, TrendingDown, TrendingUp } from "@/components/icons";
 import { cn } from "@/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -36,10 +37,7 @@ function FactorList({
       : { icon: "bg-primary/10 text-primary", dot: "bg-primary" };
 
   return (
-    <motion.div
-      {...fadeUp(variant === "drain" ? 0.2 : 0.25)}
-      className="rounded-2xl border border-border bg-card p-5 space-y-4"
-    >
+    <div className="rounded-2xl border border-border bg-card p-5 space-y-4">
       <div className="flex items-center gap-2.5">
         <div className={cn("w-8 h-8 rounded-xl flex items-center justify-center shrink-0", accent.icon)}>
           {variant === "drain" ? <TrendingDown className="w-4 h-4" /> : <TrendingUp className="w-4 h-4" />}
@@ -54,23 +52,24 @@ function FactorList({
       {factors.length === 0 ? (
         <p className="text-sm text-muted-foreground italic">No patterns detected yet.</p>
       ) : (
-        <motion.ul variants={listVariants} initial="hidden" animate="visible" className="space-y-3">
+        <ul className="space-y-3">
           {factors.map(({ factor, count }) => (
-            <motion.li key={factor} variants={itemVariants} className="space-y-1.5">
+            <li key={factor} className="space-y-1.5">
               <div className="flex items-center justify-between">
                 <span className="text-sm text-foreground/90">{factor}</span>
                 <span className="text-xs text-muted-foreground tabular-nums font-medium">{count}×</span>
               </div>
               <Meter value={count} max={max} label={factor} height={4} />
-            </motion.li>
+            </li>
           ))}
-        </motion.ul>
+        </ul>
       )}
-    </motion.div>
+    </div>
   );
 }
 
 export function EnergyPanel({ userId }: { userId: Id<"users"> }) {
+  const still = useMotionOff();
   const analyze = useAction(api.ai.analyzeEnergy);
   const analysis = useQuery(api.aiInternal.getEnergyAnalysisPublic, { userId });
   const entries = useQuery(api.reports.energyEntries, { userId });
@@ -139,29 +138,28 @@ export function EnergyPanel({ userId }: { userId: Id<"users"> }) {
           {message}
         </p>
       )}
-      <AnimatePresence>
-        {analysis && (
-          <motion.div key="data" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-5">
-            <BentoCard className="space-y-4">
-              <div className="rq-section-head">
-                <h2>Energy over 60 days</h2>
-                <span className="text-xs text-muted-foreground">
-                  AI review · {format(new Date(analysis.analyzedAt), "MMM d, yyyy")}
-                </span>
-              </div>
-              <EnergyHeatmap dayScores={analysis.dayScores} />
-            </BentoCard>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <FactorList factors={analysis.drainFactors} label="What drained you" variant="drain" />
-              <FactorList
-                factors={analysis.rechargeFactors}
-                label="What helped you recharge"
-                variant="recharge"
-              />
+
+      {analysis && (
+        <motion.div key="data" {...appear(still)} className="space-y-5">
+          <BentoCard className="space-y-4">
+            <div className="rq-section-head">
+              <h2>Energy over 60 days</h2>
+              <span className="text-xs text-muted-foreground">
+                AI review · {format(new Date(analysis.analyzedAt), "MMM d, yyyy")}
+              </span>
             </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+            <EnergyHeatmap dayScores={analysis.dayScores} />
+          </BentoCard>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <FactorList factors={analysis.drainFactors} label="What drained you" variant="drain" />
+            <FactorList
+              factors={analysis.rechargeFactors}
+              label="What helped you recharge"
+              variant="recharge"
+            />
+          </div>
+        </motion.div>
+      )}
     </div>
   );
 }

@@ -94,3 +94,11 @@ html.dark canvas {
               radial-gradient(ellipse 52% 52% at center,#0001 0%,#0004 53%,#000 100%);
   mask-composite: intersect;
 }
+
+html[data-motion="still"] *,
+html[data-motion="still"] *::before,
+html[data-motion="still"] *::after {
+  scroll-behavior: auto !important;
+  transition: none !important;
+  animation: none !important;
+}

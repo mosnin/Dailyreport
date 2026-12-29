@@ -1,7 +1,8 @@
 'use client'
 import { Input } from "@/components/ui/fields";
 import { Pressable } from "@/components/ui/button";
-import { useMemo, useState, useRef, useEffect, useCallback } from 'react'
+import { Selection } from '@/components/ui/motion'
+import { useId, useMemo, useState, useRef, useEffect, useCallback } from 'react'
 import {
   Network,
   Maximize2,
@@ -128,6 +129,7 @@ export default function Workspace({ reports = false, preview = false }) {
   const panelRef = useRef(null)
   const scrollRestore = useRef(null)
   const stageRef = useRef(null)
+  const viewGroup = useId()
   const detailsOpen = panel === 'detail' && !!selected
   useEffect(() => {
     const mq = window.matchMedia('(max-width: 839px)')
@@ -605,6 +607,7 @@ export default function Workspace({ reports = false, preview = false }) {
                 title={name}
                 onClick={() => view(i)}
               >
+                {mode === i && <Selection group={viewGroup} />}
                 <Icon />
                 <span>{name}</span>
               </Pressable>

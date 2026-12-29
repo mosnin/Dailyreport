@@ -454,18 +454,6 @@
   summary::-webkit-details-marker {
     display: none;
   }
-  summary:after {
-    content: '';
-    margin: 0 5px 0 auto;
-    width: 5.5px;
-    height: 5.5px;
-    box-shadow: 1.25px 1.25px 0 currentColor;
-    transform: rotate(-45deg);
-    transition: transform 0.2s;
-  }
-  details[open] > summary:after {
-    transform: rotate(45deg) translate(-2px, -2px);
-  }
   .catrow,
   .toggle,
   .selector,

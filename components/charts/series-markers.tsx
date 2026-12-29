@@ -1,6 +1,6 @@
 "use client";
 
-import { useReducedMotion } from "motion/react";
+import { useMotionOff } from "@/hooks/useInterfaceMotion";
 import { type ReactNode, useCallback, useMemo } from "react";
 import { clipRevealTransition } from "./animation";
 import {
@@ -149,7 +149,7 @@ export function SeriesMarkers({
     yDomainTweenDuration,
     innerHeight,
   } = useChartStable();
-  const reducedMotion = useReducedMotion();
+  const reducedMotion = useMotionOff();
 
   const seriesIndex = useMemo(() => {
     const index = lines.findIndex((line) => line.dataKey === dataKey);

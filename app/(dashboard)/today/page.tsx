@@ -1,5 +1,6 @@
 "use client";
 
+import { DisclosureTitle } from "@/components/ui/disclosure";
 import { Pressable } from "@/components/ui/button";
 import { useState } from "react";
 import { useQuery, useMutation, useAction } from "@/lib/report-hooks";
@@ -178,7 +179,7 @@ export default function TodayPage() {
         <section className="q-insights">
           {coach === null && overview?.hasScored && (
             <details className="text-sm text-muted-foreground">
-              <summary className="w-fit py-2">Review tracker scores with AI</summary>
+              <DisclosureTitle className="w-fit py-2">Review tracker scores with AI</DisclosureTitle>
               <p>Share tracker names, scores, trends and streaks with OpenAI for a suggestion.</p>
               <Pressable
                 type="button"

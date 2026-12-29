@@ -1,5 +1,6 @@
 "use client";
 
+import { DisclosureTitle } from "@/components/ui/disclosure";
 import { useMemo } from "react";
 import { addDays, format, parseISO, startOfWeek, subDays } from "date-fns";
 import { HeatmapCells, HeatmapChart, HeatmapTooltip, HeatmapYAxis, type HeatmapColumn } from "./heatmap";
@@ -46,7 +47,7 @@ export function CalendarTrend({ readings, title, labels, level, days, end = toda
       <span key={label}><i style={{ background:heat[i] }} />{label}</span>
     )}</div>
     {entries.size > 0 && <details className="text-xs text-muted-foreground mt-3">
-      <summary className="cursor-pointer w-fit py-1">{title} by day</summary>
+      <DisclosureTitle className="cursor-pointer w-fit py-1">{title} by day</DisclosureTitle>
       <dl className="max-h-60 overflow-y-auto">
         {[...entries.values()].sort((a,b) => b.date.localeCompare(a.date)).map(r =>
           <div key={r.date} className="flex gap-6 justify-between border-b border-border py-2">

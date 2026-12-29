@@ -7,6 +7,7 @@ import { Meter } from "@/components/charts/Meter";
 
 import { Confirm } from "@/components/ui/confirm";
 import { Pressable, Button } from "@/components/ui/button";
+import { CircleCheck } from "@/components/icons";
 import { useMemo, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { useQuery, useMutation } from "@/lib/report-hooks";
@@ -61,6 +62,7 @@ export default function TrackerDetailPage() {
   const [editingEntry, setEntry] = useState<CheckInDraft>();
   const edits = editingEntry?.edits;
   const values = useMemo(() => ({ ...todayEntry?.values, ...edits }), [todayEntry, edits]);
+  const [outcome, setOutcome] = useState<"saved" | "unconfirmed">();
   const [saving, setSaving] = useState(false);
   const [editing, setEditing] = useState(false);
 
@@ -118,7 +120,10 @@ export default function TrackerDetailPage() {
   const avg30 = mean === null ? null : Math.round(mean);
   const logged30 = rows.filter((e) => e.date >= since(30)).length;
   const consistency = tracker.cadence === "weekly" ? null : Math.min(100, Math.round((logged30 / 30) * 100));
-  const best = measured.reduce<(typeof rows)[number] | null>((m, e) => (!m || e.score > m.score ? e : m), null);
+  const best = measured.reduce<(typeof rows)[number] | null>(
+    (m, e) => (!m || e.score > m.score ? e : m),
+    null,
+  );
   const avg7 = average(measured.filter((e) => e.date >= since(7)));
   const avgPrev7 = average(measured.filter((e) => e.date >= since(14) && e.date < since(7)));
   const momentum = avg7 != null && avgPrev7 != null ? Math.round(avg7 - avgPrev7) : null;
@@ -149,6 +154,7 @@ export default function TrackerDetailPage() {
   async function save() {
     if (!convexUserId || !canSave || saving || !editingEntry) return;
     setSaving(true);
+    setOutcome(undefined);
     try {
       await logEntry({
         userId: convexUserId,
@@ -160,9 +166,9 @@ export default function TrackerDetailPage() {
         period: true,
       });
       setEntry((current) => (current === editingEntry ? undefined : current));
-      toast.success("Logged");
+      setOutcome("saved");
     } catch {
-      toast.error("Couldn’t save. Your edits are still here.");
+      setOutcome("unconfirmed");
     } finally {
       setSaving(false);
     }
@@ -305,7 +311,10 @@ export default function TrackerDetailPage() {
               <TrackerLogForm
                 fields={tracker.fields}
                 values={values}
-                onChange={(k, v) => setEntry((p) => changeAnswer(p, live, k, v))}
+                onChange={(k, v) => {
+                  setOutcome(undefined);
+                  setEntry((p) => changeAnswer(p, live, k, v));
+                }}
                 accent={color}
               />
             </fieldset>
@@ -315,7 +324,10 @@ export default function TrackerDetailPage() {
                 changed={changed}
                 fields={tracker.fields}
                 live={live}
-                onResolve={setEntry}
+                onResolve={(draft) => {
+                  setOutcome(undefined);
+                  setEntry(draft);
+                }}
               />
             )}
             {issue && (
@@ -323,13 +335,28 @@ export default function TrackerDetailPage() {
                 {issue}
               </p>
             )}
+            {outcome === "unconfirmed" && !changed.length && (
+              <p role="alert" className="mt-3 text-sm">
+                We couldn’t confirm the save. Check the latest entry before trying again. Your edits are still
+                here.
+              </p>
+            )}
             <Pressable
               onClick={save}
+              aria-busy={saving}
               disabled={saving || !canSave}
               className="mt-5 w-full rounded-full bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-50"
             >
-              {saving ? "Saving..." : todayEntry ? "Update entry" : "Save entry"}
+              {saving ? "Saving…" : todayEntry ? "Update entry" : "Save entry"}
             </Pressable>
+            <div role="status" className="rq-receipt">
+              {outcome === "saved" && !edits && (
+                <>
+                  <CircleCheck size={16} />
+                  Entry saved
+                </>
+              )}
+            </div>
           </BentoCard>
 
           {/* Score breakdown - legible scoring */}

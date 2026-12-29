@@ -18,13 +18,12 @@ import { toast } from "@/components/ui/notifications";
 import { ChangePassword } from "@/components/account/ChangePassword";
 import { signOut } from "@/lib/auth-client";
 import { BentoCard } from "@/components/bento/BentoCard";
-import { setStillBackground, useStillBackground } from "@/hooks/useBackdropMotion";
+import { Segments } from "@/components/ui/segments";
+import { setStillMotion, useStillSetting } from "@/hooks/useInterfaceMotion";
 import { cn } from "@/lib/utils";
 import { ArrowUpRight } from "@/components/icons";
 import type { Toolkit } from "@/lib/composio";
 import { toolNames, openLink, useIntegrationNotice } from "@/lib/tool-links";
-import { motion } from "motion/react";
-import { fadeUp } from "@/lib/motion";
 
 // Scheduled delivery runs on the Convex backend only. Continue to save
 // the user’s preference while the private journal is active.
@@ -115,7 +114,8 @@ export default function SettingsPage() {
   const profileBio = editedBio ?? convexUser?.bio ?? "";
   const [savingProfile, setSavingProfile] = useState(false);
   const [original, remember] = useState<{ name: string; bio: string } | null>(null);
-  const stale = !!original && (original.name !== convexUser?.name || original.bio !== (convexUser?.bio ?? ""));
+  const stale =
+    !!original && (original.name !== convexUser?.name || original.bio !== (convexUser?.bio ?? ""));
   function startEdit() {
     if (!original) remember({ name: convexUser?.name ?? "", bio: convexUser?.bio ?? "" });
   }
@@ -125,7 +125,7 @@ export default function SettingsPage() {
     remember(null);
   }
 
-  const still = useStillBackground();
+  const still = useStillSetting();
   const [editedZone, setTz] = useState<string>();
   const tz =
     editedZone ??
@@ -231,7 +231,7 @@ export default function SettingsPage() {
           </a>
         ))}
       </nav>
-      <motion.div {...fadeUp(0.06)} id="account">
+      <div id="account">
         <SectionLabel>Account</SectionLabel>
         <BentoCard>
           <div className="flex items-center gap-3 mb-5">
@@ -306,9 +306,9 @@ export default function SettingsPage() {
           </Form>
           {deliveryPaused && <ChangePassword email={account?.email ?? ""} />}
         </BentoCard>
-      </motion.div>
+      </div>
 
-      <motion.div id="workspace" {...fadeUp(0.12)}>
+      <div id="workspace">
         <SectionLabel>Workspace</SectionLabel>
         <BentoCard className="!py-2">
           <Row label="Today">
@@ -340,25 +340,23 @@ export default function SettingsPage() {
           <div className="py-4">
             <div className="flex items-center flex-wrap justify-between gap-3">
               <span className="text-sm font-medium">Interface motion</span>
-              <div className="q-switch" role="group" aria-label="Interface motion">
-                {[false, true].map((value) => (
-                  <Pressable
-                    key={String(value)}
-                    aria-pressed={still === value}
-                    onClick={() => {
-                      if (!setStillBackground(value)) toast("This setting will reset when you refresh.");
-                    }}
-                  >
-                    {value ? "Still" : "System"}
-                  </Pressable>
-                ))}
-              </div>
+              <Segments
+                label="Interface motion"
+                value={still ? "still" : "system"}
+                options={[
+                  { value: "system", label: "System" },
+                  { value: "still", label: "Still" },
+                ]}
+                onChange={(value) => {
+                  if (!setStillMotion(value === "still")) toast("This setting will reset when you refresh.");
+                }}
+              />
             </div>
           </div>
         </BentoCard>
-      </motion.div>
+      </div>
 
-      <motion.div id="privacy" {...fadeUp(0.16)}>
+      <div id="privacy">
         <SectionLabel>Privacy</SectionLabel>
         <BentoCard className="!py-1">
           <Row
@@ -389,10 +387,10 @@ export default function SettingsPage() {
             />
           </Row>
         </BentoCard>
-      </motion.div>
+      </div>
 
       {/* ── Notifications section ── */}
-      <motion.div id="alerts" {...fadeUp(0.19)}>
+      <div id="alerts">
         <SectionLabel>Notifications</SectionLabel>
         <BentoCard className="!py-1">
           <Row label="Push notifications" sub={deliveryPaused ? undefined : "Daily at 8 pm"}>
@@ -443,10 +441,10 @@ export default function SettingsPage() {
             />
           </Row>
         </BentoCard>
-      </motion.div>
+      </div>
 
       {/* ── Timezone section ── */}
-      <motion.div {...fadeUp(0.3)}>
+      <div>
         <SectionLabel>Time zone</SectionLabel>
         <BentoCard className="!py-1">
           <Row label="Local time" sub={deliveryPaused ? undefined : "Reminders at 8 pm local time"}>
@@ -476,9 +474,9 @@ export default function SettingsPage() {
             </div>
           </Row>
         </BentoCard>
-      </motion.div>
+      </div>
 
-      <motion.div id="tools" {...fadeUp(0.33)}>
+      <div id="tools">
         <SectionLabel>Connections</SectionLabel>
         <BentoCard className="!py-1">
           {toolkits.map((platform) => {
@@ -518,10 +516,10 @@ export default function SettingsPage() {
             );
           })}
         </BentoCard>
-      </motion.div>
+      </div>
 
       {/* ── Plan section ── */}
-      <motion.div id="plan" {...fadeUp(0.36)}>
+      <div id="plan">
         <SectionLabel>Plan</SectionLabel>
         <BentoCard className="!py-1">
           <Row
@@ -586,7 +584,7 @@ export default function SettingsPage() {
             </Row>
           )}
         </BentoCard>
-      </motion.div>
+      </div>
     </div>
   );
 }

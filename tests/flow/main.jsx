@@ -13,11 +13,7 @@ createRoot(document.getElementById("root")).render(
   <>
     <OnboardingGate>
       <ReportBar>
-        <main className="rq-page">
-          <div className="rq-width">
-            <Page />
-          </div>
-        </main>
+        <Page />
       </ReportBar>
     </OnboardingGate>
     <Toaster />

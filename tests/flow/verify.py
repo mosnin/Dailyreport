@@ -165,7 +165,7 @@ with sync_playwright() as p:
     click("Restore edits")
     expect(future).to_have_value("Gather a second data set")
     click("Update review")
-    expect(page.get_by_text("Weekly review saved.")).to_be_visible()
+    expect(page.locator(".journal-actions [role=status]")).to_have_text("Review saved")
     page.get_by_label("Previous week",exact=True).click()
     expect(current).to_have_value("")
     capture("weeklyMobile")

@@ -1,4 +1,5 @@
 "use client";
+import { DisclosureTitle } from "@/components/ui/disclosure";
 import Link from "next/link";
 import { useRef, useEffect, useState } from "react";
 import { format, parseISO } from "date-fns";
@@ -274,7 +275,7 @@ function Suggestions({ userId }: { userId: Id<"users"> }) {
   }
   return (
     <details className="rq-draft-choice">
-      <summary>Draft affirmations with AI</summary>
+      <DisclosureTitle>Draft affirmations with AI</DisclosureTitle>
       <div ref={panel} tabIndex={-1}>
         {reviewing ? (
           <StagingArea

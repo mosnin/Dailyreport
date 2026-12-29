@@ -1,9 +1,9 @@
 "use client";
 
+import { useMotionOff } from "@/hooks/useInterfaceMotion";
 import {
   animate,
   useMotionValue,
-  useReducedMotion,
   useTransform,
 } from "motion/react";
 import { useEffect } from "react";
@@ -35,7 +35,7 @@ export function useGridShimmer({
   oneShot = false,
 }: UseGridShimmerOptions) {
   const progress = useMotionValue(0);
-  const reducedMotion = useReducedMotion();
+  const reducedMotion = useMotionOff();
   const shimmerCycleS =
     LINE_LOADING_PULSE_CYCLE_S / Math.max(shimmerSpeed, 0.1);
   const shimmerEnabled =

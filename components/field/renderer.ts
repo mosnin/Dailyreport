@@ -1,4 +1,5 @@
 /// <reference types="@webgpu/types" />
+import { motionOff, observeMotion } from "../../lib/motion-preference";
 import { FIELD_SHADER, RARITY_SHADER } from "./field-shader";
 
 const CELL = 1.14930797 * 6;
@@ -162,7 +163,7 @@ function still(canvas: HTMLCanvasElement, width: number, height: number, time: n
 
 export function mountField(canvas: HTMLCanvasElement) {
   const controller = new AbortController();
-  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+  let stopped = motionOff();
   let visible = false, pending = false, useStill = false;
   let frame = 0, last = 0, elapsed = 0;
   let drawing = false;
@@ -183,10 +184,8 @@ export function mountField(canvas: HTMLCanvasElement) {
   function render(now: number) {
     frame = 0;
     if (!active() || drawing) return;
-    let stopped = reduced.matches;
     if (!renderer && !useStill) {
       if (pending) return;
-      try { stopped ||= localStorage.getItem("reports-quest:still-background") === "1"; } catch {}
       if (!navigator.gpu || stopped) useStill = true;
       else {
         pending = true;
@@ -240,6 +239,8 @@ export function mountField(canvas: HTMLCanvasElement) {
     }
   }
   function preference() {
+    if (motionOff() === stopped) return;
+    stopped = !stopped;
     renderer?.dispose();
     renderer = undefined;
     useStill = false;
@@ -253,19 +254,15 @@ export function mountField(canvas: HTMLCanvasElement) {
   });
   resize.observe(canvas);
   observer.observe(canvas);
-  reduced.addEventListener("change",preference);
+  const unsubscribe = observeMotion(preference);
   document.addEventListener("visibilitychange",refresh);
-  window.addEventListener("storage",preference);
-  window.addEventListener("reports-backdrop-change",preference);
   return () => {
     controller.abort();
     cancelAnimationFrame(frame);
     resize.disconnect();
     observer.disconnect();
-    reduced.removeEventListener("change",preference);
+    unsubscribe();
     document.removeEventListener("visibilitychange",refresh);
-    window.removeEventListener("storage",preference);
-    window.removeEventListener("reports-backdrop-change",preference);
     renderer?.dispose();
   };
 }

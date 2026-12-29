@@ -1,5 +1,6 @@
 "use client";
 
+import { useMotionOff } from "@/hooks/useInterfaceMotion";
 import { m } from "motion/react";
 import { memo, useMemo } from "react";
 import {
@@ -17,7 +18,6 @@ import {
 } from "./arc-geometry";
 import { transitionWithDelay } from "./motion-utils";
 import { ringCssVars, useRingStable } from "./ring-context";
-import { useHydratedReducedMotion } from "./use-hydrated-reduced-motion";
 
 export interface RingGridProps {
   /**
@@ -97,7 +97,7 @@ export const RingGrid = memo(function RingGrid({
     animationKey,
     geometryScrubbing,
   } = useRingStable();
-  const reducedMotion = useHydratedReducedMotion();
+  const reducedMotion = useMotionOff();
   const isStatic = reducedMotion || geometryScrubbing;
 
   const fontSize = fontSizeProp ?? Math.min(12, Math.max(9, size / 26));

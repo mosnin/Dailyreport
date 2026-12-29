@@ -1,5 +1,6 @@
 'use client'
 
+import { DisclosureTitle } from '@/components/ui/disclosure'
 import { useEffect, useMemo, useState } from 'react'
 import { ArrowRight, CalendarDays, Check, ChevronRight, Filter } from '@/components/icons'
 import { Pressable } from '@/components/ui/button'
@@ -98,7 +99,7 @@ export function StudyQueue({ graph, root, go, read }) {
       {n && <Pressable className="primary" onClick={() => read(n)}>{due ? 'Start review' : 'Study next'}<ArrowRight /></Pressable>}
     </div>
     <details className="iq-interval">
-      <summary>How review dates work</summary>
+      <DisclosureTitle>How review dates work</DisclosureTitle>
       <p>Your latest valid attempt sets the interval. Partial work comes back in one day and covered work in three.
         An independent pass returns in seven days. Demonstrated mastery returns in thirty.</p>
       <p>To demonstrate mastery, pass independently on a different task at least seven days after a prior pass.

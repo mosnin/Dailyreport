@@ -1,5 +1,6 @@
 "use client";
 
+import { DisclosureTitle } from "@/components/ui/disclosure";
 import { Input, Picker } from "@/components/ui/fields";
 import { Pressable } from "@/components/ui/button";
 import { useState } from "react";
@@ -32,7 +33,7 @@ function TryScore({ draft }: { draft: TrackerDraft }) {
   const score = total ? Math.round(parts.reduce((sum, p) => sum + p.weight * p.result, 0) / total) : null;
   return (
     <details className="try-tracker">
-      <summary>Preview an entry</summary>
+      <DisclosureTitle>Preview an entry</DisclosureTitle>
       <div className="q-between mb-4">
         <span className="text-sm text-muted-foreground">Preview only</span>
         <strong aria-live="polite" className="whitespace-nowrap">

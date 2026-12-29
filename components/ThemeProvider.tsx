@@ -1,11 +1,16 @@
 "use client";
 
+import { useLayoutEffect } from "react";
+import { instant, settle } from "@/lib/motion";
 import { MotionConfig } from "motion/react";
-import { useStillBackground } from "@/hooks/useBackdropMotion";
+import { useMotionOff } from "@/hooks/useInterfaceMotion";
 import { ThemeProvider as NextThemesProvider } from "next-themes";
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const still = useStillBackground();
+  const still = useMotionOff();
+  useLayoutEffect(() => {
+    document.documentElement.dataset.motion = still ? "still" : "full";
+  }, [still]);
   return (
     <NextThemesProvider
       attribute="class"
@@ -14,7 +19,9 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       enableSystem={false}
       disableTransitionOnChange
     >
-      <MotionConfig reducedMotion={still ? "always" : "user"}>{children}</MotionConfig>
+      <MotionConfig reducedMotion={still ? "always" : "never"} transition={still ? instant : settle}>
+        {children}
+      </MotionConfig>
     </NextThemesProvider>
   );
 }

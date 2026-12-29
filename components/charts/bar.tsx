@@ -1,8 +1,9 @@
 "use client";
 
+import { useMotionOff } from "@/hooks/useInterfaceMotion";
 import type { ScaleBand as D3ScaleBand } from "d3-scale";
 import type { Transition } from "motion/react";
-import { m, useReducedMotion } from "motion/react";
+import { m } from "motion/react";
 import { memo, useId, useMemo } from "react";
 import { barDepthAndRise, barDepthMaxDepth } from "./bar-depth-geometry";
 import {
@@ -564,7 +565,7 @@ const BarInner = memo(function BarInner({
     yDomainTweenDuration,
   } = useChartStable();
   const { hoveredBarIndex = null } = useChartHover();
-  const reducedMotion = useReducedMotion();
+  const reducedMotion = useMotionOff();
 
   // Calculate stagger delay automatically if not provided
   // Total animation duration is ~1200ms, with 40% for stagger spread and 60% for bar animation

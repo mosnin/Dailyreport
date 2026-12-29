@@ -1,4 +1,5 @@
 'use client'
+import { DisclosureTitle } from '@/components/ui/disclosure'
 import { Input, Form, Picker } from "@/components/ui/fields";
 import { Pressable } from "@/components/ui/button";
 import { useState, useSyncExternalStore, useRef } from 'react'
@@ -94,7 +95,7 @@ export function Filters({
           </Pressable>
         </div>
         <details open>
-          <summary>Fields of study</summary>
+          <DisclosureTitle>Fields of study</DisclosureTitle>
           {root && (
             <Pressable className="line back" onClick={() => scope('')}>
               <ArrowLeft />
@@ -145,7 +146,7 @@ export function Filters({
           })}
         </details>
         <details open>
-          <summary>Scope</summary>
+          <DisclosureTitle>Scope</DisclosureTitle>
           <Choice
             label="Mastery"
             options={['All', ...states]}
@@ -163,7 +164,7 @@ export function Filters({
         {mode === 0 && (
           <>
             <details open>
-              <summary>Graph</summary>
+              <DisclosureTitle>Graph</DisclosureTitle>
               {choose('Layout', 'layout', layouts)}
               {choose('Color by', 'tint', ['Field', 'Mastery', 'Monochrome'])}
               {opt.tint === 'Mastery' && (
@@ -194,10 +195,10 @@ export function Filters({
               )}
             </details>
             <details>
-              <summary>
+              <DisclosureTitle>
                 <SlidersHorizontal />
                 Graph settings
-              </summary>
+              </DisclosureTitle>
               {choose('Node size', 'size', ['Scope', 'Connections', 'Uniform'])}
               <Choice
                 label="Labels"

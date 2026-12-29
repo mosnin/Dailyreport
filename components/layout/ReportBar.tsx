@@ -1,6 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useMotionOff } from "@/hooks/useInterfaceMotion";
+import { settle } from "@/lib/motion";
+import { LinkStatus, Selection } from "@/components/ui/motion";
+import { PageTransition } from "./PageTransition";
+import { useId, useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -25,10 +29,15 @@ type FrameProps = {
   admin?: boolean;
 };
 
-export function ReportBar({ children, learning }: FrameProps) {
+export function ReportBar({ children }: Pick<FrameProps, "children">) {
+  const learning = usePathname() === "/learn";
   const { convexUser, account } = useConvexUser();
   return <AppFrame name={convexUser?.name || account?.name} admin={convexUser?.role === "admin"} learning={learning}>
-    {children}
+    {learning ? children : (
+      <main className="rq-page">
+        <div className="rq-width">{children}</div>
+      </main>
+    )}
   </AppFrame>;
 }
 
@@ -37,9 +46,10 @@ export function ExampleBar({ children, learning }: FrameProps) {
 }
 
 function AppFrame(props: FrameProps) {
+  const still = useMotionOff();
   return (
     <SidebarProvider className="rq-shell" defaultWidth={238} minWidth={216}
-      mobileBreakpoint={901} collapsible="icon" peekable={false} animationDuration={195}>
+      mobileBreakpoint={901} collapsible="icon" peekable={false} animationDuration={still ? 0 : settle.duration * 1000}>
       <Frame {...props} />
     </SidebarProvider>
   );
@@ -58,7 +68,7 @@ function SideItem({ item, current, small, close }: {
     href, title: small ? label : undefined, onClick: close,
     "aria-current": active ? "page" as const : undefined, "aria-label": label,
     className: "rq-destination",
-    children: <><Icon /><span>{label}</span></>,
+    children: <><Icon /><span>{label}</span>{!href.includes("#") && <LinkStatus />}</>,
   };
   // Fragment navigation is owned by the graph and the native history stack.
   return href.includes("#") ? <a {...props} onClick={event => {
@@ -91,15 +101,16 @@ function Section({ section, current, small, close }: {
 function WorkspaceSwitch({ preview, learning, small, close }: Omit<FrameProps, "children"> & {
   small?: boolean; close?: () => void;
 }) {
+  const group = useId();
   return (
     <nav className="rq-switch" aria-label="Switch workspace">
       <Link href={preview ? "/explore/report" : "/today"} aria-current={!learning ? "page" : undefined}
         prefetch={false} onClick={close} aria-label="Reports" title={small ? "Reports" : undefined}>
-        <NotebookPen size={16} /><span>Reports</span>
+        {!learning && <Selection group={group} />}<NotebookPen size={16} /><span>Reports</span><LinkStatus />
       </Link>
       <Link href={preview ? "/explore" : "/learn"} aria-current={learning ? "page" : undefined}
         prefetch={false} onClick={close} aria-label="Applied IQ" title={small ? "Applied IQ" : undefined}>
-        <BookOpen size={16} /><span>Applied IQ</span>
+        {learning && <Selection group={group} />}<BookOpen size={16} /><span>Applied IQ</span><LinkStatus />
       </Link>
     </nav>
   );
@@ -230,9 +241,7 @@ function Frame({ children, name, admin, preview, learning }: FrameProps) {
             {path === "/today" && <a href="#customize" aria-label="Customize workspace" title="Customize workspace"><SlidersHorizontal /></a>}
           </div>}
         </header>}
-        <div id="workspace-content" tabIndex={-1} className="rq-content">
-          {children}
-        </div>
+        <PageTransition current={current}>{children}</PageTransition>
       </div>
     </>
   );

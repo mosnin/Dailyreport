@@ -1,8 +1,9 @@
 "use client";
 
+import { useMotionOff } from "@/hooks/useInterfaceMotion";
 import type { CurveFactory } from "d3-shape";
 import { curveLinear } from "d3-shape";
-import { animate, useReducedMotion } from "motion/react";
+import { animate } from "motion/react";
 import {
   useCallback,
   useEffect,
@@ -76,7 +77,7 @@ export function useAnimatedSeriesPath({
   enabled,
   hoverKey,
 }: UseAnimatedSeriesPathOptions) {
-  const reducedMotion = useReducedMotion();
+  const reducedMotion = useMotionOff();
   const seriesY = useChartHoverStore()?.seriesY;
   const [animatedPath, setAnimatedPath] = useState<DisplayedSeriesPath | null>(
     null

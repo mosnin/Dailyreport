@@ -1,10 +1,10 @@
 "use client";
 
+import { useMotionOff } from "@/hooks/useInterfaceMotion";
 import {
   animate,
   m,
   useMotionValue,
-  useReducedMotion,
   useTransform,
 } from "motion/react";
 import { useEffect, useId } from "react";
@@ -183,7 +183,7 @@ export function LineLoadingPulseStroke({
   const gradientId = `line-loading-gradient-${reactId}`;
   const fadeStops = fadeGradientStops(resolveFadeSides(true));
   const clipHeight = innerHeight + CLIP_PADDING * 2;
-  const reducedMotion = useReducedMotion() === true;
+  const reducedMotion = useMotionOff() === true;
   const { clipX, clipWidth } = useGrowExitClip(
     innerWidth,
     mode,

@@ -1,5 +1,6 @@
 "use client";
 
+import { DisclosureTitle } from "@/components/ui/disclosure";
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { format, parseISO } from "date-fns";
@@ -97,7 +98,7 @@ function ByMeaning() {
   }
   return (
     <details className="rq-by-meaning">
-      <summary>Search reports by meaning with AI</summary>
+      <DisclosureTitle>Search reports by meaning with AI</DisclosureTitle>
       <p>
         Send your question to OpenAI to match reports indexed while automatic analysis was on. For other
         entries, use keyword search above.

@@ -1,8 +1,9 @@
 "use client";
 
+import { useMotionOff } from "@/hooks/useInterfaceMotion";
 import { scaleLinear, scaleTime } from "d3-scale";
 import type { Transition } from "motion/react";
-import { domAnimation, LazyMotion, useReducedMotion } from "motion/react";
+import { domAnimation, LazyMotion } from "motion/react";
 import {
   type ReactNode,
   useCallback,
@@ -573,7 +574,7 @@ function useHeatmapChartLifecycle({
   /** How long the reveal phase lasts (the full column wave). */
   revealDurationMs: number;
 }) {
-  const reducedMotion = useReducedMotion();
+  const reducedMotion = useMotionOff();
   const animateCells = animate && !reducedMotion;
   const animateEnter = animateCells && animationDuration > 0;
 

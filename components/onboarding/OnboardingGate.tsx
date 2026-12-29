@@ -1,5 +1,6 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import { Pressable } from "@/components/ui/button";
 import { useEffect, useState } from "react";
 import { useMutation } from "@/lib/report-hooks";
@@ -43,6 +44,7 @@ function Opening({ error }: { error: boolean }) {
 
 // Do not show another account's page while Better Auth and Convex are reconnecting.
 export function OnboardingGate({ children }: { children: React.ReactNode }) {
+  const learning = usePathname() === "/learn";
   const { convexUser, account, isLoading, isAuthenticated, createError } = useConvexUser();
   const setZone = useMutation(api.users.updateTimezone);
   const userId = convexUser?._id;
@@ -53,6 +55,9 @@ export function OnboardingGate({ children }: { children: React.ReactNode }) {
       if (timezone) void setZone({ userId, timezone, ifMissing: true }).catch(() => {});
     }
   }, [userId, zone, setZone]);
+  // Applied IQ has its own data service. The shared authenticated layout
+  // and AccountBoundary still protect it if the report store is offline.
+  if (learning) return <>{children}</>;
   if (isLoading || !isAuthenticated || !convexUser || convexUser.authId !== account?.id)
     return <Opening error={Boolean(createError)} />;
   return <>{children}</>;

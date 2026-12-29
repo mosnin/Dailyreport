@@ -1,5 +1,6 @@
 "use client";
 
+import { useMotionOff } from "@/hooks/useInterfaceMotion";
 import {
   domAnimation,
   frameData,
@@ -8,7 +9,6 @@ import {
   type MotionValue,
   m,
   useMotionValue,
-  useReducedMotion,
   useSpring,
 } from "motion/react";
 import {
@@ -359,7 +359,7 @@ const DateTickerCompact = memo(function DateTickerCompact({
   style,
   variant,
 }: DateTickerVariantProps) {
-  const reduceMotion = useReducedMotion() === true;
+  const reduceMotion = useMotionOff() === true;
   const label = labels[currentIndex] ?? labels[0] ?? "";
   const labelRef = useRef<HTMLSpanElement>(null);
   const boxRef = useRef<HTMLDivElement>(null);
@@ -393,7 +393,7 @@ const DateTickerInner = memo(function DateTickerInner({
   style,
   variant,
 }: DateTickerVariantProps) {
-  const reduceMotion = useReducedMotion() === true;
+  const reduceMotion = useMotionOff() === true;
 
   // Parse labels into month and second-part (day or year) values. A category
   // with more words ("Before the release") keeps them all in the second part.

@@ -1,10 +1,10 @@
 "use client";
 
+import { useMotionOff } from "@/hooks/useInterfaceMotion";
 import {
   animate,
   type MotionValue,
   useMotionValue,
-  useReducedMotion,
   useTransform,
 } from "motion/react";
 import { useLayoutEffect, useRef, useState } from "react";
@@ -38,7 +38,7 @@ export function useValueMorph(
     durationMs = DATA_MORPH_DURATION_MS,
   }: { enabled: boolean; durationMs?: number }
 ): { values: MotionValue<number[]>; morphing: boolean } {
-  const reducedMotion = useReducedMotion();
+  const reducedMotion = useMotionOff();
   const key = targets.join(",");
   const fromRef = useRef<readonly number[]>(targets);
   const toRef = useRef<readonly number[]>(targets);

@@ -1,5 +1,6 @@
 "use client";
 
+import { DisclosureTitle } from "@/components/ui/disclosure";
 import Link from "next/link";
 import { Input, Form, Textarea } from "@/components/ui/fields";
 import { Collapsible } from "@cloudflare/kumo/primitives/collapsible";
@@ -175,7 +176,7 @@ function SavedReflection({
   const empty = !review?.note && !goals?.touched.length && !goals?.dark.length && !goals?.encouragement;
   return (
     <details>
-      <summary>Reflection and goals</summary>
+      <DisclosureTitle>Reflection and goals</DisclosureTitle>
       {!review && <div className="rq-review-choice mt-3">
         <p>Share this reflection and your goals with OpenAI to review how your day went.</p>
         <Button type="button" onClick={load} disabled={loading}>{loading ? "Reviewing…" : "Review with AI"}</Button>
@@ -275,7 +276,7 @@ export function DailyReportForm({
         <section className="saveReceipt mb-6" role="alert">
           <p>This report changed in another session. Compare the versions. Saving your draft will replace the latest answers.</p>
           <details className="my-3">
-            <summary>Latest saved answers</summary>
+            <DisclosureTitle>Latest saved answers</DisclosureTitle>
             <SavedAnswers answers={initialResponses} />
           </details>
           <div className="flex flex-wrap items-center gap-4">

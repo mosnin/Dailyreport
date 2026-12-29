@@ -1,5 +1,6 @@
 "use client";
 
+import { DisclosureTitle } from "@/components/ui/disclosure";
 import { Meter } from "@/components/charts/Meter";
 
 import { useQuery } from "@/lib/report-hooks";
@@ -144,7 +145,7 @@ export default function DashboardPage() {
       </div>
 
       <details className="rq-how-score">
-        <summary>What does this score measure?</summary>
+        <DisclosureTitle>What does this score measure?</DisclosureTitle>
         <p>
           Your life score is the average of your scored trackers, shown on a scale from 300 to 850. A tracker
           average of 50 equals 575. Each tracker counts equally. Daily trackers use the past 14 days and

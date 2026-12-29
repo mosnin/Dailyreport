@@ -1,9 +1,9 @@
 "use client";
 
+import { useMotionOff } from "@/hooks/useInterfaceMotion";
 import {
   AnimatePresence,
   m,
-  useReducedMotion,
   type Variants,
 } from "motion/react";
 import { memo, useEffect, useMemo, useRef, useState } from "react";
@@ -155,7 +155,7 @@ const YAxisInner = memo(function YAxisInner({
   // swaps one label set for the next once, instead of churning through every
   // intermediate tick set; positions still follow the live scale each frame.
   const settledYScale = useSettledYScale(yAxisId);
-  const reducedMotion = useReducedMotion() ?? false;
+  const reducedMotion = useMotionOff() ?? false;
   const isLeft = orientation === "left";
   const axisId = normalizeYAxisId(yAxisId);
 

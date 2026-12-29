@@ -1,5 +1,6 @@
 "use client";
 
+import { DisclosureTitle } from "@/components/ui/disclosure";
 import { Pressable } from "@/components/ui/button";
 import { useSearchParams } from "next/navigation";
 import { isDay } from "@/lib/progress";
@@ -14,8 +15,9 @@ import { DayEvents } from "@/components/dashboard/DayEvents";
 import { CalendarGrid } from "@/components/dashboard/CalendarGrid";
 import { DailyReportForm } from "@/components/reports/DailyReportForm";
 import { Skeleton } from "@/components/ui/skeleton";
-import { motion, AnimatePresence } from "motion/react";
-import { fadeUp } from "@/lib/motion";
+import { motion } from "motion/react";
+import { useMotionOff } from "@/hooks/useInterfaceMotion";
+import { appear } from "@/lib/motion";
 import { format, parseISO, startOfWeek, endOfWeek } from "date-fns";
 import { cn } from "@/lib/utils";
 import Link from "next/link";
@@ -372,9 +374,9 @@ function RitualLogView({ userId, date }: { userId: Id<"users">; date: string }) 
       )}
       {count > 0 && (
         <details className="text-sm">
-          <summary className="cursor-pointer py-3">
+          <DisclosureTitle className="cursor-pointer py-3">
             {count === 1 ? "1 visualization" : count + " visualizations"}
-          </summary>
+          </DisclosureTitle>
           <ul className="grid gap-2 pb-3 text-muted-foreground">
             {visuals?.rehearsals?.map((r) => (
               <li key={r.dreamId}>{r.title}</li>
@@ -513,21 +515,16 @@ function ReportPanel({
   setTab: (tab: Tab) => void;
 }) {
   const isEditable = tab === "daily";
+  const still = useMotionOff();
   const [editing, setEditing] = useState(false);
+  const [saved, setSaved] = useState(false);
   const weekStartDate = getMondayOfWeek(date);
   const weekRange = getWeekRange(date);
 
   const existingReport = useQuery(api.reports.getDailyReport, isEditable ? { userId, date } : "skip");
 
   return (
-    <motion.div
-      key={date}
-      initial={{ opacity: 0, x: 16 }}
-      animate={{ opacity: 1, x: 0 }}
-      exit={{ opacity: 0, x: 8 }}
-      transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
-      className="rounded-xl border border-border bg-card min-w-0 break-words"
-    >
+    <div key={date} className="rounded-xl border border-border bg-card min-w-0 break-words">
       {/* Date header */}
       <div className="px-5 pt-5 pb-4 border-b border-border/50 flex items-start justify-between gap-3">
         <div>
@@ -538,7 +535,10 @@ function ReportPanel({
         </div>
         {isEditable && tab === "daily" && !editing && existingReport && (
           <Pressable
-            onClick={() => setEditing(true)}
+            onClick={() => {
+              setSaved(false);
+              setEditing(true);
+            }}
             className="rq-text-link min-h-11 min-w-11 justify-center"
           >
             Edit
@@ -567,47 +567,42 @@ function ReportPanel({
       )}
 
       <div className="p-5">
-        <AnimatePresence mode="wait">
-          {editing ? (
-            <motion.div
-              key="edit"
-              initial={{ opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-            >
-              <DailyReportForm
-                userId={userId}
-                date={date}
-                submittedAt={existingReport?.submittedAt ?? null}
-                initialResponses={existingReport?.responses as Record<string, unknown> | undefined}
-                onSuccess={() => setEditing(false)}
-              />
-            </motion.div>
-          ) : (
-            <motion.div
-              key={tab + date}
-              initial={{ opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-            >
-              {tab === "daily" && <DailyReportView userId={userId} date={date} />}
-              {tab === "weekly" && (
-                <>
-                  <Link className="rq-text-link min-h-11 mb-3" href={"/reports/weekly?date=" + weekStartDate}>
-                    Open weekly editor
-                  </Link>
-                  <WeeklyReportView userId={userId} weekStartDate={weekStartDate} />
-                </>
-              )}
-              {tab === "study" && <StudyView userId={userId} date={date} />}
-              {tab === "rituals" && <RitualLogView userId={userId} date={date} />}
-            </motion.div>
-          )}
-        </AnimatePresence>
+        {editing ? (
+          <motion.div key="edit" {...appear(still)}>
+            <DailyReportForm
+              userId={userId}
+              date={date}
+              submittedAt={existingReport?.submittedAt ?? null}
+              initialResponses={existingReport?.responses as Record<string, unknown> | undefined}
+              onSuccess={() => {
+                setEditing(false);
+                setSaved(true);
+              }}
+            />
+          </motion.div>
+        ) : (
+          <motion.div key={tab + date} {...appear(still)}>
+            {saved && tab === "daily" && (
+              <p className="rq-receipt mb-3" role="status">
+                <Check />
+                Report saved
+              </p>
+            )}
+            {tab === "daily" && <DailyReportView userId={userId} date={date} />}
+            {tab === "weekly" && (
+              <>
+                <Link className="rq-text-link min-h-11 mb-3" href={"/reports/weekly?date=" + weekStartDate}>
+                  Open weekly editor
+                </Link>
+                <WeeklyReportView userId={userId} weekStartDate={weekStartDate} />
+              </>
+            )}
+            {tab === "study" && <StudyView userId={userId} date={date} />}
+            {tab === "rituals" && <RitualLogView userId={userId} date={date} />}
+          </motion.div>
+        )}
       </div>
-    </motion.div>
+    </div>
   );
 }
 
@@ -655,7 +650,7 @@ function CalendarContent() {
 
       <div className="grid grid-cols-1 lg:grid-cols-[380px_1fr] gap-6 items-start">
         {/* Calendar */}
-        <motion.div {...fadeUp(0.08)}>
+        <div>
           <CalendarGrid
             userId={convexUserId}
             selectedDate={selectedDate}
@@ -666,20 +661,18 @@ function CalendarContent() {
             }}
           />
           <DayEvents key={selectedDate} userId={convexUserId} date={selectedDate} />
-        </motion.div>
+        </div>
 
         {/* Report viewer */}
-        <motion.div ref={reportPanel} {...fadeUp(0.14)} className="min-h-[300px] scroll-mt-28">
-          <AnimatePresence mode="wait">
-            <ReportPanel
-              key={selectedDate}
-              userId={convexUserId}
-              date={selectedDate}
-              tab={tab}
-              setTab={(view) => remember(selectedDate, view)}
-            />
-          </AnimatePresence>
-        </motion.div>
+        <div ref={reportPanel} className="min-h-[300px] scroll-mt-28">
+          <ReportPanel
+            key={selectedDate}
+            userId={convexUserId}
+            date={selectedDate}
+            tab={tab}
+            setTab={(view) => remember(selectedDate, view)}
+          />
+        </div>
       </div>
     </div>
   );

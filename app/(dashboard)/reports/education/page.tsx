@@ -1,5 +1,6 @@
 "use client";
 
+import { DisclosureTitle } from "@/components/ui/disclosure";
 import { Suspense, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -123,7 +124,7 @@ function EntryForm({
       </label>
       <GoalPicker selected={goal} options={goals} change={choose} />
       <details>
-        <summary className="cursor-pointer text-sm min-h-11 py-3">Source and self-assessment</summary>
+        <DisclosureTitle className="cursor-pointer text-sm min-h-11 py-3">Source and self-assessment</DisclosureTitle>
         <label className="mt-3">
           Notes or source
           <Textarea name="notes" rows={2} maxLength={2000} />

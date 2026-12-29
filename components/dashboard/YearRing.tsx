@@ -7,7 +7,6 @@ import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { Flame } from "@/components/icons";
 import { format } from "date-fns";
-import { motion } from "motion/react";
 
 function Skeleton() {
   return (
@@ -45,7 +44,7 @@ export function YearRing({
   // Only count days that have fully passed + today-if-submitted. Exclude future.
   const daysElapsed = Math.max(
     1,
-    Math.round((todayDate.getTime() - journeyStart.getTime()) / (1000 * 60 * 60 * 24)) + 1
+    Math.round((todayDate.getTime() - journeyStart.getTime()) / (1000 * 60 * 60 * 24)) + 1,
   );
 
   const doneCount = submittedDates.length;
@@ -56,14 +55,14 @@ export function YearRing({
     daysElapsed <= 7 && accuracy === 100
       ? "Perfect start."
       : accuracy >= 85
-      ? "Exceptional."
-      : accuracy >= 70
-      ? "On track."
-      : accuracy >= 50
-      ? "Building."
-      : daysElapsed <= 14
-      ? "Just getting started."
-      : "Keep going.";
+        ? "Exceptional."
+        : accuracy >= 70
+          ? "On track."
+          : accuracy >= 50
+            ? "Building."
+            : daysElapsed <= 14
+              ? "Just getting started."
+              : "Keep going.";
 
   // Label: "since April" if joined mid-year, else the year
   const sinceLabel =
@@ -78,27 +77,13 @@ export function YearRing({
 
         {/* Center text */}
         <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-          <motion.span
-            className="font-heading text-[1.6rem] font-bold tabular-nums leading-none"
-            initial={{ opacity: 0, scale: 0.8 }}
-            animate={{ opacity: 1, scale: 1 }}
-            transition={{ duration: 0.5, delay: 0.35, ease: [0.16, 1, 0.3, 1] }}
-          >
-            {accuracy}%
-          </motion.span>
-          <span className="text-[10px] text-muted-foreground/50 mt-1 tracking-wide">
-            {sinceLabel}
-          </span>
+          <span className="font-heading text-[1.6rem] font-bold tabular-nums leading-none">{accuracy}%</span>
+          <span className="text-[10px] text-muted-foreground/50 mt-1 tracking-wide">{sinceLabel}</span>
         </div>
       </div>
 
       {/* Qualifier + streak */}
-      <motion.div
-        initial={{ opacity: 0, y: 4 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.4, delay: 0.55 }}
-        className="flex flex-col items-center gap-1"
-      >
+      <div className="flex flex-col items-center gap-1">
         <span className="text-[11px] text-muted-foreground/50 italic">{qualifier}</span>
         {streak > 0 && (
           <div className="flex items-center gap-1.5 text-xs font-semibold text-neutral-300">
@@ -106,7 +91,7 @@ export function YearRing({
             {streak}d streak
           </div>
         )}
-      </motion.div>
+      </div>
     </div>
   );
 }

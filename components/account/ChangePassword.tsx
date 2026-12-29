@@ -1,5 +1,6 @@
 "use client";
 
+import { DisclosureTitle } from "@/components/ui/disclosure";
 import { Input, Form } from "@/components/ui/fields";
 import { Pressable } from "@/components/ui/button";
 import { useState, type FormEvent } from "react";
@@ -42,7 +43,7 @@ export function ChangePassword({ email }: { email: string }) {
   }
   return (
     <details className="passwordSettings">
-      <summary>Change password</summary>
+      <DisclosureTitle>Change password</DisclosureTitle>
       <Form method="post" onSubmit={save}>
         <Input
           type="hidden"

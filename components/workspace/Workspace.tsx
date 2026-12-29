@@ -1,5 +1,6 @@
 "use client";
 
+import { DisclosureTitle } from "@/components/ui/disclosure";
 import { ModalPanel } from "@/components/ui/dialog";
 import { Input, Picker } from "@/components/ui/fields";
 import { Pressable } from "@/components/ui/button";
@@ -7,7 +8,7 @@ import { useState, useRef, useSyncExternalStore, type ReactNode } from "react";
 import { LineSparkline, BarSparkline } from "@/components/charts/sparkline";
 import { BentoCard } from "@/components/bento/BentoCard";
 import { useWorkspaceDialog } from "@/hooks/useWorkspaceDialog";
-import { setStillBackground, useStillBackground } from "@/hooks/useBackdropMotion";
+import { setStillMotion, useStillSetting } from "@/hooks/useInterfaceMotion";
 import {
   boardItems,
   defaults,
@@ -63,7 +64,7 @@ function Editor({
   items: Item[];
 }) {
   const [o, set] = useState(initial);
-  const still = useStillBackground();
+  const still = useStillSetting();
   const [pause, setPause] = useState(still);
   const choices = items.filter((t) => individuallySelectable(t) && !o.hidden.includes(t.group));
   const board = boardItems(items, o);
@@ -131,12 +132,12 @@ function Editor({
         ))}
         {choices.length > 0 && (
           <details className="q-items">
-            <summary>
+            <DisclosureTitle>
               Visible items{" "}
               <span>
                 {choices.filter((i) => !o.omitted.includes(i.id)).length} of {choices.length}
               </span>
-            </summary>
+            </DisclosureTitle>
             <p>Hidden items still count toward totals.</p>
             {choices.map((item) => (
               <label key={item.id}>
@@ -242,7 +243,7 @@ export function Workspace({
   const [saved, save] = useState(true);
   const [filter, filterBy] = useState("All");
   function update(next: Options, still: boolean) {
-    const persisted = setStillBackground(still);
+    const persisted = setStillMotion(still);
     next = validOptions(next);
     if (items.some((i) => i.id === next.focus && next.hidden.includes(i.group))) next.focus = "";
     try {

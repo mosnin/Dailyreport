@@ -13,11 +13,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
     <AccountBoundary account={authId}>
       <ReportsProvider token={token} account={authId}>
         <OnboardingGate>
-          <ReportBar>
-            <main className="rq-page">
-              <div className="rq-width">{children}</div>
-            </main>
-          </ReportBar>
+          <ReportBar>{children}</ReportBar>
           <CommandPalette />
           <KeyboardNavMount />
           <PWAInstallBanner />

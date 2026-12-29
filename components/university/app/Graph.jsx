@@ -18,13 +18,7 @@ import {
   decay,
   rubber,
 } from '../lib/craft/canvas-navigation'
-function reducedMotion() {
-  try {
-    return localStorage.getItem('reports-quest:still-background') === '1'
-  } catch {
-    return false
-  }
-}
+import { motionOff, observeMotion } from '@/lib/motion-preference'
 const compact = (n) => n.toLocaleString('en-US')
 import { Scan, Minus, Plus, Orbit, Hand, Box, CircleHelp, RotateCcw } from '@/components/icons'
 const anchors = [
@@ -232,8 +226,8 @@ function mount(el, net, opt, pick, zoom, tip, panMode, previous, onSlice, initia
   const before = new Map(previous.current),
     began = performance.now()
   const { nodes, links, hubs } = net,
-    g = el.getContext('2d'),
-    reduced = matchMedia('(prefers-reduced-motion: reduce)').matches || reducedMotion()
+    g = el.getContext('2d')
+  let reduced = motionOff()
   el.dataset.finish = 'Flat'
   let hardware = null,
     center,
@@ -984,6 +978,16 @@ function mount(el, net, opt, pick, zoom, tip, panMode, previous, onSlice, initia
     const chosen = lensState ? [...lensState.nodes] : focus ? [focus] : []
     if (chosen.length) smooth(cameraFor(chosen, cam, w, h))
   }
+  // Keep the lens and camera intact when the system setting changes.
+  const unsubscribe = observeMotion(() => {
+    if (motionOff() === reduced) return
+    reduced = !reduced
+    if (reduced) {
+      cancel()
+      sim?.stop()
+    }
+    schedule()
+  })
   const ro = new ResizeObserver(resize)
   ro.observe(el)
   zoom(Math.round(cam.z * 100))
@@ -1020,6 +1024,7 @@ function mount(el, net, opt, pick, zoom, tip, panMode, previous, onSlice, initia
       halt()
       dead = true
       sim?.stop()
+      unsubscribe()
       ro.disconnect()
       cancel()
       cancelAnimationFrame(raf)

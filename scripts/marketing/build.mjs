@@ -62,9 +62,9 @@ export async function build() {
   vm.runInContext(server, env, { timeout: 9000 });
   const field = await bundle({
     entryPoints:["scripts/marketing/field.ts"], write:false, bundle:true,
-    format:"iife", minify:true, target:"es2020", platform:"browser",
+    format:"iife", globalName:"reportsMotion", minify:true, target:"es2020", platform:"browser",
   });
-  const client = code + "\n;" + field.outputFiles[0].text;
+  const client = "(()=>{\n" + field.outputFiles[0].text + "\n;" + code + "\n;reportsMotion.start();})();";
   const id = hash(client + css).slice(0, 14);
   const notice = siteOnly
     ? "<p><strong>Service update</strong>  New connections are paused while account access is being restored. The setup instructions below apply once service resumes.</p>"

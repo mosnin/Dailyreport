@@ -10,11 +10,19 @@ type Options = { duration?: number; icon?: ReactNode };
 const manager = Toast.createToastManager<{ icon?: ReactNode }>();
 function notify(type: Kind) {
   return (title: string, { duration, icon }: Options = {}) => {
-    manager.add({ title, type, timeout: duration ?? (type === "error" ? 7500 : 4000), data: { icon } });
+    manager.add({
+      title,
+      type,
+      timeout: duration ?? (type === "error" ? 8500 : type === "success" ? 2800 : 4800),
+      data: { icon },
+    });
   };
 }
 export const toast = Object.assign(notify("info"), {
-  success: notify("success"), info: notify("info"), warning: notify("warning"), error: notify("error"),
+  success: notify("success"),
+  info: notify("info"),
+  warning: notify("warning"),
+  error: notify("error"),
 });
 
 function Notices() {
@@ -22,16 +30,20 @@ function Notices() {
   return (
     <Toast.Portal>
       <Toast.Viewport className="rq-notices">
-        {toasts.map(item => {
+        {toasts.map((item) => {
           const Icon = icons[item.type as Kind] ?? InfoIcon;
           return (
-            <Toast.Root key={item.id} toast={item} className="rq-notice">
+            <Toast.Root key={item.id} toast={item} data-kind={item.type} className="rq-notice">
               {/* Keep dynamic SVG outside the subtree measured by Kumo's mutation observer. */}
               <div>
                 {item.data?.icon ?? <Icon />}
-                <Toast.Content><Toast.Title /></Toast.Content>
+                <Toast.Content>
+                  <Toast.Title />
+                </Toast.Content>
               </div>
-              <Toast.Close aria-label="Dismiss"><X size={16} /></Toast.Close>
+              <Toast.Close aria-label="Dismiss">
+                <X size={16} />
+              </Toast.Close>
             </Toast.Root>
           );
         })}
@@ -41,5 +53,9 @@ function Notices() {
 }
 
 export function Toaster() {
-  return <Toast.Provider toastManager={manager} limit={3}><Notices /></Toast.Provider>;
+  return (
+    <Toast.Provider toastManager={manager} limit={2}>
+      <Notices />
+    </Toast.Provider>
+  );
 }
