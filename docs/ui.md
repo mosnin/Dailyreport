@@ -58,3 +58,13 @@ The records reader pauses polling during document navigation. It resumes on retu
 ## Account management
 
 Admins can search accounts at `/admin` and confirm one plan or role change at a time. Changing an access plan leaves the billing subscription untouched. The server checks the acting account, protects against self-demotion and checks the previous value before applying a confirmed change. Granting admin access requires a verified identity. The directory omits provider identifiers and personal settings. Journal access remains restricted to its owner.
+
+## Mobile and installed use
+
+At 900 CSS pixels and below, the bottom navigation uses the same destinations as the sidebar. Reports offers Today, Report, Trackers, Progress and Calendar. Applied IQ offers Library, Graph, Review, Evidence and Mastery. The graph keeps the current field when opened from a lesson. When the on-screen keyboard reduces the available height, the tabs hide until it closes. Keep the save action and the graph above the tab bar and the home indicator.
+
+The manifest keeps the original application ID. An installed launch enters through `/launch`, then the protected Today page. The preloader covers the session check with no artificial delay. Previously installed home screens that start at the public root also enter the application in standalone mode. A regular browser still receives the marketing page. A browser history snapshot stays hidden until Better Auth verifies the account again. If the connection drops, retrying keeps the open edit in memory. The service worker caches only the manifest and icon files. Its offline response contains no workspace content.
+
+The opening sound uses the [React Bits Stardust preset](../components/sounds/LICENSE.md). Settings → Workspace controls it on this device. A completed web sign-in or registration sets a single-use session marker. Installed mobile launches do not require a new login. On browsers that suspend playback, a tap or key press during the first 15 seconds can start the cue. Closing the page or turning off sound cancels it.
+
+Run `tests/private/launch.py` and `tests/private/phone.py` with Playwright on a disposable localhost production build. Set `REPORTS_URL` to its origin and `BROWSER` to chromium or webkit. The launch checks simulate installed mode and an autoplay block, inspect the rendered audio, and check service worker recovery in Chromium. These checks do not install the app on a physical device.

@@ -75,6 +75,8 @@ with sync_playwright() as p:
     expect(switch).to_have_attribute("href", "/sign-up?redirect_url=%2Flearn%3Flayout%3DRadial%23agents")
     switch.click()
     form(True, "/learn?layout=Radial#agents", "learning-return")
+    page.goto(origin + "/learn#review", wait_until="domcontentloaded")
+    expect(switch).to_have_attribute("href", "/sign-up?redirect_url=%2Flearn%23review")
     page.goto(origin + "/signup", wait_until="domcontentloaded")
     form(True, None, "phone-registration")
     if engine == "chromium":

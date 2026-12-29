@@ -11,6 +11,7 @@ import {
 import Link from "next/link";
 import { ArrowRight } from "@/components/icons";
 import { authClient, signOut } from "@/lib/auth-client";
+import { installed, signedIn } from "@/lib/app-launch";
 import { PasswordField } from "@/components/account/PasswordField";
 
 // A fragment on a protected curriculum link never reaches the server.
@@ -20,7 +21,7 @@ function listenForView(update: () => void) {
 }
 function curriculumView() {
   const hash = window.location.hash;
-  return /^#(table|pages|tree|mermaid|mastery|graph|curricula|analytics|evidence|agents)$/.test(
+  return /^#(table|pages|tree|mermaid|mastery|graph|curricula|analytics|evidence|review|agents)$/.test(
     hash,
   )
     ? hash
@@ -133,6 +134,7 @@ export function AccountForm({
         setBusy(false);
         return;
       }
+      signedIn();
       window.location.replace(target);
     } catch {
       setError("Couldn’t reach Reports. Try again.");
@@ -147,7 +149,7 @@ export function AccountForm({
         <Pressable
           className="accountContinue"
           onClick={async () => {
-            if (await signOut()) window.location.replace("/");
+            if (await signOut()) window.location.replace(installed() ? "/sign-in" : "/");
           }}
         >
           Sign out

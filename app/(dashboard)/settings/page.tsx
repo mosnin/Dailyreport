@@ -15,6 +15,7 @@ import { useConvexUser } from "@/hooks/useConvexUser";
 import { usePushSubscription } from "@/hooks/usePushSubscription";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "@/components/ui/notifications";
+import { DevicePreferences } from "@/components/DevicePreferences";
 import { ChangePassword } from "@/components/account/ChangePassword";
 import { signOut } from "@/lib/auth-client";
 import { BentoCard } from "@/components/bento/BentoCard";
@@ -353,6 +354,7 @@ export default function SettingsPage() {
               />
             </div>
           </div>
+          <DevicePreferences />
         </BentoCard>
       </div>
 

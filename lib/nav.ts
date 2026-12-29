@@ -2,8 +2,8 @@ import {
   CalendarDays, CalendarRange, Target, CircleCheck, BookOpen, Lightbulb, PenLine, NotebookPen, Plug,
   type AppIcon, Home, LayoutGrid, ChartNoAxesCombined, LineChart, Leaf, Telescope, HeartPulse,
   Network, Library, FileText, ShieldCheck, Folder, Wallet, Users, Puzzle, Mountain,
-  Sunrise, Book, Heart, Search, SlidersHorizontal, GlobeBook, EditBook, Task, Settings2,
-  Compare, Medal, Brain, Hand, Flag, Message, CheckBook,
+  Sunrise, Heart, Search, SlidersHorizontal, EditBook, Task, Settings2,
+  Compare, Medal, Brain, Hand, Flag, Message,
 } from "@/components/icons";
 
 export type NavItem = { href: string; label: string; icon: AppIcon; keywords?: string };
@@ -106,16 +106,36 @@ export const EXAMPLE: NavSection[] = [
   ] },
 ];
 
-export const BOTTOM_TABS: NavItem[] = [
-  { href: "/today", label: "Today", icon: Home },
-  { href: "/reports/daily", label: "Report", icon: NotebookPen },
-  { href: "/trackers", label: "Trackers", icon: LayoutGrid },
-  { href: "/learn", label: "Applied IQ", icon: GlobeBook },
+// Use the same routes and symbols as the sidebar. Labels stay short enough
+// to fit five large touch targets on a 320px phone.
+function shortcut(sections: NavSection[], href: string, label?: string): NavItem {
+  const item = sections.flatMap(section => section.items).find(item => item.href === href);
+  if (!item) throw new Error("Unknown navigation destination " + href);
+  return label ? { ...item, label } : item;
+}
+
+export const BOTTOM_TABS = [
+  shortcut(NAV, "/today"),
+  shortcut(NAV, "/reports/daily", "Report"),
+  shortcut(NAV, "/trackers"),
+  shortcut(NAV, "/progress"),
+  shortcut(NAV, "/calendar"),
 ];
 
-export const LEARN_TABS: NavItem[] = [
-  { href: "/learn#curricula", label: "Library", icon: Book },
-  { href: "/learn#graph", label: "Graph", icon: Network },
-  { href: "/learn#evidence", label: "Evidence", icon: CheckBook },
-  { href: "/today", label: "Reports", icon: NotebookPen },
+export const LEARN_TABS = [
+  shortcut(LEARNING, "/learn#curricula", "Library"),
+  shortcut(LEARNING, "/learn#graph", "Graph"),
+  shortcut(LEARNING, "/learn#review", "Review"),
+  shortcut(LEARNING, "/learn#evidence"),
+  shortcut(LEARNING, "/learn#analytics"),
 ];
+
+export function mobileLocation(current: string) {
+  if (current.startsWith("/trackers/") || current === "/log") return "/trackers";
+  if (current === "/reports/weekly") return "/reports/daily";
+  if (["/patterns", "/analytics", "/dashboard", "/insights"].includes(current)) return "/progress";
+  if (current === "/learn#mastery") return "/learn#graph";
+  if (["/learn#table", "/learn#pages", "/learn#tree", "/learn#mermaid"].includes(current))
+    return "/learn#curricula";
+  return current;
+}

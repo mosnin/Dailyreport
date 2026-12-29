@@ -6,6 +6,8 @@ import "./workspace.css";
 import "./reports.css";
 import "./shell.css";
 import "./motion.css";
+import "./launch.css";
+import { AppLaunch } from "@/components/AppLaunch";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { Toaster } from "@/components/ui/notifications";
 
@@ -24,6 +26,7 @@ export const viewport: Viewport = {
   themeColor: "#000000",
   width: "device-width",
   initialScale: 1,
+  viewportFit: "cover",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
@@ -37,13 +40,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className="min-h-full bg-background text-foreground">
         <ThemeProvider>
           {children}
+          <AppLaunch />
           <Toaster />
         </ThemeProvider>
-        <script
-          dangerouslySetInnerHTML={{
-            __html: `if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js');`,
-          }}
-        />
       </body>
     </html>
   );

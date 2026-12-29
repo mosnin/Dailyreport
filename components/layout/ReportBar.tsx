@@ -18,7 +18,7 @@ import {
   Search, BookOpen, NotebookPen, X, Menu, ChevronDown, ChevronRight, PanelClose, PanelOpen,
   LogOut, ShieldCheck, ArrowRight, Settings2, Plug, CalendarDays, PenLine, SlidersHorizontal,
 } from "@/components/icons";
-import { NAV, LEARNING, EXAMPLE, UTILITIES, type NavItem, type NavSection } from "@/lib/nav";
+import { NAV, LEARNING, EXAMPLE, UTILITIES, BOTTOM_TABS, LEARN_TABS, mobileLocation, type NavItem, type NavSection } from "@/lib/nav";
 import { useConvexUser } from "@/hooks/useConvexUser";
 
 type FrameProps = {
@@ -59,28 +59,78 @@ function navHere(path: string, href: string) {
   return path === href || (href === "/trackers" && path.startsWith("/trackers/"));
 }
 
-function SideItem({ item, current, small, close }: {
-  item: NavItem; current: string; small: boolean; close: () => void;
+function WorkspaceLink({ item, active, title, close, indicator, className }: {
+  item: NavItem; active?: "page" | "location"; title?: string; close?: () => void;
+  indicator?: ReactNode; className: string;
 }) {
   const { href, label, icon: Icon } = item;
-  const active = navHere(current, href);
   const props = {
-    href, title: small ? label : undefined, onClick: close,
-    "aria-current": active ? "page" as const : undefined, "aria-label": label,
-    className: "rq-destination",
-    children: <><Icon /><span>{label}</span>{!href.includes("#") && <LinkStatus />}</>,
+    href, title, onClick: close,
+    "aria-current": active, "aria-label": label, className,
+    children: <>{indicator}<Icon /><span>{label}</span>{!href.includes("#") && <LinkStatus />}</>,
   };
-  // Fragment navigation is owned by the graph and the native history stack.
+  // The library, graph and study queue share one document and back stack.
   return href.includes("#") ? <a {...props} onClick={event => {
-    close();
     if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+    close?.();
     const url = new URL(href, location.href);
     if (url.pathname !== location.pathname || !["/learn", "/explore", "/explore/learn"].includes(url.pathname)) return;
     event.preventDefault();
+    if (url.hash === "#graph" || url.hash === "#table" || url.hash === "#pages") {
+      const field = new URL(location.href).searchParams.get("field");
+      if (field) url.searchParams.set("field", field);
+    }
     if (url.href !== location.href) history.pushState(null, "", url);
     window.dispatchEvent(new Event("rq:navigate"));
     window.dispatchEvent(new Event("rq:section"));
   }} /> : <Link {...props} prefetch={false} />;
+}
+
+function SideItem({ item, current, small, close }: {
+  item: NavItem; current: string; small: boolean; close: () => void;
+}) {
+  return <WorkspaceLink item={item} close={close} title={small ? item.label : undefined}
+    active={navHere(current, item.href) ? "page" : undefined} className="rq-destination" />;
+}
+
+function MobileTabs({ current, learning }: { current: string; learning?: boolean }) {
+  const group = useId();
+  const bar = useRef<HTMLElement>(null);
+  const selected = mobileLocation(current);
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    const root = bar.current?.parentElement;
+    if (!viewport || !root) return;
+    // Mobile Safari can shrink just the visual viewport while typing.
+    // Keep hardware keyboards, pinch zoom and ordinary toolbar changes alone.
+    const fit = () => {
+      const editor = document.activeElement?.matches(
+        'input:not([type=checkbox],[type=radio],[type=range],[type=button]), textarea, [contenteditable=true]',
+      );
+      root.toggleAttribute("data-keyboard", !!editor && viewport.scale <= 1.05 &&
+        document.documentElement.clientHeight - viewport.height > 110);
+    };
+    fit();
+    viewport.addEventListener("resize", fit);
+    document.addEventListener("focusin", fit);
+    document.addEventListener("focusout", fit);
+    return () => {
+      viewport.removeEventListener("resize", fit);
+      document.removeEventListener("focusin", fit);
+      document.removeEventListener("focusout", fit);
+      root.removeAttribute("data-keyboard");
+    };
+  }, []);
+  return (
+    <nav className="rq-tabs" aria-label={learning ? "Applied IQ tabs" : "Reports tabs"} ref={bar}>
+      {(learning ? LEARN_TABS : BOTTOM_TABS).map(item => {
+        const active = selected === item.href;
+        return <WorkspaceLink key={item.href} item={item} className="rq-tab"
+          active={active ? current === item.href ? "page" : "location" : undefined}
+          indicator={active ? <Selection group={group} /> : undefined} />;
+      })}
+    </nav>
+  );
 }
 
 function Section({ section, current, small, close }: {
@@ -137,7 +187,14 @@ function Frame({ children, name, admin, preview, learning }: FrameProps) {
     try { if (localStorage.getItem("reports:sidebar") === "rail") setOpen(false); } catch {}
   }, [setOpen]);
   useEffect(() => {
-    const update = () => setSection(location.hash.substring(1));
+    const update = () => {
+      const url = new URL(location.href);
+      const { searchParams } = url;
+      const view = url.hash.slice(1);
+      if (url.pathname !== "/learn" || view) return setSection(view);
+      setSection(searchParams.has("layout") ? "graph" :
+        searchParams.has("topic") || searchParams.has("field") ? "pages" : "");
+    };
     update();
     window.addEventListener("hashchange", update);
     window.addEventListener("popstate", update);
@@ -242,6 +299,7 @@ function Frame({ children, name, admin, preview, learning }: FrameProps) {
           </div>}
         </header>}
         <PageTransition current={current}>{children}</PageTransition>
+        {!preview && <MobileTabs current={current} learning={learning} />}
       </div>
     </>
   );

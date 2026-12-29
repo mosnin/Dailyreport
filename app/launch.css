@@ -1,0 +1,30 @@
+.rq-launch {
+  display: grid;
+  place-items: center;
+  position: relative;
+  min-height: 100dvh;
+  padding: max(20px, env(safe-area-inset-top)) 20px max(20px, env(safe-area-inset-bottom));
+  background: #000;
+  color: var(--ivory, #f9ffe5);
+  isolation: isolate;
+}
+.rq-launch-mark, .rq-launch-status {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  grid-area: 1 / 1;
+}
+.rq-launch-mark { margin-bottom: 32px; }
+.rq-launch-status { color: #d4d4d0; margin-top: 114px; }
+@keyframes rq-launch-step { to { transform: rotate(1turn); } }
+@media (prefers-reduced-motion: no-preference) {
+  html[data-motion=full] .rq-launch-status svg {
+    animation: rq-launch-step 950ms steps(12) infinite;
+  }
+}
+
+/* Never show a previously authenticated history entry while checking its owner.
+   Hide portal content as well as the workspace without unmounting open edits. */
+html[data-account-locked] body > :not(.rq-restore),
+html[data-account-locked] body > :not(.rq-restore) * { visibility: hidden !important; }
+.rq-restore { position: fixed; inset: 0; z-index: 9999; display: grid; place-content: center; background: #000; }

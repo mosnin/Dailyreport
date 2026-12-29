@@ -56,6 +56,17 @@ with sync_playwright() as driver:
         expect(panel.get_by_role("button", name="Sign out")).to_be_in_viewport(ratio=0.95)
         return panel
 
+    tabs = page.locator(".rq-tabs")
+    def check_tabs(selected):
+        expect(tabs).to_be_in_viewport(ratio=0.99)
+        expect(tabs.locator("a[aria-current]")).to_have_text(selected)
+        assert tabs.evaluate("""nav => [...nav.querySelectorAll("a")].every(link => {
+            const r=link.getBoundingClientRect()
+            const hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)
+            return link.contains(hit) && r.width>=44 && r.height>=44
+        })""")
+        expect(tabs.locator(".rq-selection")).to_have_count(1)
+
     def capture(name):
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
         if shots:
@@ -76,6 +87,7 @@ with sync_playwright() as driver:
     page.goto(origin + "/sign-up?redirect_url=%2Freports%2Fdaily", wait_until="domcontentloaded")
     submit(True)
     activity = page.locator('[data-report-id="1"] textarea')
+    check_tabs("Report")
     activity.fill("Compared two models of supply and demand.")
     page.locator('[data-report-id="7"] textarea').fill("Test the new assumptions.")
     button("Save report").tap()
@@ -91,6 +103,7 @@ with sync_playwright() as driver:
     chosen.tap()
     expect(chosen).to_have_attribute("aria-pressed", "true")
     expect(button("Edit")).to_be_in_viewport(timeout=10000)
+    check_tabs("Calendar")
     capture("calendar")
     button("Edit").tap()
     activity.fill("Compared two models and found a price ceiling.")
@@ -105,6 +118,40 @@ with sync_playwright() as driver:
     capture("return")
     expect(page.locator(".rq-mobile").get_by_role("link", name="Reports")).to_have_attribute("aria-current","page")
     expect(page.locator(".rq-mobile").get_by_role("link", name="Applied IQ")).to_have_attribute("href","/learn")
+    check_tabs("Report")
+    tabs.get_by_role("link", name="Trackers").tap()
+    check_tabs("Trackers")
+    tabs.get_by_role("link", name="Today").tap()
+    check_tabs("Today")
+    if os.getenv("CHECK_LEARN") == "1":
+        bar = page.locator(".rq-mobile")
+        bar.get_by_role("link", name="Applied IQ", exact=True).tap()
+        check_tabs("Library")
+        expect(page.locator(".iq-first")).to_be_visible()
+        expect(page.locator(".iq-resume, .iq-library article, canvas[data-nodes]")).to_have_count(0)
+        button("New curriculum").tap()
+        expect(page.locator(".iq-phases li")).to_have_count(3)
+        button("Create curriculum").tap()
+        reader = page.locator(".iq-page h1")
+        expect(reader).to_be_visible(timeout=30000)
+        origin_page = page.url
+        assert "field=" in origin_page
+        capture("reader")
+        tabs.get_by_role("link", name="Graph", exact=True).tap()
+        check_tabs("Graph")
+        expect(page.locator("canvas[data-nodes]").first).to_be_visible()
+        assert "field=" in page.url
+        page.go_back(wait_until="commit")
+        expect(reader).to_be_visible(timeout=20000)
+        assert page.url == origin_page
+        check_tabs("Library")
+        for label in ("Review", "Evidence", "Mastery", "Library"):
+            tabs.get_by_role("link", name=label, exact=True).tap()
+            check_tabs(label)
+        expect(page.locator(".iq-resume")).to_be_visible()
+        bar.get_by_role("link", name="Reports", exact=True).tap()
+        check_tabs("Today")
+        print(engine, "created a first curriculum and checked every study tab and reader return", flush=True)
     assert requests == ["/api/auth/sign-up/email", "/api/auth/sign-out", "/api/auth/sign-in/email"]
     assert not errors, errors
     print(engine, "signed back in and reopened the edited report on mobile", flush=True)
