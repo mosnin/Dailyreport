@@ -1,8 +1,12 @@
 "use client";
 
 import { Pressable } from "@/components/ui/button";
-import { useRef, useState } from "react";
-import {customResponses} from "@/lib/reflection"
+import { useSearchParams } from "next/navigation";
+import { isDay } from "@/lib/progress";
+import { Segments } from "@/components/ui/segments";
+import { ArrowUpRight, Check } from "@/components/icons";
+import { useRef, useState, Suspense } from "react";
+import { customResponses } from "@/lib/reflection";
 import { useQuery } from "@/lib/report-hooks";
 import { api } from "@/convex/_generated/api";
 import { useConvexUser } from "@/hooks/useConvexUser";
@@ -40,8 +44,8 @@ function getWeekRange(dateStr: string): string {
 function Section({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="space-y-1.5">
-      <p className="text-[10px] font-semibold tracking-[0.14em] uppercase text-muted-foreground/50">{label}</p>
-      <div className="pl-5">{children}</div>
+      <h3 className="text-[13px] font-medium text-muted-foreground">{label}</h3>
+      <div className="whitespace-pre-wrap break-words">{children}</div>
     </div>
   );
 }
@@ -93,8 +97,17 @@ function DailyReportView({ userId, date }: { userId: Id<"users">; date: string }
   const problemsSolvedToday = Array.isArray(r.problemsSolvedToday) ? (r.problemsSolvedToday as string[]) : [];
   const didAffirmations = typeof r.didAffirmations === "boolean" ? r.didAffirmations : null;
 
-  const additionalQuestions=customResponses(r.additionalQuestions)
-  const hasContent = additionalQuestions.length||dayActivity || emotionalDrain || tomorrowPlan || dailyGoals.length || peopleMetToday.length || problemsToSolve.length || problemsSolvedToday.length || didAffirmations !== null;
+  const additionalQuestions = customResponses(r.additionalQuestions);
+  const hasContent =
+    additionalQuestions.length ||
+    dayActivity ||
+    emotionalDrain ||
+    tomorrowPlan ||
+    dailyGoals.length ||
+    peopleMetToday.length ||
+    problemsToSolve.length ||
+    problemsSolvedToday.length ||
+    didAffirmations !== null;
 
   if (!hasContent) {
     return <p className="text-sm text-muted-foreground italic">Report submitted but no content recorded.</p>;
@@ -134,7 +147,9 @@ function DailyReportView({ userId, date }: { userId: Id<"users">; date: string }
                 <div className="flex items-center gap-2">
                   <span className="text-sm font-medium">{p.name}</span>
                   {p.goalRelated === true && (
-                    <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-primary/10 text-primary font-medium">goal-related</span>
+                    <span className="text-xs px-1.5 py-0.5 rounded-full bg-primary/10 text-primary font-medium">
+                      goal-related
+                    </span>
                   )}
                 </div>
                 {p.notes && <p className="text-xs text-muted-foreground leading-snug">{p.notes}</p>}
@@ -150,7 +165,9 @@ function DailyReportView({ userId, date }: { userId: Id<"users">; date: string }
             {problemsToSolve.map((p) => (
               <div key={p.id}>
                 <p className="text-sm font-medium">{p.title}</p>
-                {p.solutions && <p className="text-xs text-muted-foreground mt-0.5 leading-snug">{p.solutions}</p>}
+                {p.solutions && (
+                  <p className="text-xs text-muted-foreground mt-0.5 leading-snug">{p.solutions}</p>
+                )}
               </div>
             ))}
           </div>
@@ -169,7 +186,11 @@ function DailyReportView({ userId, date }: { userId: Id<"users">; date: string }
         </Section>
       )}
 
-      {additionalQuestions.map(q=><Section key={q.id} label={q.title}><p className="text-sm whitespace-pre-wrap break-words">{q.answer}</p></Section>)}
+      {additionalQuestions.map((q) => (
+        <Section key={q.id} label={q.title}>
+          <p className="text-sm whitespace-pre-wrap break-words">{q.answer}</p>
+        </Section>
+      ))}
       {tomorrowPlan && (
         <Section label="Tomorrow's plan">
           <p className="text-sm leading-relaxed text-foreground">{tomorrowPlan}</p>
@@ -221,10 +242,20 @@ function WeeklyReportView({ userId, weekStartDate }: { userId: Id<"users">; week
   const weeklyGoals = Array.isArray(r.weeklyGoals) ? (r.weeklyGoals as string[]) : [];
   const peopleMetThisWeek = Array.isArray(r.peopleMetThisWeek) ? (r.peopleMetThisWeek as PersonMet[]) : [];
   const problemsToSolve = Array.isArray(r.problemsToSolve) ? (r.problemsToSolve as Problem[]) : [];
-  const problemsSolvedThisWeek = Array.isArray(r.problemsSolvedThisWeek) ? (r.problemsSolvedThisWeek as string[]) : [];
+  const problemsSolvedThisWeek = Array.isArray(r.problemsSolvedThisWeek)
+    ? (r.problemsSolvedThisWeek as string[])
+    : [];
   const didAffirmations = typeof r.didAffirmations === "boolean" ? r.didAffirmations : null;
 
-  const hasContent = weekActivity || emotionalDrain || nextWeekPlan || weeklyGoals.length || peopleMetThisWeek.length || problemsToSolve.length || problemsSolvedThisWeek.length || didAffirmations !== null;
+  const hasContent =
+    weekActivity ||
+    emotionalDrain ||
+    nextWeekPlan ||
+    weeklyGoals.length ||
+    peopleMetThisWeek.length ||
+    problemsToSolve.length ||
+    problemsSolvedThisWeek.length ||
+    didAffirmations !== null;
 
   if (!hasContent) {
     return <p className="text-sm text-muted-foreground italic">Review submitted but no content recorded.</p>;
@@ -264,7 +295,9 @@ function WeeklyReportView({ userId, weekStartDate }: { userId: Id<"users">; week
                 <div className="flex items-center gap-2">
                   <span className="text-sm font-medium">{p.name}</span>
                   {p.goalRelated === true && (
-                    <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-primary/10 text-primary font-medium">goal-related</span>
+                    <span className="text-xs px-1.5 py-0.5 rounded-full bg-primary/10 text-primary font-medium">
+                      goal-related
+                    </span>
                   )}
                 </div>
                 {p.notes && <p className="text-xs text-muted-foreground leading-snug">{p.notes}</p>}
@@ -280,7 +313,9 @@ function WeeklyReportView({ userId, weekStartDate }: { userId: Id<"users">; week
             {problemsToSolve.map((p) => (
               <div key={p.id}>
                 <p className="text-sm font-medium">{p.title}</p>
-                {p.solutions && <p className="text-xs text-muted-foreground mt-0.5 leading-snug">{p.solutions}</p>}
+                {p.solutions && (
+                  <p className="text-xs text-muted-foreground mt-0.5 leading-snug">{p.solutions}</p>
+                )}
               </div>
             ))}
           </div>
@@ -329,7 +364,9 @@ function RitualLogView({ userId, date }: { userId: Id<"users">; date: string }) 
   if (rituals === undefined || log === undefined) {
     return (
       <div className="space-y-3">
-        {[1, 2, 3].map((i) => <Skeleton key={i} className="h-8 w-full rounded-lg" />)}
+        {[1, 2, 3].map((i) => (
+          <Skeleton key={i} className="h-8 w-full rounded-lg" />
+        ))}
       </div>
     );
   }
@@ -338,6 +375,10 @@ function RitualLogView({ userId, date }: { userId: Id<"users">; date: string }) 
     return (
       <div className="flex flex-col items-center justify-center py-16 text-center gap-3">
         <p className="text-sm text-muted-foreground">No rituals set up yet.</p>
+        <Link className="rq-text-link min-h-11" href="/rituals">
+          Add a ritual
+          <ArrowUpRight />
+        </Link>
       </div>
     );
   }
@@ -348,13 +389,20 @@ function RitualLogView({ userId, date }: { userId: Id<"users">; date: string }) 
 
   return (
     <div className="space-y-4">
-      <p className="text-xs text-muted-foreground">{completed} of {total} completed</p>
+      <p className="text-xs text-muted-foreground">
+        {completed} of {total} completed
+      </p>
       <div className="space-y-2">
         {rituals.map((ritual) => {
           const done = completedIds.has(ritual._id);
           return (
             <div key={ritual._id} className="flex items-center gap-3">
-              <span className={cn("text-sm", done ? "text-foreground" : "text-muted-foreground line-through")}>
+              {done ? (
+                <Check size={18} aria-label="Complete" />
+              ) : (
+                <span className="w-4 h-4 rounded-full border border-border" aria-label="Open" />
+              )}
+              <span className={cn("text-sm", done ? "text-foreground" : "text-muted-foreground")}>
                 {ritual.title}
               </span>
             </div>
@@ -367,16 +415,77 @@ function RitualLogView({ userId, date }: { userId: Id<"users">; date: string }) 
 
 // ── Report panel (tabs + viewer) ──────────────────────────────────────────
 
-function ReportPanel({ userId, date, isEditable }: { userId: Id<"users">; date: string; isEditable: boolean }) {
-  const [tab, setTab] = useState<"daily" | "weekly" | "rituals">("daily");
+function StudyView({ userId, date }: { userId: Id<"users">; date: string }) {
+  const sessions = useQuery(api.education.getForDate, { userId, date });
+  if (!sessions) return <Skeleton className="w-full h-28" />;
+  return (
+    <div className="grid gap-4">
+      {!sessions.length ? (
+        <p className="text-sm text-muted-foreground">No study sessions on this day.</p>
+      ) : null}
+      {sessions.map((s) => (
+        <article key={s._id}>
+          <h3 className="text-base font-semibold">{s.skill}</h3>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {s.minutes} min{s.mastery != null && " · Self-assessment " + s.mastery + "%"}
+          </p>
+          {s.whatLearned && (
+            <p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed">{s.whatLearned}</p>
+          )}
+          <div className="flex flex-wrap gap-x-5">
+            <Link
+              className="rq-text-link min-h-11"
+              href={"/reports/education?entry=" + encodeURIComponent(s._id)}
+            >
+              Open session
+              <ArrowUpRight />
+            </Link>
+            {s.topicId && (
+              <Link
+                className="rq-text-link min-h-11"
+                href={"/learn?topic=" + encodeURIComponent(s.topicId) + "#pages"}
+              >
+                Learning page
+                <ArrowUpRight />
+              </Link>
+            )}
+          </div>
+        </article>
+      ))}
+      {!sessions.length && (
+        <Link className="rq-text-link min-h-11" href="/reports/education">
+          Study log
+          <ArrowUpRight />
+        </Link>
+      )}
+    </div>
+  );
+}
+
+const tabs = [
+  { value: "daily", label: "Daily" },
+  { value: "weekly", label: "Weekly" },
+  { value: "study", label: "Study" },
+  { value: "rituals", label: "Rituals" },
+] as const;
+type Tab = (typeof tabs)[number]["value"];
+function ReportPanel({
+  userId,
+  date,
+  tab,
+  setTab,
+}: {
+  userId: Id<"users">;
+  date: string;
+  tab: Tab;
+  setTab: (tab: Tab) => void;
+}) {
+  const isEditable = tab === "daily";
   const [editing, setEditing] = useState(false);
   const weekStartDate = getMondayOfWeek(date);
   const weekRange = getWeekRange(date);
 
-  const existingReport = useQuery(
-    api.reports.getDailyReport,
-    isEditable ? { userId, date } : "skip"
-  );
+  const existingReport = useQuery(api.reports.getDailyReport, isEditable ? { userId, date } : "skip");
 
   return (
     <motion.div
@@ -385,22 +494,20 @@ function ReportPanel({ userId, date, isEditable }: { userId: Id<"users">; date: 
       animate={{ opacity: 1, x: 0 }}
       exit={{ opacity: 0, x: 8 }}
       transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
-      className="rounded-xl border border-border bg-card overflow-hidden"
+      className="rounded-xl border border-border bg-card min-w-0 break-words"
     >
       {/* Date header */}
       <div className="px-5 pt-5 pb-4 border-b border-border/50 flex items-start justify-between gap-3">
         <div>
-          <p className="font-heading text-lg font-semibold leading-tight">
-            {format(parseISO(date), "EEEE, MMMM d")}
-          </p>
-          <p className="text-xs text-muted-foreground mt-0.5">
-            Week of {weekRange}
-          </p>
+          <h2 className="font-heading text-lg font-semibold leading-tight">
+            {format(parseISO(date), "EEEE, MMMM d, yyyy")}
+          </h2>
+          <p className="text-xs text-muted-foreground mt-0.5">Week of {weekRange}</p>
         </div>
         {isEditable && tab === "daily" && !editing && existingReport && (
           <Pressable
             onClick={() => setEditing(true)}
-            className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors shrink-0 mt-0.5"
+            className="rq-text-link min-h-11 min-w-11 justify-center"
           >
             Edit
           </Pressable>
@@ -408,40 +515,26 @@ function ReportPanel({ userId, date, isEditable }: { userId: Id<"users">; date: 
         {editing && (
           <Pressable
             onClick={() => setEditing(false)}
-            className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors shrink-0 mt-0.5"
+            className="rq-text-link min-h-11 min-w-11 justify-center"
           >
             Cancel
           </Pressable>
         )}
       </div>
 
-      {/* Tabs - hidden when editing */}
       {!editing && (
-        <div className="flex border-b border-border/50">
-          {(["daily", "weekly", "rituals"] as const).map((t) => (
-            <Pressable
-              key={t}
-              onClick={() => setTab(t)}
-              className={cn(
-                "flex-1 flex items-center justify-center gap-1.5 py-2.5 text-xs font-semibold transition-colors relative",
-                tab === t ? "text-foreground" : "text-muted-foreground hover:text-foreground"
-              )}
-            >
-              {t === "daily" ? "Daily" : t === "weekly" ? "Weekly" : "Rituals"}
-              {tab === t && (
-                <motion.span
-                  layoutId="tab-underline"
-                  className="absolute bottom-0 left-4 right-4 h-0.5 rounded-full bg-primary"
-                  transition={{ type: "spring", damping: 28, stiffness: 280 }}
-                />
-              )}
-            </Pressable>
-          ))}
+        <div className="px-4 mt-4">
+          <Segments
+            className="rq-history-switch"
+            label="View this day"
+            value={tab}
+            options={tabs}
+            onChange={setTab}
+          />
         </div>
       )}
 
-      {/* Content */}
-      <div className={cn("overflow-y-auto", editing ? "p-5" : "p-5 max-h-[calc(100vh-22rem)]")}>
+      <div className="p-5">
         <AnimatePresence mode="wait">
           {editing ? (
             <motion.div
@@ -468,10 +561,15 @@ function ReportPanel({ userId, date, isEditable }: { userId: Id<"users">; date: 
               transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
             >
               {tab === "daily" && <DailyReportView userId={userId} date={date} />}
-              {tab === "weekly" && <>
-                <Link className="text-sm inline-block underline mb-4" href={"/reports/weekly?date="+weekStartDate}>Open weekly editor</Link>
-                <WeeklyReportView userId={userId} weekStartDate={weekStartDate} />
-              </>}
+              {tab === "weekly" && (
+                <>
+                  <Link className="rq-text-link min-h-11 mb-3" href={"/reports/weekly?date=" + weekStartDate}>
+                    Open weekly editor
+                  </Link>
+                  <WeeklyReportView userId={userId} weekStartDate={weekStartDate} />
+                </>
+              )}
+              {tab === "study" && <StudyView userId={userId} date={date} />}
               {tab === "rituals" && <RitualLogView userId={userId} date={date} />}
             </motion.div>
           )}
@@ -483,10 +581,19 @@ function ReportPanel({ userId, date, isEditable }: { userId: Id<"users">; date: 
 
 // ── Page ──────────────────────────────────────────────────────────────────
 
-export default function CalendarPage() {
+function CalendarContent() {
   const { convexUserId, isLoading } = useConvexUser();
   const todayStr = format(new Date(), "yyyy-MM-dd");
-  const [selectedDate, setSelectedDate] = useState(todayStr);
+  const search = useSearchParams();
+  const day = search.get("date") ?? "";
+  const [selectedDate, setSelectedDate] = useState(isDay(day) && day <= todayStr ? day : todayStr);
+  const [tab, choose] = useState<Tab>(tabs.find((t) => t.value === search.get("view"))?.value ?? "daily");
+  function remember(date: string, view: Tab) {
+    const path = "/calendar?date=" + date + "&view=" + view;
+    window.history.replaceState(null, "", path);
+    choose(view);
+    setSelectedDate(date);
+  }
   const reportPanel = useRef<HTMLDivElement>(null);
 
   if (isLoading || !convexUserId) {
@@ -506,6 +613,12 @@ export default function CalendarPage() {
       <PageHeader
         eyebrow="Reflect"
         title="History"
+        action={
+          <Link className="rq-text-link min-h-11" href="/search">
+            Search
+            <ArrowUpRight />
+          </Link>
+        }
       />
 
       <div className="grid grid-cols-1 lg:grid-cols-[380px_1fr] gap-6 items-start">
@@ -513,10 +626,9 @@ export default function CalendarPage() {
         <motion.div {...fadeUp(0.08)}>
           <CalendarGrid
             userId={convexUserId}
-            clickable
             selectedDate={selectedDate}
             onDateSelect={(date) => {
-              setSelectedDate(date);
+              remember(date, tab);
               if (window.matchMedia("(max-width: 1023px)").matches)
                 reportPanel.current?.scrollIntoView({ block: "start" });
             }}
@@ -530,11 +642,20 @@ export default function CalendarPage() {
               key={selectedDate}
               userId={convexUserId}
               date={selectedDate}
-              isEditable={selectedDate <= todayStr}
+              tab={tab}
+              setTab={(view) => remember(selectedDate, view)}
             />
           </AnimatePresence>
         </motion.div>
       </div>
     </div>
+  );
+}
+
+export default function CalendarPage() {
+  return (
+    <Suspense fallback={<Skeleton className="h-64 w-full" />}>
+      <CalendarContent />
+    </Suspense>
   );
 }

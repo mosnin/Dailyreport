@@ -621,3 +621,28 @@
  .rq-history-item span { grid-column:1; }
  .rq-history-item svg { grid-area:1/2/3/3; }
 }
+
+.rq-calendar { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:16px; }
+.rq-shell .rq-calendar .rq-icon { height:44px; width:44px; }
+.rq-calendar-days { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:5px; }
+.rq-calendar-day { height:clamp(39px,11vw,49px); font-size:14px; color:#eee; background:#161616; border-radius:8px; display:grid; place-content:center; position:relative; font-variant-numeric:tabular-nums; }
+.rq-calendar-day.has-daily { color:#0b0b0b; background:var(--ivory); }
+.rq-calendar-day[aria-pressed=true] { outline:1.5px solid var(--ivory); outline-offset:1px; }
+.rq-calendar-day[aria-current=date] > span:first-child { text-decoration:underline; text-underline-offset:3px; text-decoration-thickness:2px; }
+.rq-calendar-day:disabled { opacity:1; color:#898989; background:transparent; }
+.rq-calendar-day:focus-visible { box-shadow:inset 0 0 0 2px #82847c; }
+.rq-calendar-day:not(:disabled):hover { box-shadow:inset 0 0 0 1px #777; }
+.rq-calendar-marks { position:absolute; left:0; right:0; bottom:4px; display:flex; justify-content:center; align-items:center; gap:5px; }
+.rq-calendar-key { display:flex; gap:10px 14px; flex-wrap:wrap; align-items:center; margin-top:18px; padding-top:15px; border-top:1px solid var(--border); color:#c7c7c7; font-size:12px; }
+.rq-calendar-key span { display:flex; align-items:center; gap:6px; }
+.rq-calendar i { display:inline-block; width:8px; height:8px; border-radius:2px; background:var(--ivory); }
+.rq-calendar .rq-study-day { width:11px; height:3px; border-radius:2px; background:currentColor; }
+.rq-calendar .rq-review-day { width:5px; height:5px; transform:rotate(45deg); border-radius:1px; background:currentColor; }
+.rq-calendar .rq-ritual-day { width:5px; height:5px; border-radius:50%; background:currentColor; }
+.rq-shell .rq-history-switch { display:flex; width:100%; }
+.rq-shell .rq-history-switch button { flex:1; padding-inline:3px; min-height:41px; min-width:0; }
+@media(max-width:400px) {
+ .rq-calendar { padding:12px; }
+ .rq-calendar-key { gap:10px; justify-content:space-between; }
+ .rq-shell .rq-history-switch button { font-size:13px; }
+}

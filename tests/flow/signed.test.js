@@ -20,6 +20,7 @@ const queries = [
   "reports:getWeeklyReport",
   "reports:reviewContext",
   "reports:getCalendarData",
+  "education:getForDate",
   "trackers:getOverview",
   "trackers:getSeries",
   "trackers:getTodayChecklist",

@@ -174,8 +174,8 @@ export const getCalendarData = query({
 
     // Fetch a ±8-day window around the queried month to cover calendar padding
     // (month is 0-indexed from the client)
-    const windowStart = new Date(args.year, args.month, -7);
-    const windowEnd = new Date(args.year, args.month + 1, 8);
+    const windowStart = new Date(Date.UTC(args.year, args.month, -7));
+    const windowEnd = new Date(Date.UTC(args.year, args.month + 1, 8));
     const startStr = windowStart.toISOString().split("T")[0];
     const endStr = windowEnd.toISOString().split("T")[0];
 
@@ -201,7 +201,12 @@ export const getCalendarData = query({
       weeklyMap[r.weekStartDate] = true;
     }
 
-    return { daily: dailyMap, weekly: weeklyMap, userCreatedAt: user.createdAt };
+    const sessions = await ctx.db.query("educationLogs")
+      .withIndex("by_user_date",q=>q.eq("userId",args.userId).gte("date",startStr).lte("date",endStr))
+      .collect();
+    const study:Record<string,number>={};
+    for(const log of sessions) if(isDay(log.date)) study[log.date]=(study[log.date]??0)+1;
+    return { daily: dailyMap, weekly: weeklyMap, study, userCreatedAt: user.createdAt };
   },
 });
 
