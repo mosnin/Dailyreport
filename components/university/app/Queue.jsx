@@ -7,11 +7,7 @@ import { Pressable } from '@/components/ui/button'
 import { Picker } from '@/components/ui/fields'
 import { Segments } from '@/components/ui/segments'
 import { availablePrerequisite, studyPlan } from '../lib/schedule.mjs'
-import { Status } from './shared'
-
-export const reviewTime = at => new Date(at).toLocaleString('en-US', {
-  weekday:'short', month:'short', day:'numeric', hour:'numeric', minute:'2-digit',
-})
+import { Status, useStudyClock } from './shared'
 
 export function useStudyPlan(graph, fieldId = '') {
   const [now, setNow] = useState(Date.now)
@@ -39,6 +35,7 @@ const tabs = [
 ]
 
 function Schedule({ plan, read, graph }) {
+  const { reviewTime } = useStudyClock()
   const [view, setView] = useState(() => plan.ready.length ? 'ready' : plan.upcoming.length ? 'upcoming' :
     plan.fresh.length ? 'fresh' : 'blocked')
   const [limit, show] = useState(12)
@@ -74,6 +71,7 @@ function Schedule({ plan, read, graph }) {
 }
 
 export function StudyQueue({ graph, root, go, read }) {
+  const { reviewTime } = useStudyClock()
   const plan = useStudyPlan(graph, root?.id)
   const n = plan.next
   const due = plan.ready.length

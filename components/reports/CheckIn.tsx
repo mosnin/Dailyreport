@@ -11,17 +11,16 @@ import { ChevronLeft, ChevronRight, Check } from "@/components/icons";
 import type { Values } from "@/lib/metrics";
 import { useSearchParams } from "next/navigation";
 import { isDay, shiftDay } from "@/lib/progress";
-import { todayString } from "@/lib/utils";
+import { useEditorDay, useToday } from "@/hooks/useReportCalendar";
 
 export function useCheckInDay() {
   const selected = useSearchParams().get("date") ?? "";
-  const today = todayString();
-  const day = isDay(selected) && selected <= today ? selected : today;
+  const today = useToday();
+  const day = useEditorDay(selected);
   function navigate(date: string) {
     if (!isDay(date) || date > today) return;
     const url = new URL(window.location.href);
-    if (date === today) url.searchParams.delete("date");
-    else url.searchParams.set("date", date);
+    url.searchParams.set("date", date);
     window.history.replaceState(null, "", url.pathname + url.search);
   }
   return { date: day, navigate };
@@ -79,7 +78,7 @@ function Rating({
 }
 
 export function CheckIn({ date, entries, sections, save, navigate, action }: Props) {
-  const today = todayString();
+  const today = useToday();
   const [drafts, keep] = useState<Record<string, Edits>>({});
   const [busy, wait] = useState(false);
   const [error, fail] = useState("");
@@ -209,7 +208,7 @@ export function CheckIn({ date, entries, sections, save, navigate, action }: Pro
             type="date"
             aria-label="Check-in date"
             value={date}
-            max={today}
+            max={date > today ? date : today}
             disabled={busy}
             onChange={(e) => move(e.target.value)}
           />

@@ -15,7 +15,7 @@ import { toast } from "@/components/ui/notifications";
 import { PageHeader } from "@/components/bento/PageHeader";
 import { BentoCard } from "@/components/bento/BentoCard";
 import { ArrowUpRight, ChevronDown } from "@/components/icons";
-import { todayString } from "@/lib/utils";
+import { useToday } from "@/hooks/useReportCalendar";
 
 const dateLabel = (v: string) => format(parseISO(v), "MMM d, yyyy");
 function Stories({ items }: { items: Doc<"inspirations">["stories"] }) {
@@ -158,7 +158,7 @@ function Reading({ userId, today }: { userId: Id<"users">; today: string }) {
 
 export default function InspirationPage() {
   const { convexUserId: userId } = useConvexUser();
-  const today = todayString();
+  const today = useToday();
   return userId ? (
     <Reading key={userId + today} userId={userId} today={today} />
   ) : (

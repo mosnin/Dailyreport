@@ -1,30 +1,11 @@
-import {goalPeriods,type GoalCategory} from "./periods";
+import type {GoalCategory} from "./periods";
 export type {GoalCategory} from "./periods";
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
-import { format, startOfWeek } from "date-fns";
+import { format } from "date-fns";
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
-}
-
-export function todayString(): string {
-  return format(new Date(), "yyyy-MM-dd");
-}
-
-export function currentWeekStartString(): string {
-  return format(startOfWeek(new Date(), { weekStartsOn: 1 }), "yyyy-MM-dd");
-}
-
-export function isSunday(date: Date = new Date()): boolean {
-  return date.getDay() === 0;
-}
-
-export function nextSundayDate(): Date {
-  const d = new Date();
-  const daysUntilSunday = (7 - d.getDay()) % 7 || 7;
-  d.setDate(d.getDate() + daysUntilSunday);
-  return d;
 }
 
 export function formatDateLabel(dateStr: string): string {
@@ -32,10 +13,6 @@ export function formatDateLabel(dateStr: string): string {
 }
 
 // ── Goals period keys ────────────────────────────────────────────────────────
-
-export function currentPeriodKey(category: GoalCategory): string {
-  return goalPeriods(todayString())[category];
-}
 
 export function previousPeriodKey(category: GoalCategory, periodKey: string): string | null {
   if (periodKey.slice(0,4) <= "1000") return null;

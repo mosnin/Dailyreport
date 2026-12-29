@@ -7,7 +7,7 @@ import { format, parseISO } from "date-fns";
 import { useQuery, useMutation } from "@/lib/report-hooks";
 import { api } from "@/convex/_generated/api";
 import { useConvexUser } from "@/hooks/useConvexUser";
-import { todayString } from "@/lib/utils";
+import { useToday } from "@/hooks/useReportCalendar";
 import { Button, Pressable } from "@/components/ui/button";
 import { Form, Input, Textarea, Picker } from "@/components/ui/fields";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -19,7 +19,7 @@ import { Completion } from "@/components/practice/PlanEditor";
 import { ProjectHistory } from "@/components/practice/ProjectHistory";
 import { GoalLink, useGoalLinks } from "@/components/goals/GoalLinks";
 
-type Draft = { progress: string; note: string; hours: string; version: number };
+type Draft = { date: string; progress: string; note: string; hours: string; version: number };
 function ProjectReport() {
   const { convexUserId: userId } = useConvexUser();
   const list = useQuery(api.projects.list, userId ? { userId, includeArchived: true } : "skip");
@@ -31,14 +31,14 @@ function ProjectReport() {
   const [drafts, keep] = useState<Record<string, Draft>>({});
   const [busy, wait] = useState(false);
   const [error, fail] = useState("");
-  const today = todayString();
+  const today = useToday();
   const active = list?.filter((p) => !p.archived && p.status !== "done");
   const project = active?.find((p) => p._id === selected) ?? active?.[0];
   const id = project?._id;
   const draft =
     id && drafts[id]
       ? drafts[id]
-      : { progress: String(project?.progress ?? 0), note: "", hours: "", version: project?.updatedAt ?? 0 };
+      : { date: today, progress: String(project?.progress ?? 0), note: "", hours: "", version: project?.updatedAt ?? 0 };
   const dirty =
     !!project &&
     (draft.hours !== "" ||
@@ -61,7 +61,7 @@ function ProjectReport() {
         projectId: id,
         progress: Number(draft.progress),
         note: draft.note.trim() || undefined,
-        date: today,
+        date: draft.date,
         hoursSpent: draft.hours === "" ? undefined : Number(draft.hours),
         expectedUpdatedAt: draft.version,
       });
@@ -81,7 +81,7 @@ function ProjectReport() {
     <div className="rq-reflect max-w-3xl mx-auto space-y-5">
       <PageHeader
         title="Project report"
-        eyebrow={format(parseISO(today), "EEEE, MMM d")}
+        eyebrow={format(parseISO(draft.date), "EEEE, MMM d")}
         action={
           <Link className="rq-text-link min-h-11" href="/projects">
             Projects

@@ -8,7 +8,6 @@ import {
   endOfWeek,
   format,
   isSameMonth,
-  isToday,
   parseISO,
   startOfMonth,
   startOfWeek,
@@ -18,7 +17,8 @@ import { ChevronLeft, ChevronRight } from "@/components/icons";
 import { useQuery } from "@/lib/report-hooks";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
-import { cn, todayString } from "@/lib/utils";
+import { cn } from "@/lib/utils";
+import { useToday } from "@/hooks/useReportCalendar";
 import { goalPeriods } from "@/lib/periods";
 
 export function CalendarGrid({
@@ -31,7 +31,7 @@ export function CalendarGrid({
   onDateSelect: (day: string) => void;
 }) {
   const [current, move] = useState(() => startOfMonth(parseISO(selectedDate)));
-  const today = todayString();
+  const today = useToday();
   const month = format(current, "yyyy-MM");
   const thisMonth = today.slice(0, 7);
   const args = { userId, year: current.getFullYear(), month: current.getMonth() };
@@ -87,7 +87,7 @@ export function CalendarGrid({
                 ? "loading"
                 : daily[key]
                   ? "submitted"
-                  : isToday(day)
+                  : key === today
                     ? "today"
                     : "no report";
           const details = [
@@ -104,7 +104,7 @@ export function CalendarGrid({
               data-date={key}
               className={cn("rq-calendar-day", daily[key] && "has-daily")}
               aria-label={format(day, "EEEE, MMMM d, yyyy") + " · " + status}
-              aria-current={isToday(day) ? "date" : undefined}
+              aria-current={key === today ? "date" : undefined}
               aria-description={details || undefined}
               aria-pressed={selectedDate === key}
               disabled={key > today}

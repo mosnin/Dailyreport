@@ -471,7 +471,7 @@ export default function Settings({ portal, checkout }: { portal: boolean; checko
       <div>
         <SectionLabel>Time zone</SectionLabel>
         <BentoCard className="!py-1">
-          <Row label="Local time" sub={deliveryPaused ? "Sets the date for reports and streaks." : "Daily reminders use this time zone."}>
+          <Row label="Local time" sub={deliveryPaused ? "Sets the date for reports, study sessions and streaks." : "Sets the date for reports, study sessions, streaks and reminders."}>
             <div className="flex items-center gap-2 max-w-full">
               <Picker
                 aria-label="Your time zone"

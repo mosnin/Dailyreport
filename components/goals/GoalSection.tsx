@@ -1,17 +1,18 @@
 "use client";
 
+import { useToday } from "@/hooks/useReportCalendar";
+import { goalPeriods } from "@/lib/periods";
+
 import { useState } from "react";
 import Link from "next/link";
 import { api } from "@/convex/_generated/api";
 import type { Id, Doc } from "@/convex/_generated/dataModel";
 import { useMutation, useQuery } from "@/lib/report-hooks";
 import {
-  currentPeriodKey,
   periodLabel,
   nextPeriodKey,
   previousPeriodKey,
   type GoalCategory,
-  todayString,
 } from "@/lib/utils";
 import { Segments } from "@/components/ui/segments";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -161,7 +162,9 @@ export function GoalSection({
 }) {
   const [category, select] = useState<GoalCategory>(initial);
   const [periods, navigate] = useState<Partial<Record<GoalCategory, string>>>({ [initial]: start });
-  const current = currentPeriodKey(category);
+  const today = useToday();
+  const currentPeriods = goalPeriods(today);
+  const current = currentPeriods[category];
   const periodKey = periods[category] ?? current;
   const label = periodLabel(category, periodKey);
   const key = category + "-" + periodKey;
@@ -172,7 +175,7 @@ export function GoalSection({
   const add = useMutation(api.goals.add);
   const goals = useQuery(api.goals.list, { userId, category, periodKey });
   const done = goals?.filter((g) => g.completed).length ?? 0;
-  const summary = useQuery(api.goals.getCurrentSummary, { userId, today: todayString() });
+  const summary = useQuery(api.goals.getCurrentSummary, { userId, today });
   const active = horizons.filter((h) => summary?.[h.value]?.total);
   const previous = previousPeriodKey(category, periodKey);
   const next = nextPeriodKey(category, periodKey);
@@ -295,7 +298,7 @@ export function GoalSection({
                   className="rq-other-goals"
                   onClick={() => {
                     select(value);
-                    navigate((p) => ({ ...p, [value]: currentPeriodKey(value) }));
+                    navigate((p) => ({ ...p, [value]: currentPeriods[value] }));
                   }}
                 >
                   <span>{label}</span>

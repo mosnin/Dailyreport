@@ -15,11 +15,11 @@ import { ArrowUp, ArrowDown, ArrowUpRight, Check, Pencil, Plus, Trash2 } from "@
 import { api } from "@/convex/_generated/api";
 import { useQuery, useMutation } from "@/lib/report-hooks";
 import { useConvexUser } from "@/hooks/useConvexUser";
-import { todayString } from "@/lib/utils";
+import { useToday } from "@/hooks/useReportCalendar";
 
 export default function RitualsPage() {
   const { convexUserId: userId } = useConvexUser();
-  const today = todayString();
+  const today = useToday();
   const rituals = useQuery(api.rituals.list, userId ? { userId } : "skip");
   const log = useQuery(api.rituals.getLog, userId ? { userId, date: today } : "skip");
   const add = useMutation(api.rituals.add);

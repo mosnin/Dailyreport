@@ -8,7 +8,7 @@ import { ArrowUpRight, ChevronRight, LineChart } from "@/components/icons";
 import { useConvexUser } from "@/hooks/useConvexUser";
 import { useQuery, useAction } from "@/lib/report-hooks";
 import { api } from "@/convex/_generated/api";
-import { todayString } from "@/lib/utils";
+import { useToday } from "@/hooks/useReportCalendar";
 import { PageHeader } from "@/components/bento/PageHeader";
 import { BentoCard } from "@/components/bento/BentoCard";
 import { LineTrend, RadarScores } from "@/components/charts/Charts";
@@ -32,7 +32,7 @@ export default function AnalyticsPage() {
   const days = Number(range);
   const overview = useQuery(api.trackers.getOverview, userId ? { userId } : "skip");
   const history = useQuery(api.trackers.getSeries, userId ? { userId, days: 2 * days } : "skip");
-  const today = todayString();
+  const today = useToday();
   const recommendations = useQuery(
     api.trackerAI.getRecommendations,
     userId ? { userId, date: today } : "skip",

@@ -41,7 +41,7 @@ import { matchesReading, readingCopy } from '../lib/curriculum.mjs'
 import { sample } from '../lib/examples.mjs'
 import { analyze, replay, empty, states, colors, snapshot } from '../lib/model.mjs'
 import { atlas, defaults, layouts, descriptions } from '../lib/atlas.mjs'
-import { useLearningRequest, Modal, date, download } from './shared'
+import { useLearningRequest, Modal, useStudyClock, download } from './shared'
 import { StudyQueue } from './Queue'
 import { Curricula, Reader, PageIndex } from './Library'
 import { Inspector, Analytics, Ledger, Agents, Mermaid } from './Views'
@@ -103,6 +103,7 @@ function syncRoute(page, mode, field, topic = '', diagram = false) {
 
 const compact = () => window.innerWidth < 840
 export default function Workspace({ preview = false, learningOrigin = '' }) {
+  const { date, dayAt } = useStudyClock()
   const api = useLearningRequest()
   const publicView = preview
   const [offline, failed] = useState(''),
@@ -182,7 +183,7 @@ export default function Workspace({ preview = false, learningOrigin = '' }) {
     reading = graph.index.get(topic) || root,
     target = picked || reading
   const roots = root ? [root] : graph.fields
-  const net = useMemo(() => atlas(graph, state, root, opt), [graph, state, root, opt])
+  const net = useMemo(() => atlas(graph, state, root, opt, dayAt), [graph, state, root, opt, dayAt])
   const focus = useLens(net)
   const storage = 'applied-iq:views:' + (user?.record.owner || 'sample')
   const daily = '/reports/daily'

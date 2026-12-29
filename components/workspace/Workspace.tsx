@@ -18,6 +18,7 @@ import {
   type Options,
 } from "@/lib/desk";
 import { Segments } from "@/components/ui/segments";
+import { format, parseISO } from "date-fns";
 import { Overview } from "./Overview";
 import { MapPlot } from "./Map";
 import { SlidersHorizontal, X, ArrowUp, ArrowDown, LayoutGrid, Network, ListChecks, ArrowUpRight } from "@/components/icons";
@@ -287,7 +288,7 @@ export function Workspace({
     <div className={"quest " + (opts.dense ? "dense" : "")} data-view={view}>
       <header className="q-between">
         <div>
-          <div className="q-label">{date}</div>
+          <div className="q-label">{format(parseISO(date), "EEEE, MMMM d")}</div>
           <h1>Today</h1>
         </div>
         <div className="q-actions">
@@ -312,7 +313,7 @@ export function Workspace({
         }} />
         {!demo && <a className="rq-text-link" href="/reports/weekly">Weekly review<ArrowUpRight /></a>}
       </div>
-      {view === "Overview" ? <Overview progress={progress} items={visible} areas={categories.filter(g => !items.some(i => i.group === g) || visible.some(i => i.group === g))} demo={demo} done={done}
+      {view === "Overview" ? <Overview day={date} progress={progress} items={visible} areas={categories.filter(g => !items.some(i => i.group === g) || visible.some(i => i.group === g))} demo={demo} done={done}
         due={due} credit={credit} focus={active} streak={streak} reportDone={reportDone} /> : (
       <section className="q-overview">
         <BentoCard className="!p-0 q-map-card">

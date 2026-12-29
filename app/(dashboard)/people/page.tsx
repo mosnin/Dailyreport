@@ -6,7 +6,7 @@ import { format, parseISO } from "date-fns";
 import { useQuery } from "@/lib/report-hooks";
 import { api } from "@/convex/_generated/api";
 import { useConvexUser } from "@/hooks/useConvexUser";
-import { todayString } from "@/lib/utils";
+import { useToday } from "@/hooks/useReportCalendar";
 import { ArrowUpRight, Plus, Search, Users } from "@/components/icons";
 import { Input } from "@/components/ui/fields";
 import { Pressable } from "@/components/ui/button";
@@ -18,7 +18,7 @@ const report = (date: string) => "/reports/daily?date=" + date + "&prompt=2";
 
 export default function PeoplePage() {
   const { convexUserId: userId } = useConvexUser();
-  const today = todayString();
+  const today = useToday();
   const data = useQuery(api.reports.getPeopleInsights, userId ? { userId, today } : "skip");
   const [query, setQuery] = useState("");
   const [limit, setLimit] = useState(8);

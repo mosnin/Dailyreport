@@ -15,7 +15,7 @@ import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { toast } from "@/components/ui/notifications";
 import { hasReflection, rewards } from "@/lib/progress";
-import { todayString } from "@/lib/utils";
+import { useToday } from "@/hooks/useReportCalendar";
 import {
   type AppIcon, Plus, Trash2, CheckCircle, XCircle, Check, ArrowRight, ChevronDown,
   ChevronLeft, SlidersHorizontal, Note, Sunrise, Message, HeartPulse, Puzzle, Task,
@@ -219,7 +219,8 @@ export function DailyReportForm({
   question?: string;
   date?: string;
 }) {
-  const reportDate = dateProp ?? todayString();
+  const today = useToday();
+  const reportDate = dateProp ?? today;
   const draftKey = DRAFT_KEY_PREFIX + userId + "-" + reportDate;
   const [saving, setSaving] = useState(false);
   const [revision, setRevision] = useState(submittedAt);
@@ -258,7 +259,7 @@ export function DailyReportForm({
     }
     if (request !== version.current) return;
     clearDraft(draftKey, draft);
-    setEarned(!hasReflection(initialResponses) && revision === submittedAt && reportDate <= todayString());
+    setEarned(!hasReflection(initialResponses) && revision === submittedAt && reportDate <= today);
     setStatus("saved");
     setReviewText("");
     onSuccess?.();
@@ -303,6 +304,7 @@ export function DailyReportForm({
       <ReportEditor
         key={editor}
         question={question}
+        past={reportDate < today}
         reference={{userId,start:reportDate}}
         initialResponses={initialResponses}
         draftKey={draftKey}
@@ -341,6 +343,7 @@ function focusQuestion(root: HTMLDivElement | null) {
 }
 
 export function ReportEditor({
+  past = false,
   question,
   reference,
   onDirty,
@@ -357,6 +360,7 @@ export function ReportEditor({
 }: {
   initialResponses?: Record<string, unknown>;
   question?: string;
+  past?: boolean;
   reference?: { userId:Id<"users">; start:string };
   draftKey?: string;
   layoutKey?: string;
@@ -486,7 +490,6 @@ export function ReportEditor({
     );
   }
 
-  const past = !!reference && reference.start < todayString();
   const dayPrompt = past ? "How did you spend the day?" : "How did you spend today?";
   const planPrompt = past ? "What did you plan for the next day?" : "What will you do tomorrow?";
   const topics: Record<string, string> = past ? { ...topicNames, "1": "That day", "7": "Next day" } : topicNames;

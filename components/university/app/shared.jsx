@@ -1,5 +1,7 @@
 'use client'
-import { useState, useCallback } from "react";
+import { useDisplayZone } from "@/hooks/useReportCalendar";
+import { calendarClock } from "@/lib/progress";
+import { useMemo, useState, useCallback } from "react";
 import { useExpectedAccount } from "@/components/AccountBoundary";
 import { ModalPanel } from "@/components/ui/dialog";
 import { Pressable } from "@/components/ui/button";
@@ -7,13 +9,26 @@ import { colors, states } from '../lib/model.mjs'
 import { BarChart } from '@/components/charts/bar-chart'
 import { Bar as Segment } from '@/components/charts/bar'
 import { X } from '@/components/icons'
-export const date = (at) =>
-  new Date(at).toLocaleDateString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-    timeZone: 'UTC',
-  })
+// Signed timestamps stay absolute. Only the displayed day and the
+// weekly summaries follow the learner's chosen zone.
+export function useStudyClock() {
+  const timeZone = useDisplayZone()
+  return useMemo(() => {
+    const date = new Intl.DateTimeFormat('en-US', { timeZone, dateStyle: 'medium' })
+    const stamp = new Intl.DateTimeFormat('en-US', { timeZone, dateStyle:'medium', timeStyle:'short' })
+    const review = new Intl.DateTimeFormat('en-US', {
+      timeZone, weekday:'short', month:'short', day:'numeric', hour:'numeric', minute:'2-digit', timeZoneName:'short',
+    })
+    return {
+      zone: timeZone,
+      dayAt: calendarClock(timeZone).day,
+      date: date.format,
+      timestamp: stamp.format,
+      reviewTime: review.format,
+    }
+  }, [timeZone])
+}
+
 export function Status({ n }) {
   return (
     <span className="status">

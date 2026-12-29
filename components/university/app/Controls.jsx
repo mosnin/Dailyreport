@@ -19,7 +19,7 @@ import {
 import { states, colors } from '../lib/model.mjs'
 import { layouts, descriptions, fieldColor } from '../lib/atlas.mjs'
 import { sortRows } from '../lib/craft/table-behaviors'
-import { date, Status } from './shared'
+import { useStudyClock, Status } from './shared'
 import { Btn } from './Graph'
 
 function Choice({ label, options, value, change }) {
@@ -347,6 +347,7 @@ export function StoredViews({ storage, save, restore }) {
   )
 }
 export function Table({ net, graph, pick }) {
+  const { date } = useStudyClock()
   const [sort, order] = useState({}),
     [filter, query] = useState(''),
     [kind, choose] = useState('All')

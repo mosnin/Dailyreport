@@ -16,7 +16,7 @@ const Page = {
 }[location.pathname];
 createRoot(document.getElementById("root")).render(
   <>
-    <OnboardingGate>
+    <OnboardingGate initialDay={new Date().toISOString().slice(0,10)}>
       <ReportBar>
         <Page />
       </ReportBar>

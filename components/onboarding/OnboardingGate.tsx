@@ -5,6 +5,7 @@ import { Pressable } from "@/components/ui/button";
 import { useEffect, useState } from "react";
 import { useMutation } from "@/lib/report-hooks";
 import { api } from "@/convex/_generated/api";
+import { CalendarProvider } from "@/hooks/useReportCalendar";
 import { useConvexUser } from "@/hooks/useConvexUser";
 import { LaunchScreen } from "@/components/LaunchScreen";
 import { BentoCard } from "@/components/bento/BentoCard";
@@ -37,7 +38,11 @@ function Opening({ error }: { error: boolean }) {
 }
 
 // Do not show another account's page while Better Auth and Convex are reconnecting.
-export function OnboardingGate({ children }: { children: React.ReactNode }) {
+export function OnboardingGate({ children, initialZone, initialDay }: {
+  children: React.ReactNode;
+  initialZone?: string;
+  initialDay: string;
+}) {
   const learning = usePathname() === "/learn";
   const { convexUser, account, isLoading, isAuthenticated, createError } = useConvexUser();
   const setZone = useMutation(api.users.updateTimezone);
@@ -51,8 +56,11 @@ export function OnboardingGate({ children }: { children: React.ReactNode }) {
   }, [userId, zone, setZone]);
   // Applied IQ has its own data service. The shared authenticated layout
   // and AccountBoundary still protect it if the report store is offline.
-  if (learning) return <>{children}</>;
-  if (isLoading || !isAuthenticated || !convexUser || convexUser.authId !== account?.id)
+  if (!learning && (isLoading || !isAuthenticated || !convexUser || convexUser.authId !== account?.id))
     return <Opening error={Boolean(createError)} />;
-  return <>{children}</>;
+  return (
+    <CalendarProvider initialDay={initialDay} preference={zone ?? initialZone}>
+      {children}
+    </CalendarProvider>
+  );
 }

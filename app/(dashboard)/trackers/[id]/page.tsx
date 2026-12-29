@@ -32,7 +32,7 @@ import {
   trackerIssue,
   type TrackerDraft,
 } from "@/lib/trackers";
-import { todayString } from "@/lib/utils";
+import { useToday } from "@/hooks/useReportCalendar";
 import { toast } from "@/components/ui/notifications";
 import { Flame } from "@/components/icons";
 import Link from "next/link";
@@ -50,9 +50,13 @@ export default function TrackerDetailPage() {
     convexUserId ? { userId: convexUserId, includeArchived: true } : "skip",
   );
   const tracker = trackers?.find((t) => t._id === trackerId);
+  const today = useToday();
+  const [started, pin] = useState(today);
+  const [editingEntry, setEntry] = useState<CheckInDraft>();
+  const date = editingEntry ? started : today;
   const todayEntry = useQuery(
     api.trackers.getEntry,
-    tracker ? { trackerId, date: todayString(), period: true } : "skip",
+    tracker ? { trackerId, date, period: true } : "skip",
   );
   const entries = useQuery(api.trackers.getEntries, tracker ? { trackerId, days: 90 } : "skip");
   const logEntry = useMutation(api.trackers.logEntry);
@@ -60,7 +64,6 @@ export default function TrackerDetailPage() {
   const updateTracker = useMutation(api.trackers.update);
 
   const overview = useQuery(api.trackers.getOverview, convexUserId ? { userId: convexUserId } : "skip");
-  const [editingEntry, setEntry] = useState<CheckInDraft>();
   const edits = editingEntry?.edits;
   const values = useMemo(() => ({ ...todayEntry?.values, ...edits }), [todayEntry, edits]);
   const [outcome, setOutcome] = useState<"saved" | "unconfirmed">();
@@ -101,7 +104,7 @@ export default function TrackerDetailPage() {
   const liveScore = scoreEntry(tracker.fields, values);
   const issue = trackerIssue(tracker.fields, values);
   const live = {
-    date: todayEntry?.date ?? todayString(),
+    date: todayEntry?.date ?? date,
     trackerUpdatedAt: tracker.updatedAt,
     values: todayEntry?.values ?? {},
   };
@@ -113,7 +116,7 @@ export default function TrackerDetailPage() {
     score: e.score,
   }));
 
-  const nowMs = Date.parse((overview?.asOf ?? todayString()) + "T12:00:00Z");
+  const nowMs = Date.parse((overview?.asOf ?? today) + "T12:00:00Z");
   const since = (days: number) => new Date(nowMs - (days - 1) * 86400000).toISOString().slice(0, 10);
   const average = (entries: typeof rows) =>
     entries.length ? entries.reduce((sum, row) => sum + row.score, 0) / entries.length : null;
@@ -137,7 +140,7 @@ export default function TrackerDetailPage() {
       key={trackerId}
       trackerId={trackerId}
       fields={tracker.fields}
-      today={overview?.asOf ?? todayString()}
+      today={overview?.asOf ?? today}
     />
   );
   const draft: TrackerDraft = {
@@ -161,7 +164,7 @@ export default function TrackerDetailPage() {
       await logEntry({
         userId: convexUserId,
         trackerId,
-        date: todayString(),
+        date,
         values: editingEntry.edits,
         expected: editingEntry.base,
         merge: true,
@@ -298,7 +301,7 @@ export default function TrackerDetailPage() {
           {/* Log form */}
           <BentoCard className="rq-log-box" delay={0.05}>
             <div className="flex items-center justify-between mb-4">
-              <h2 className="font-semibold">Log {tracker.cadence === "weekly" ? "this week" : "today"}</h2>
+              <h2 className="font-semibold">Log {date !== today ? date : tracker.cadence === "weekly" ? "this week" : "today"}</h2>
               {liveScore != null && (
                 <span className="text-sm numeral text-muted-foreground">
                   {edits ? "Estimate" : "Score"}{" "}
@@ -306,7 +309,7 @@ export default function TrackerDetailPage() {
                 </span>
               )}
             </div>
-            {tracker.cadence === "weekly" && todayEntry && todayEntry.date !== todayString() && (
+            {tracker.cadence === "weekly" && todayEntry && todayEntry.date !== date && (
               <p className="text-sm text-muted-foreground mb-4">You’re editing the entry from {todayEntry.date}.</p>
             )}
             <fieldset className="min-w-0" disabled={saving || tracker.archived}>
@@ -315,6 +318,7 @@ export default function TrackerDetailPage() {
                 values={values}
                 onChange={(k, v) => {
                   setOutcome(undefined);
+                  pin(date);
                   setEntry((p) => changeAnswer(p, live, k, v));
                 }}
                 accent={color}

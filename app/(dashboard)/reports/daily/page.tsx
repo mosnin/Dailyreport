@@ -11,7 +11,7 @@ import { hasReflection } from "@/lib/progress";
 import { useConvexUser } from "@/hooks/useConvexUser";
 import { DailyReportForm } from "@/components/reports/DailyReportForm";
 import { format, isValid, parseISO, subDays, addDays } from "date-fns";
-import { todayString } from "@/lib/utils";
+import { useEditorDay, useToday } from "@/hooks/useReportCalendar";
 import { ChevronLeft, ChevronRight } from "@/components/icons";
 
 function Opening() {
@@ -26,16 +26,13 @@ function DailyReportContent() {
   const search = useSearchParams();
   const router = useRouter();
   const { convexUserId, isLoading } = useConvexUser();
-  const today = todayString();
+  const today = useToday();
   const stats = useQuery(api.users.getStats, convexUserId ? {userId:convexUserId,clientDate:today} : "skip");
   const streak = stats?.streak;
   const selected = search.get("date") || "";
   const requested = search.get("prompt") ?? "";
   const question = /^[1-7]$/.test(requested) ? requested : undefined;
-  const date =
-    /^\d{4}-\d{2}-\d{2}$/.test(selected) && selected <= today && isValid(parseISO(selected))
-      ? selected
-      : today;
+  const date = useEditorDay(selected);
   const existing = useQuery(
     api.reports.getDailyReport,
     convexUserId ? { userId: convexUserId, date } : "skip",
@@ -43,7 +40,7 @@ function DailyReportContent() {
   const entry = parseISO(date);
   function url(d: Date) {
     const v = format(d, "yyyy-MM-dd");
-    return "/reports/daily" + (v === today ? "" : "?date=" + v);
+    return "/reports/daily?date=" + v;
   }
   if (isLoading || !convexUserId || existing === undefined) return <Opening />;
   return (
@@ -60,7 +57,7 @@ function DailyReportContent() {
           </h1>
         </div>
         <div className="dateControls">
-          {date !== today && <Link prefetch={false} className="journal-return" href="/reports/daily">Today</Link>}
+          {date !== today && <Link prefetch={false} className="journal-return" href={"/reports/daily?date=" + today}>Today</Link>}
           <Link prefetch={false} aria-label="Previous day" href={url(subDays(entry, 1))}>
             <ChevronLeft />
           </Link>
@@ -68,7 +65,7 @@ function DailyReportContent() {
             type="date"
             aria-label="Report date"
             value={date}
-            max={today}
+            max={date > today ? date : today}
             onChange={(e) => {
               const d = e.currentTarget.value;
               if (isValid(parseISO(d)) && d <= today && d.length === 10) router.push(url(parseISO(d)));

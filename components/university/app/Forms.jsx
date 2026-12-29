@@ -2,6 +2,7 @@ import { Input, Form, Picker, Textarea } from "@/components/ui/fields";
 import { Pressable } from "@/components/ui/button";
 import { useState } from 'react'
 import { readStudy, saveStudy, forgetStudy } from '@/lib/study-draft'
+import { useStudyClock } from './shared'
 import { practiceKey } from './Practice'
 import { parsePage } from '../lib/import.mjs'
 import { subjects, template } from '../lib/curriculum.mjs'
@@ -275,6 +276,7 @@ export function Edit({ n, busy, run, write }) {
   )
 }
 export function Review({ n, run, busy, write }) {
+  const { timestamp } = useStudyClock()
   const open = n.attempts.filter((a) => !a.review).toReversed()
   const [id, setId] = useState(open[0]?.id)
   const [reviews, setReviews] = useState({})
@@ -294,7 +296,7 @@ export function Review({ n, run, busy, write }) {
       <Picker aria-label="Attempt" value={id} onChange={(e) => setId(e.target.value)}>
         {open.map((a) => (
           <option key={a.id} value={a.id}>
-            {new Date(a.at).toLocaleString('en-US', { dateStyle:'medium', timeStyle:'short' })} · {a.task}
+            {timestamp(a.at)} · {a.task}
           </option>
         ))}
       </Picker>

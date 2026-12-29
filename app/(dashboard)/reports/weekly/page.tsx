@@ -9,15 +9,14 @@ import { WeeklyReportForm } from "@/components/reports/WeeklyReportForm";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { currentWeekStartString, todayString } from "@/lib/utils";
-import { format, parseISO, isValid, startOfWeek, addDays } from "date-fns";
+import { useEditorDay, useReportCalendar } from "@/hooks/useReportCalendar";
+import { goalPeriods } from "@/lib/periods";
+import { format, parseISO, addDays } from "date-fns";
 import { ChevronLeft, ChevronRight } from "@/components/icons";
 function WeekSelector() {
   const date = useSearchParams().get("date") || "";
-  const valid = /^\d{4}-\d{2}-\d{2}$/.test(date) && date <= todayString() && isValid(parseISO(date));
-  const weekStart = valid
-    ? format(startOfWeek(parseISO(date), { weekStartsOn: 1 }), "yyyy-MM-dd")
-    : currentWeekStartString();
+  const opened = useEditorDay(date);
+  const weekStart = goalPeriods(opened).weekly;
   return <WeeklyReview key={weekStart} weekStart={weekStart} />;
 }
 export default function WeeklyReportPage() {
@@ -29,6 +28,7 @@ export default function WeeklyReportPage() {
 }
 function WeeklyReview({ weekStart }: { weekStart: string }) {
   const { convexUserId, isLoading } = useConvexUser();
+  const { week } = useReportCalendar();
   const first = parseISO(weekStart);
   const next = format(addDays(first, 7), "yyyy-MM-dd");
   const previous = format(addDays(first, -7), "yyyy-MM-dd");
@@ -64,10 +64,10 @@ function WeeklyReview({ weekStart }: { weekStart: string }) {
           <Link aria-label="Previous week" href={"/reports/weekly?date=" + previous}>
             <ChevronLeft />
           </Link>
-          <Link className="!w-auto px-2" href="/reports/weekly">
+          <Link className="!w-auto px-2" href={"/reports/weekly?date=" + week}>
             This week
           </Link>
-          {next <= currentWeekStartString() ? (
+          {next <= week ? (
             <Link aria-label="Next week" href={"/reports/weekly?date=" + next}>
               <ChevronRight />
             </Link>

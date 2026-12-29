@@ -14,9 +14,9 @@ import {
   LineChart, Medal, NotebookPen, PenLine, SlidersHorizontal,
 } from "@/components/icons";
 import type { Item } from "@/lib/desk";
-import { todayString } from "@/lib/utils";
 
 type Props = {
+  day: string;
   progress?: Progress | null;
   items:Item[];
   areas:string[];
@@ -169,8 +169,8 @@ function TrackerTrend({ items, demo, date, done, due }: Pick<Props,"items"|"demo
   </BentoCard>;
 }
 
-export function Overview({ progress, items, areas, focus, demo, credit, streak, done, due, reportDone }: Props) {
-  const date = demo ? parseISO("2026-10-16") : parseISO(todayString());
+export function Overview({ day, progress, items, areas, focus, demo, credit, streak, done, due, reportDone }: Props) {
+  const date = parseISO(day);
   const report = items.find(i => i.group === "Report");
   const practice = items.find(i => i.group === "Practice");
   const cards: ReactElement[] = [];

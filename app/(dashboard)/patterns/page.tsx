@@ -6,7 +6,7 @@ import { format, parseISO } from "date-fns";
 import { api } from "@/convex/_generated/api";
 import { useQuery } from "@/lib/report-hooks";
 import { useConvexUser } from "@/hooks/useConvexUser";
-import { todayString } from "@/lib/utils";
+import { useToday } from "@/hooks/useReportCalendar";
 import { shiftDay } from "@/lib/progress";
 import { PageHeader } from "@/components/bento/PageHeader";
 import { BentoCard } from "@/components/bento/BentoCard";
@@ -47,7 +47,7 @@ const range = (a: string, b: string) => date(a) + " – " + date(b);
 
 export default function PatternsPage() {
   const { convexUserId: userId } = useConvexUser();
-  const today = todayString();
+  const today = useToday();
   const [period, choose] = useState<"7" | "28" | "90">("28");
   const [show, setShow] = useState(5);
   const data = useQuery(

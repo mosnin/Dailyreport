@@ -5,7 +5,7 @@ import { currentAccount, hostedRecords } from "@/lib/auth-server";
 import { searchHistory } from "@/lib/private/operations";
 import { learningRequest } from "@/lib/applied";
 import { searchKnowledge } from "@/lib/knowledge-search";
-import { dayInZone } from "@/lib/progress";
+import { dayInZone, reportZone } from "@/lib/progress";
 import { combineMatches, findRecords, type Found } from "@/lib/find";
 
 export const maxDuration = 45;
@@ -31,12 +31,7 @@ export async function POST(req: NextRequest) {
   if (Number(req.headers.get("content-length")) > 2048) return reply(null, 413);
   const text = (await req.text()).trim();
   if (!text || text.length > 160) return reply(null, 400);
-  let zone = "UTC";
-  try {
-    const raw = req.headers.get("x-reports-zone") || account.user.timezone;
-    if (raw && raw.length < 84)
-      zone = new Intl.DateTimeFormat("en-US", { timeZone: raw }).resolvedOptions().timeZone;
-  } catch {}
+  const zone = reportZone(account.user.timezone, req.headers.get("x-reports-zone"));
   const today = dayInZone(Date.now(), zone);
   const userId = account.user._id;
   const [records, learning] = await Promise.all([

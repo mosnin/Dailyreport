@@ -20,7 +20,8 @@ import type { Doc, Id } from "@/convex/_generated/dataModel";
 import { api } from "@/convex/_generated/api";
 import { useConvexUser } from "@/hooks/useConvexUser";
 import { useQuery, useMutation } from "@/lib/report-hooks";
-import { formatDateLabel, todayString } from "@/lib/utils";
+import { formatDateLabel } from "@/lib/utils";
+import { useToday } from "@/hooks/useReportCalendar";
 import { PageHeader } from "@/components/bento/PageHeader";
 import { BentoCard } from "@/components/bento/BentoCard";
 import { ScoreRing } from "@/components/bento/ScoreRing";
@@ -58,6 +59,7 @@ function EntryForm({
   busy: boolean;
   onSaved: () => void;
 }) {
+  const today = useToday();
   const log = useMutation(api.education.log);
   const key = studyKey(owner, initial?._id || "", "study-log");
   const empty = {
@@ -104,7 +106,7 @@ function EntryForm({
     const linkedGoalId = goals?.find((g) => g._id === goal)?._id;
     if ((practice && !selected) || (goal && !linkedGoalId))
       return warn("A linked practice or goal is unavailable. Choose another or remove the link.");
-    const intent = reserveStudy(draft, todayString());
+    const intent = reserveStudy(draft, today);
     writing.current = true;
     wait(true);
     warn("");
@@ -330,7 +332,7 @@ function StudyLog() {
   const [query, setQuery] = useState("");
   const [limit, setLimit] = useState(8);
   const [expanded, showAll] = useState(false);
-  const today = todayString();
+  const today = useToday();
   const { trend, filtered, minutes, days } = useMemo(() => {
     const first = format(subDays(new Date(today + "T12:00:00"), 29), "yyyy-MM-dd");
     const totals = new Map<string, number>();

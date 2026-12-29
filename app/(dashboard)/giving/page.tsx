@@ -7,7 +7,7 @@ import { api } from "@/convex/_generated/api";
 import type { Doc } from "@/convex/_generated/dataModel";
 import { useConvexUser } from "@/hooks/useConvexUser";
 import { useQuery, useMutation } from "@/lib/report-hooks";
-import { todayString } from "@/lib/utils";
+import { useToday } from "@/hooks/useReportCalendar";
 import { isDay, shiftDay } from "@/lib/progress";
 import { PageHeader } from "@/components/bento/PageHeader";
 import { BentoCard } from "@/components/bento/BentoCard";
@@ -107,7 +107,7 @@ function EntryRow({ item }: { item: Entry }) {
 
 export default function GivingPage() {
   const { convexUserId: userId } = useConvexUser();
-  const today = todayString();
+  const today = useToday();
   const [day, select] = useState(today);
   const [drafts, keep] = useState<Record<string, string>>({});
   const text = drafts[day] ?? "";

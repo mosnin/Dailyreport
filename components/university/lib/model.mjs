@@ -135,7 +135,7 @@ export function analyze(state, now = Date.now()) {
     .sort((a, b) => (a.due ?? Infinity) - (b.due ?? Infinity))
   return { fields, index, all, leaves, queue }
 }
-export function telemetry(attempts) {
+export function telemetry(attempts, dayAt = (at) => new Date(at).toISOString().slice(0, 10)) {
   const valid = attempts.filter((a) => a.review !== 'reject')
   function summarize(list) {
     const wins = list.filter(passed).length
@@ -164,7 +164,7 @@ export function telemetry(attempts) {
     ),
     weeks: [
       ...Map.groupBy(valid, (a) => {
-        const d = new Date(a.at)
+        const d = new Date(dayAt(a.at) + 'T12:00:00Z')
         d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7))
         return d.toISOString().slice(0, 10)
       }),

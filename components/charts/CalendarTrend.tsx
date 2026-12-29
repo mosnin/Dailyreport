@@ -4,13 +4,13 @@ import { DisclosureTitle } from "@/components/ui/disclosure";
 import { useMemo } from "react";
 import { addDays, format, parseISO, startOfWeek, subDays } from "date-fns";
 import { HeatmapCells, HeatmapChart, HeatmapTooltip, HeatmapYAxis, type HeatmapColumn } from "./heatmap";
-import { todayString } from "@/lib/utils";
+import { useToday } from "@/hooks/useReportCalendar";
 
 type Reading = { date: string; value: number; detail: string };
 const heat = ["#242523", "#595d57", "#a4a79e", "#f9ffe5"] as const;
 const key = (date: Date) => format(date, "yyyy-MM-dd");
 
-export function CalendarTrend({ readings, title, labels, level, days, end = todayString() }: {
+export function CalendarTrend({ readings, title, labels, level, days, end: through }: {
   readings: Reading[];
   title: string;
   labels: [string, string, string, string];
@@ -18,6 +18,8 @@ export function CalendarTrend({ readings, title, labels, level, days, end = toda
   days: number;
   end?: string;
 }) {
+  const today = useToday();
+  const end = through ?? today;
   const { cols, entries, first } = useMemo(() => {
     const last = parseISO(end);
     const first = subDays(last, days - 1);

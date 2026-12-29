@@ -10,7 +10,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { LineTrend, AreaTrend, ScatterPlot } from "@/components/charts/Charts";
 import { MetricOverview, MetricGraph, MetricHistory, countLabel } from "@/components/reports/MetricHistory";
 import { ArrowUpRight } from "@/components/icons";
-import { todayString } from "@/lib/utils";
+import { useToday } from "@/hooks/useReportCalendar";
 
 function average(values: (number | undefined)[], name: string, unit: string) {
   const nums = values.filter((n) => n !== undefined);
@@ -28,7 +28,7 @@ export default function Health() {
   const { convexUserId: userId } = useConvexUser();
   const rows = useQuery(api.health.getRecent, userId ? { userId, days: 60 } : "skip");
   const scores = useQuery(api.lifeScore.getCurrent, userId ? { userId, windowDays: 60 } : "skip");
-  const today = todayString();
+  const today = useToday();
   const link = (
     <Link className="rq-text-link min-h-11" href="/reports/health">
       {rows?.some((r) => r.date === today) ? "Edit today" : "Log today"} <ArrowUpRight />

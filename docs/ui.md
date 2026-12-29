@@ -35,6 +35,14 @@ Drafts for new reports persist on the device, scoped by account and date. Unsubm
 
 A learning note uses the stable topic ID and the owner's Reports study log. Notes and self-ratings never promote a learner. The separate learning service stores the signed assessment history. The sync script only refreshes shared learning content, Orbit helpers and third-party notices. Check the manifest with `node scripts/sync-university.mjs --verify`.
 
+## Dates across the two workspaces
+
+Settings controls the time zone for reports, study sessions, streaks, search and charts. The first visit uses the device zone if no preference exists. A later trip leaves the saved preference alone.
+
+An open report keeps its original date across midnight. Use Today to start a new day. A tracker draft also keeps its initial day until it is saved or discarded. Study sessions get their date on the first save attempt and keep it when retried. Weeks start on Monday.
+
+Changing the time zone keeps every dated report and log on its saved day. Applied IQ records assessments as exact instants. The evidence list, graph, progress and weekly pass rate group those instants in the chosen zone. Changing the display never adjusts a waiting period or rewrites an assessment.
+
 ## Progress
 
 `/progress` draws from the signed-in account’s reports, tracker entries, practice, study sessions and Applied IQ assessments. The authenticated, uncached `/api/progress` projection returns activity counts, dates and field summaries. It never returns journal text, the user’s answers or credentials. Pages recheck ownership on every request. If the learning service cannot answer, Reports still shows its own history and withholds combined levels, badges and streaks until the service reconnects.

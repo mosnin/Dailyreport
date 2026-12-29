@@ -7,7 +7,7 @@ import { format, parseISO } from "date-fns";
 import { useQuery, useMutation, useAction } from "@/lib/report-hooks";
 import { api } from "@/convex/_generated/api";
 import type { Doc, Id } from "@/convex/_generated/dataModel";
-import { todayString } from "@/lib/utils";
+import { useToday } from "@/hooks/useReportCalendar";
 import { Button, Pressable } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Confirm } from "@/components/ui/confirm";
@@ -145,7 +145,7 @@ function Rehearsal({
 }
 
 export function DreamsClient({ userId }: { userId: Id<"users"> }) {
-  const day = todayString();
+  const day = useToday();
   const viz = useQuery(api.visualizations.getForDate, { userId, date: day });
   const generate = useAction(api.ai.generateVisualizations);
   const [pending, wait] = useState(false);

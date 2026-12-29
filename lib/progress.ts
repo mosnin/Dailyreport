@@ -13,15 +13,49 @@ export function shiftDay(day: string, n: number) {
   return new Date(atNoon(day) + n * DAY_MS).toISOString().slice(0, 10);
 }
 
-export function dayInZone(ms: number, zone: string) {
-  const parts = new Intl.DateTimeFormat("en-US", {
+// The account zone takes precedence over the current device while travelling.
+// Older profiles can have a missing or retired IANA name.
+export function reportZone(...candidates: unknown[]) {
+  for (const candidate of candidates) {
+    if (typeof candidate !== "string" || !candidate || candidate.length > 100) continue;
+    try {
+      return new Intl.DateTimeFormat("en-US", { timeZone: candidate }).resolvedOptions().timeZone;
+    } catch {
+      // Continue to the next available zone.
+    }
+  }
+  return "UTC";
+}
+
+export function calendarClock(zone: string) {
+  const formatter = new Intl.DateTimeFormat("en-US", {
     timeZone: zone,
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
-  }).formatToParts(ms);
-  const fields = Object.fromEntries(parts.map((p) => [p.type, p.value]));
-  return [fields.year, fields.month, fields.day].join("-");
+  });
+  const day = (ms: number) => {
+    const fields = Object.fromEntries(formatter.formatToParts(ms).map((p) => [p.type, p.value]));
+    return [fields.year, fields.month, fields.day].join("-");
+  };
+  // A local day can be 23 or 25 hours and may have no midnight at all.
+  // Find the first instant with a new calendar date, once per rollover.
+  function nextDayAt(ms: number) {
+    const today = day(ms);
+    let lo = ms;
+    let hi = ms + 2 * DAY_MS;
+    while (hi - lo > 1) {
+      const mid = lo + Math.floor((hi - lo) / 2);
+      if (day(mid) === today) lo = mid;
+      else hi = mid;
+    }
+    return hi;
+  }
+  return { day, nextDayAt };
+}
+
+export function dayInZone(ms: number, zone: string) {
+  return calendarClock(zone).day(ms);
 }
 
 // Saving a standalone problem can also create a dailyReports row.

@@ -7,7 +7,7 @@ import { useQuery, useMutation, useAction } from "@/lib/report-hooks";
 import { useConvexUser } from "@/hooks/useConvexUser";
 import { api } from "@/convex/_generated/api";
 import type { Doc, Id } from "@/convex/_generated/dataModel";
-import { todayString } from "@/lib/utils";
+import { useToday } from "@/hooks/useReportCalendar";
 import { Pressable, Button } from "@/components/ui/button";
 import { Form, Textarea } from "@/components/ui/fields";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
@@ -348,7 +348,7 @@ function Suggestions({ userId }: { userId: Id<"users"> }) {
 
 export default function Affirmations() {
   const { convexUserId: userId } = useConvexUser();
-  const date = todayString();
+  const date = useToday();
   const items = useQuery(api.affirmations.list, userId ? { userId } : "skip");
   const session = useQuery(api.affirmations.getTodaySession, userId ? { userId, date } : "skip");
   const add = useMutation(api.affirmations.add);

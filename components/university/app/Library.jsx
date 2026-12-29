@@ -22,7 +22,8 @@ import { DisclosureTitle } from '@/components/ui/disclosure'
 import { passed, day } from '../lib/model.mjs'
 import { readingCopy, matchesReading } from '../lib/curriculum.mjs'
 import { studyCase } from '../lib/studies.mjs'
-import { useStudyPlan, reviewTime } from './Queue'
+import { useStudyPlan } from './Queue'
+import { useStudyClock } from './shared'
 import { availablePrerequisite } from '../lib/schedule.mjs'
 import { Bar, Status } from './shared'
 
@@ -90,6 +91,7 @@ function NextPage({ node, read, label }) {
 // A curriculum or chapter can lead straight to practice. The shared queue
 // orders due reviews first and never recommends a locked objective.
 function ChapterStart({ graph, section, read }) {
+  const { reviewTime } = useStudyClock()
   const chapter = useMemo(() => ({ leaves: section.leaves.map(id => graph.index.get(id)) }), [graph, section])
   const { next, upcoming, blocked } = useStudyPlan(chapter)
   if (next) {
@@ -104,6 +106,7 @@ function ChapterStart({ graph, section, read }) {
 }
 
 function ContinueReading({ graph, read, go }) {
+  const { reviewTime } = useStudyClock()
   const { next, ready, upcoming } = useStudyPlan(graph)
   const planned = <Pressable className="iq-link iq-queue-link" onClick={() => go(5)}>
     <Clock />
@@ -318,6 +321,7 @@ function Connections({ graph, node, read }) {
 }
 
 function NextChallenge({ node, show }) {
+  const { reviewTime } = useStudyClock()
   const first = node.attempts.find(a => a.review !== 'reject' && passed(a))
   if (!first || node.level !== 3) return null
   return <div className="iq-transfer">
@@ -335,6 +339,7 @@ function NextChallenge({ node, show }) {
 }
 
 export function Reader({ graph, node, read, go, user, show, historical, visible, reset }) {
+  const { reviewTime } = useStudyClock()
   const [filter, setFilter] = useState('')
   const [limit, setLimit] = useState(6)
   const field = graph.index.get(node.path[0])

@@ -7,7 +7,8 @@ import Link from "next/link";
 import { useQuery, useMutation } from "@/lib/report-hooks";
 import { api } from "@/convex/_generated/api";
 import { useConvexUser } from "@/hooks/useConvexUser";
-import { todayString, formatDateLabel } from "@/lib/utils";
+import { formatDateLabel } from "@/lib/utils";
+import { useToday } from "@/hooks/useReportCalendar";
 import { scoreEntry, trackerColor, hasTrackerData, trackerIssue } from "@/lib/trackers";
 import { Button, Pressable } from "@/components/ui/button";
 import { Form, Picker } from "@/components/ui/fields";
@@ -22,11 +23,13 @@ import { ArrowUpRight, Check, ChevronRight, LayoutGrid } from "@/components/icon
 
 export default function LogTodayPage() {
   const { convexUserId: userId } = useConvexUser();
-  const today = todayString();
-  const due = useQuery(api.trackers.getDueToday, userId ? { userId, date: today } : "skip");
   const log = useMutation(api.trackers.logEntry);
   const [chosen, pick] = useState("");
   const [drafts, keep] = useState<Record<string, CheckInDraft | undefined>>({});
+  const today = useToday();
+  const [started, pin] = useState(today);
+  const date = Object.values(drafts).some(Boolean) ? started : today;
+  const due = useQuery(api.trackers.getDueToday, userId ? { userId, date } : "skip");
   const [saving, wait] = useState(false);
   const [failure, report] = useState("");
   if (!userId || !due) return <Skeleton className="w-full h-80" />;
@@ -105,7 +108,7 @@ export default function LogTodayPage() {
               await log({
                 userId,
                 trackerId: current._id,
-                date: today,
+                date,
                 values: edits,
                 expected: draft.base,
                 merge: true,
@@ -130,7 +133,7 @@ export default function LogTodayPage() {
             <div className="flex-1">
               <h2 aria-live="polite">{current.name}</h2>
               <p className="text-sm text-muted-foreground mt-1">
-                {current.cadence === "weekly" ? "This week" : "Today"}
+                {date !== today ? formatDateLabel(date) : current.cadence === "weekly" ? "This week" : "Today"}
                 {saved ? " · Saved" : edits ? " · Unsaved changes" : ""}
               </p>
             </div>
@@ -141,7 +144,7 @@ export default function LogTodayPage() {
               </div>
             )}
           </header>
-          {current.cadence === "weekly" && current.done && current.date !== today && (
+          {current.cadence === "weekly" && current.done && current.date !== date && (
             <p className="mb-4 text-sm text-muted-foreground">
               You’re editing the entry from {formatDateLabel(current.date)}.
             </p>
@@ -153,6 +156,7 @@ export default function LogTodayPage() {
               accent={trackerColor(current.color)}
               onChange={(k, v) => {
                 report("");
+                pin(date);
                 pick(current._id);
                 keep((map) => ({ ...map, [current._id]: changeAnswer(map[current._id], current, k, v) }));
               }}

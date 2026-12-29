@@ -6,6 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { isDay } from "@/lib/progress";
 import { Segments } from "@/components/ui/segments";
 import { ArrowUpRight, Check } from "@/components/icons";
+import { useToday } from "@/hooks/useReportCalendar";
 import { useRef, useState, Suspense } from "react";
 import { customResponses } from "@/lib/reflection";
 import { useQuery } from "@/lib/report-hooks";
@@ -59,6 +60,7 @@ type PersonMet = { id: string; name: string; goalRelated: boolean | null; notes:
 type Problem = { id: string; title: string; solutions: string };
 
 function DailyReportView({ userId, date }: { userId: Id<"users">; date: string }) {
+  const today = useToday();
   const report = useQuery(api.reports.getDailyReport, { userId, date });
 
   if (report === undefined) {
@@ -72,7 +74,6 @@ function DailyReportView({ userId, date }: { userId: Id<"users">; date: string }
   }
 
   if (!report) {
-    const today = format(new Date(), "yyyy-MM-dd");
     const canCatchUp = date <= today;
 
     return (
@@ -610,7 +611,7 @@ function ReportPanel({
 
 function CalendarContent() {
   const { convexUserId, isLoading } = useConvexUser();
-  const todayStr = format(new Date(), "yyyy-MM-dd");
+  const todayStr = useToday();
   const search = useSearchParams();
   const day = search.get("date") ?? "";
   const [selectedDate, setSelectedDate] = useState(isDay(day) && day <= todayStr ? day : todayStr);

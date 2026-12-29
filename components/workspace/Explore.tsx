@@ -46,7 +46,7 @@ export function Explore() {
         <Workspace
           name="Alex"
           storage="demo"
-          date="Friday, October 16"
+          date="2026-10-16"
           items={items}
           streak={12}
           credit={762}

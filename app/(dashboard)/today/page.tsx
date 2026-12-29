@@ -8,7 +8,8 @@ import { api } from "@/convex/_generated/api";
 import { useConvexUser } from "@/hooks/useConvexUser";
 import { format, subDays } from "date-fns";
 import { Skeleton } from "@/components/ui/skeleton";
-import { cn, todayString } from "@/lib/utils";
+import { cn } from "@/lib/utils";
+import { useToday } from "@/hooks/useReportCalendar";
 import { BentoCard } from "@/components/bento/BentoCard";
 import { Workspace, type Item } from "@/components/workspace/Workspace";
 import { useProgress } from "@/hooks/useProgress";
@@ -21,7 +22,7 @@ import Link from "next/link";
 export default function TodayPage() {
   const { convexUserId, convexUser, account } = useConvexUser();
   const firstName = convexUser?.name?.split(" ")[0] ?? "";
-  const today = todayString();
+  const today = useToday();
 
   const overview = useQuery(api.trackers.getOverview, convexUserId ? { userId: convexUserId } : "skip");
   const day = new Date(today + "T12:00:00");
@@ -167,9 +168,7 @@ export default function TodayPage() {
       name={firstName}
       storage={convexUserId}
       items={items}
-      date={new Intl.DateTimeFormat("en-US", { weekday: "long", month: "long", day: "numeric" }).format(
-        new Date(),
-      )}
+      date={today}
       credit={overview?.hasScored ? overview.credit : null}
       reportDone={reportDone}
       progress={progress}

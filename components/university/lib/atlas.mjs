@@ -83,8 +83,9 @@ function attemptLevel(a, n) {
 function color(opt, group, level) {
   return opt.tint === 'Mastery' ? colors[level] : opt.tint === 'Monochrome' ? '#c7c7ca' : group
 }
-const nameForDay = (at) => (at ? new Date(at).toISOString().slice(0, 10) : '')
-export function atlas(graph, state, root, opt = defaults) {
+const utcDay = (at) => new Date(at).toISOString().slice(0, 10)
+export function atlas(graph, state, root, opt = defaults, dayAt = utcDay) {
+  const nameForDay = (at) => (at ? dayAt(at) : '')
   const { layout, hidden, status, depth, relation } = opt
   const lab = layout !== 'Clusters'
   const sources = root ? [root] : graph.fields.filter((f) => !hidden.includes(f.id))

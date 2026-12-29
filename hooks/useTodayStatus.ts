@@ -4,12 +4,12 @@ import { useQuery } from "@/lib/report-hooks";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { hasReflection } from "@/lib/progress";
-import { todayString } from "@/lib/utils";
+import { useToday } from "@/hooks/useReportCalendar";
 
 const AFFIRMATION_GOAL = 5;
 
 export function useTodayStatus(userId: Id<"users"> | null) {
-  const todayStr = todayString();
+  const todayStr = useToday();
 
   const session = useQuery(
     api.affirmations.getTodaySession,

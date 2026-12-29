@@ -28,7 +28,7 @@ import {
 import { useReportDraft, clearDraft, SavedAnswers } from "./ReportDraft";
 import { Choice } from "./Choice";
 import { ReportContext } from "./ReportContext";
-import { currentWeekStartString } from "@/lib/utils";
+import { useReportCalendar } from "@/hooks/useReportCalendar";
 
 type PersonMet = {
   id: string;
@@ -232,7 +232,8 @@ function Editor({
   draftBullets,
   reload,
 }: Props & { reload: () => void }) {
-  const past = weekStart < currentWeekStartString();
+  const { week } = useReportCalendar();
+  const past = weekStart < week;
   const draftKey = "weeklyreport-draft-" + userId + "-" + weekStart;
   const [saving, setSaving] = useState(false);
   const [revision, setRevision] = useState(submittedAt);

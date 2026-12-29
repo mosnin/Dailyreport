@@ -4,7 +4,7 @@ import { currentAccount, hostedRecords } from "@/lib/auth-server";
 import { activityHistory } from "@/lib/private/operations";
 import { learningRequest } from "@/lib/applied";
 import { learningProgress } from "@/lib/learning-progress";
-import { dayInZone, readHistory, type History } from "@/lib/progress";
+import { dayInZone, reportZone, readHistory, type History } from "@/lib/progress";
 
 export const maxDuration = 45;
 const respond = (body: History | null, status = 200) =>
@@ -29,16 +29,7 @@ export async function GET(request: Request) {
   const account = await currentAccount();
   if (!account || request.headers.get("x-reports-account") !== account.authId) return respond(null, 401);
   const now = Date.now();
-  let zone = "UTC";
-  for (const candidate of [request.headers.get("x-reports-zone"), account.user.timezone]) {
-    if (!candidate || typeof candidate !== "string" || candidate.length > 80) continue;
-    try {
-      zone = new Intl.DateTimeFormat("en-US", { timeZone: candidate }).resolvedOptions().timeZone;
-      break;
-    } catch {
-      /* Retired zone. Try the next fallback. */
-    }
-  }
+  const zone = reportZone(account.user.timezone, request.headers.get("x-reports-zone"));
   const today = dayInZone(now, zone);
   const userId = account.user._id;
   try {

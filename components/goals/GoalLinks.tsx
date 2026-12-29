@@ -4,13 +4,14 @@ import Link from "next/link";
 import { Picker } from "@/components/ui/fields";
 import { ArrowUpRight, Target } from "@/components/icons";
 import { useQuery } from "@/lib/report-hooks";
-import { todayString } from "@/lib/utils";
+import { useToday } from "@/hooks/useReportCalendar";
 import { linkToGoal, type GoalOption } from "@/lib/practice";
 import type { Id } from "@/convex/_generated/dataModel";
 import { api } from "@/convex/_generated/api";
 
 export function useGoalLinks(userId?: Id<"users"> | null) {
-  return useQuery(api.goals.forLinks, userId ? { userId, day: todayString() } : "skip");
+  const day = useToday();
+  return useQuery(api.goals.forLinks, userId ? { userId, day } : "skip");
 }
 
 export function GoalPicker({

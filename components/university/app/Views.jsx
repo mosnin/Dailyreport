@@ -17,11 +17,12 @@ import {
   EyeOff,
   ArrowRight,
 } from '@/components/icons'
-import { Bar, Status, date, useLearningRequest, download } from './shared'
+import { Bar, Status, useStudyClock, useLearningRequest, download } from './shared'
 import { criteria, passed, score, telemetry, diagram } from '../lib/model.mjs'
 import { LineTrend, RadarComparison } from '@/components/charts/Charts'
 import { skills } from '../lib/skills.mjs'
 export function Attempt({ a, open = false }) {
+  const { date } = useStudyClock()
   return (
     <details className="attempt" open={open}>
       <DisclosureTitle>
@@ -54,6 +55,7 @@ export function Attempt({ a, open = false }) {
   )
 }
 export function Inspector({ graph, n, pick, user, show, go, read, historical, attempt, trace }) {
+  const { date } = useStudyClock()
   const copy = readingCopy(n, graph.index.get(n.path[0]), historical)
   return (
     <section className="inspector scroll">
@@ -147,8 +149,9 @@ export function Inspector({ graph, n, pick, user, show, go, read, historical, at
   )
 }
 export function Analytics({ state, root, roots, graph, pick, user, run, busy }) {
+  const { date, dayAt, zone } = useStudyClock()
   const api = useLearningRequest()
-  const data = telemetry(root?.attempts || state.attempts),
+  const data = telemetry(root?.attempts || state.attempts, dayAt),
     [sync, setSync] = useState(null)
   const within = (n) => !root || n.path.includes(root.id)
   const leaves = graph.leaves.filter(within)
@@ -200,7 +203,7 @@ export function Analytics({ state, root, roots, graph, pick, user, run, busy }) 
           ) : (
             <p>Save an attempt to see your weekly pass rate.</p>
           )}
-          <p>Weeks start on Monday in UTC. Excluded attempts don’t count.</p>
+          <p>Weeks start on Monday in {zone.replaceAll('_', ' ')}. Excluded attempts don’t count.</p>
         </article>
         <article>
           <h2>Assessment method</h2>
@@ -278,6 +281,7 @@ const changes = {
 }
 
 export function Ledger({ root, state, user, graph, pick }) {
+  const { date } = useStudyClock()
   const [filter, set] = useState('All')
   const list = (root?.attempts || state.attempts)
     .toReversed()
@@ -389,6 +393,7 @@ const tutorTasks = {
   make_cards: 'Make recall cards',
 }
 export function Agents({ user, show, run, refresh, busy, learningOrigin }) {
+  const { date } = useStudyClock()
   const api = useLearningRequest()
   const [token, setToken] = useState('')
   const [visible, reveal] = useState(false)

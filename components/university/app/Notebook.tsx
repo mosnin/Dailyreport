@@ -8,7 +8,7 @@ import { useMutation, useQuery } from "@/lib/report-hooks";
 import { Form, Input, Textarea } from "@/components/ui/fields";
 import { Pressable } from "@/components/ui/button";
 import { BookOpen, PenLine, Plus, X } from "@/components/icons";
-import { todayString } from "@/lib/utils";
+import { useToday } from "@/hooks/useReportCalendar";
 import {
   saveStudy,
   readStudy,
@@ -67,6 +67,7 @@ export function ReadingText({ text }: { text: string }) {
 type Entry = Doc<"educationLogs">;
 
 export function Notebook({ nodeId, title }: { nodeId: string; title: string }) {
+  const today = useToday();
   const { convexUserId } = useConvexUser();
   const log = useMutation(api.education.log);
   const revise = useMutation(api.education.reviseNote);
@@ -133,7 +134,7 @@ export function Notebook({ nodeId, title }: { nodeId: string; title: string }) {
     if (!whatLearned) return error("Write a note before saving.");
     if (!Number.isInteger(minutes) || minutes < 1 || minutes > 1440)
       return error("Enter between 1 and 1,440 minutes.");
-    const submitted = original ? values(fields) : reserveStudy(values(fields), todayString());
+    const submitted = original ? values(fields) : reserveStudy(values(fields), today);
     const key = draftKey(editing);
     if (!saveStudy(key, submitted)) status("Couldn’t save this draft. Keep this page open.");
     restore(submitted);
