@@ -20,6 +20,7 @@ export function TrackerCreator({
   mode = "create",
   trackerId,
   initial,
+  updatedAt,
   showTemplates = true,
   onSaved,
 }: {
@@ -27,6 +28,7 @@ export function TrackerCreator({
   mode?: "create" | "edit";
   trackerId?: Id<"trackers">;
   initial?: TrackerDraft;
+  updatedAt?: number;
   showTemplates?: boolean;
   onSaved?: (id?: string) => void;
 }) {
@@ -40,7 +42,9 @@ export function TrackerCreator({
   const [reply, setReply] = useState<string | null>(null);
   const [draft, setDraft] = useState<TrackerDraft | null>(initial ?? null);
 
+  const [baseline] = useState(updatedAt);
   const [manual, edit] = useState(false);
+  const stale = mode === "edit" && updatedAt !== baseline;
   const issue = draft ? validationIssue(draft, initial) : "";
   const preview = draft ? normalizeDraft(draft) : null;
 
@@ -74,7 +78,7 @@ export function TrackerCreator({
   }
 
   async function save() {
-    if (!draft || saving || loading || !preview) return;
+    if (!draft || saving || loading || !preview || stale) return;
     if (issue) {
       edit(true);
       toast.error(issue);
@@ -85,6 +89,7 @@ export function TrackerCreator({
       if (mode === "edit" && trackerId) {
         await update({
           trackerId,
+          expectedUpdatedAt: baseline,
           name: preview.name,
           color: preview.color,
           description: preview.description,
@@ -123,7 +128,7 @@ export function TrackerCreator({
         <div className="flex gap-2 items-center flex-wrap mb-4">
           <Pressable
             type="button"
-            className="q-layout"
+            className="q-layout min-h-11"
             disabled={loading}
             onClick={() => {
               setDraft(blankTracker());
@@ -150,7 +155,7 @@ export function TrackerCreator({
                   setDraft(t);
                   setReply(`Loaded ${t.name}. Review it or adjust the fields below.`);
                 }}
-                className="rounded-full border border-border px-3.5 py-1.5 text-xs font-medium hover:bg-white/5"
+                className="rounded-xl border border-border px-3.5 min-h-11 text-sm font-medium hover:bg-white/5"
               >
                 {t.name}
               </Pressable>
@@ -159,27 +164,36 @@ export function TrackerCreator({
         </div>
       )}
 
-      {/* AI input */}
-      <div className="flex gap-2">
-        <Input
-          value={message}
-          aria-label={draft ? "Ask AI to revise this tracker" : "Describe a tracker for AI"}
-          onChange={(e) => setMessage(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && send(message)}
-          placeholder={draft ? "Tell the AI what to change..." : "Describe what you want to track..."}
-          className="min-w-0 flex-1 rounded-xl border border-border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
-        />
-        <Pressable
-          onClick={() => send(message)}
-          disabled={loading || saving || !message.trim()}
-          className="rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50"
-        >
-          {loading ? "Thinking..." : draft ? "Ask AI" : "Build with AI"}
-        </Pressable>
-      </div>
-
+      <details className="rq-tracker-assistant">
+        <summary>Design with AI</summary>
+        <p className="text-sm text-muted-foreground my-3">
+          Only your instructions and this tracker design go to OpenAI.
+        </p>
+        <div className="flex gap-2">
+          <Input
+            value={message}
+            aria-label={draft ? "Ask AI to revise this tracker" : "Describe a tracker for AI"}
+            onChange={(e) => setMessage(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && send(message)}
+            placeholder={draft ? "Tell the AI what to change..." : "Describe what you want to track..."}
+            className="min-w-0 flex-1 min-h-11 rounded-xl border border-border bg-background px-3 py-2 text-base focus:outline-none focus:ring-2 focus:ring-ring"
+          />
+          <Pressable
+            onClick={() => send(message)}
+            disabled={loading || saving || !message.trim()}
+            className="rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50"
+          >
+            {loading ? "Thinking..." : draft ? "Ask AI" : "Build with AI"}
+          </Pressable>
+        </div>
+      </details>
       {reply && <p className="mt-3 text-sm text-foreground/90">{reply}</p>}
 
+      {stale && (
+        <p role="alert" className="rq-conflict mt-3">
+          This tracker changed elsewhere. Copy any changes you want to keep, then reopen the editor.
+        </p>
+      )}
       {draft && preview && (
         <motion.div
           initial={{ opacity: 0, y: 8 }}
@@ -194,7 +208,7 @@ export function TrackerCreator({
                 {draft.cadence} · {draft.fields.length} things to log
               </p>
             </div>
-            <Pressable type="button" className="q-link" onClick={() => edit(!manual)}>
+            <Pressable type="button" className="q-link min-h-11" onClick={() => edit(!manual)}>
               {manual ? "Summary" : "Edit fields"}
             </Pressable>
           </div>
@@ -247,7 +261,7 @@ export function TrackerCreator({
           <div className="flex gap-2 flex-wrap">
             <Pressable
               onClick={save}
-              disabled={saving || loading || !!issue}
+              disabled={stale || saving || loading || !!issue}
               className="rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50"
             >
               {saving ? "Saving..." : mode === "edit" ? "Save changes" : "Create tracker"}

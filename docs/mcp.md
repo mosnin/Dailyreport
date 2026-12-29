@@ -2,7 +2,7 @@
 
 ## Create a connection
 
-Open **Today → Agent connections** or **Settings → Agent connections**. Use a separate name for each assistant. All permissions start off. Select the smallest set you need, choose **Create token**, then **Test connection**. Copy the token to your client’s secret store before choosing **Done**. It is only shown once and expires after 90 days.
+Open [**Connections**](https://www.reports.quest/agents) or **Settings → Agent connections**. Use a separate name for each assistant. All permissions start off. Select the smallest set you need, choose **Create token**, then **Test connection**. Copy the token to your client’s secret store before choosing **Done**. It is only shown once and expires after 90 days.
 
 | Area | Read | Additional permissions |
 | --- | --- | --- |
@@ -11,7 +11,7 @@ Open **Today → Agent connections** or **Settings → Agent connections**. Use 
 | Study log | Skills, minutes, notes and self-ratings | Write adds a dated practice session. |
 | Applied IQ | Learning goals, preferences, curriculum, evidence, telemetry and signed history | Assess records observed evidence. Manage also adds and edits curriculum content and relationships. |
 
-Only the owner can change learning preferences or review evidence. Tokens created inside **Learn → Agents & CLI** continue to work solely with the curriculum server. Use a Reports token at the Reports endpoint.
+Only the owner can change learning preferences or review evidence. Tokens created inside **Applied IQ → Learning agents** continue to work solely with the curriculum server. Use a Reports token at the Reports endpoint.
 
 ## Streamable HTTP
 
@@ -56,4 +56,4 @@ Use ISO local dates. Ranges include both endpoints and can span up to 31 days. R
 
 ## Revoke access
 
-Select **Revoke → Confirm revoke** beside the connection. Reports deletes the grant immediately. It also requests removal of the matching curriculum grant. If Applied IQ is offline, remove that grant in **Learn → Agents & CLI** when available. If you lose a token, revoke it and create a replacement. A revoked or expired token cannot be recovered.
+Select **Revoke → Confirm revoke** beside the connection. Reports deletes the grant immediately. It also requests removal of the matching curriculum grant. If Applied IQ is offline, remove that grant in **Applied IQ → Learning agents** when available. If you lose a token, revoke it and create a replacement. A revoked or expired token cannot be recovered.

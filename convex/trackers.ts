@@ -1,3 +1,6 @@
+import { changedAnswers, type CheckIn } from "../lib/checkIn";
+import { validationIssue } from "../lib/trackerDesign";
+import { revision } from "../lib/practice";
 import { FIELD } from "../lib/trackerFields";
 import { isDay } from "../lib/progress";
 import { goalPeriods } from "../lib/periods";
@@ -112,6 +115,8 @@ export const create = mutation({
   },
   handler: async (ctx, args) => {
     await requireOwner(ctx, args.userId);
+    const issue = validationIssue(args);
+    if (issue) throw Error(issue);
     const existing = await ctx.db
       .query("trackers")
       .withIndex("by_user", (q) => q.eq("userId", args.userId))
@@ -140,23 +145,31 @@ export const update = mutation({
     cadence: v.optional(v.union(v.literal("daily"), v.literal("weekly"))),
     fields: v.optional(v.array(FIELD)),
     archived: v.optional(v.boolean()),
+    expectedUpdatedAt: v.optional(v.number()),
   },
   handler: async (ctx, args) => {
     const tracker = await ctx.db.get(args.trackerId);
-    if (!tracker) return;
+    if (!tracker) throw Error("Tracker unavailable.");
     await requireOwner(ctx, tracker.userId);
-    const { trackerId, ...patch } = args;
+    const { trackerId, expectedUpdatedAt, ...patch } = args;
+    const updatedAt = revision(tracker.updatedAt, expectedUpdatedAt);
+    if (patch.fields || patch.name !== undefined) {
+      const issue = validationIssue({ ...tracker, ...patch }, tracker);
+      if (issue) throw Error(issue);
+    }
     const clean = Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined));
-    await ctx.db.patch(trackerId, { ...clean, updatedAt: Date.now() });
+    await ctx.db.patch(trackerId, { ...clean, updatedAt });
   },
 });
 
 export const remove = mutation({
-  args: { trackerId: v.id("trackers") },
+  args: { trackerId: v.id("trackers"), expectedUpdatedAt: v.number() },
   handler: async (ctx, args) => {
     const tracker = await ctx.db.get(args.trackerId);
     if (!tracker) return;
     await requireOwner(ctx, tracker.userId);
+    revision(tracker.updatedAt, args.expectedUpdatedAt);
+    if (!tracker.archived) throw Error("Archive the tracker before deleting it.");
     const entries = await ctx.db
       .query("trackerEntries")
       .withIndex("by_tracker_date", (q) => q.eq("trackerId", args.trackerId))
@@ -194,6 +207,7 @@ export async function saveTrackerEntry(
     values: Record<string, unknown>;
     merge?: boolean;
     period?: boolean;
+    expected?: CheckIn;
   },
 ) {
   if (!isDay(args.date) || tracker.archived) throw Error("Choose an active tracker and date.");
@@ -205,6 +219,23 @@ export async function saveTrackerEntry(
   )
     throw Error("Use the specified tracker fields.");
   const existing = await periodEntry(ctx, tracker, args.date, args.period);
+  if (args.expected) {
+    const live = {
+      date: existing?.date ?? args.date,
+      trackerUpdatedAt: tracker.updatedAt,
+      values: existing?.values ?? {},
+    };
+    const base = args.expected.values;
+    if (
+      !args.merge ||
+      !base ||
+      typeof base !== "object" ||
+      Array.isArray(base) ||
+      Object.keys(args.values).some((k) => !Object.hasOwn(base, k)) ||
+      changedAnswers(args.expected, live, args.values).length
+    )
+      throw Error("Tracker entry changed. Review the saved values.");
+  }
   const values = args.merge ? { ...existing?.values, ...args.values } : args.values;
   if (!tracker.fields.some((f) => hasTrackerData({ value: values[f.key] })))
     throw Error("Enter at least one value.");
@@ -236,6 +267,13 @@ export const logEntry = mutation({
     values: v.any(),
     merge: v.optional(v.boolean()),
     period: v.optional(v.boolean()),
+    expected: v.optional(
+      v.object({
+        date: v.string(),
+        trackerUpdatedAt: v.number(),
+        values: v.any(),
+      }),
+    ),
   },
   handler: async (ctx, args) => {
     await requireOwner(ctx, args.userId);
@@ -365,9 +403,7 @@ export const getTodayChecklist = query({
         .withIndex("by_tracker_date", (q) => q.eq("trackerId", t._id))
         .collect();
       const start = t.cadence === "weekly" ? goalPeriods(args.date).weekly : args.date;
-      const entry = entries.findLast(
-        (e) => e.date >= start && e.date <= args.date && hasTrackerData(e.values),
-      );
+      const entry = entries.findLast((e) => e.date >= start && e.date <= args.date && hasTrackerData(e.values));
       items.push({
         _id: t._id,
         name: t.name,
@@ -407,6 +443,7 @@ export const getDueToday = query({
         cadence: t.cadence,
         fields: t.fields,
         date: entry?.date ?? args.date,
+        trackerUpdatedAt: t.updatedAt,
         values: entry?.values ?? {},
         score: entry?.scored === false ? null : (entry?.score ?? null),
         done: hasTrackerData(entry?.values),

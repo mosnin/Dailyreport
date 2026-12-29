@@ -5,6 +5,7 @@ import { convexTest } from "convex-test";
 import { accountFactory } from "./identity";
 import { api, internal } from "../convex/_generated/api";
 import schema from "../convex/schema";
+import { changeAnswer, changedAnswers, reconcile } from "../lib/checkIn";
 const modules = import.meta.glob("../convex/**/*.*s");
 const fixture = async () => {
   const store = convexTest(schema, modules);
@@ -87,6 +88,68 @@ describe("Daily Report transactions", () => {
     expect((await owner.query(api.reports.getWeeklyReport, week)).responses.notes).toBe("Two");
     expect(await owner.query(api.reports.getDailyReport, { userId, date })).toBeNull();
   });
+  it("keeps archived tracker history and requires a current version before permanent removal", async () => {
+    const { owner, userId, other } = await fixture();
+    const field = { key: "minutes", label: "Minutes", type: "duration", target: 30, weight: 1, direction:"higher" };
+    const trackerId = await owner.mutation(api.trackers.create, {
+      userId, name:"Reading", cadence:"daily", color:"sky", fields:[field],
+    });
+    const get = () => owner.query(api.trackers.get, { trackerId });
+    const original = await get();
+    const args = { trackerId, expectedUpdatedAt: original.updatedAt };
+    const entry = { userId, trackerId, date, values:{ minutes:15 } };
+    await owner.mutation(api.trackers.logEntry,entry);
+    await expect(owner.mutation(api.trackers.remove,args)).rejects.toThrow(/Archive/);
+    await expect(other.mutation(api.trackers.update,{...args,archived:true})).rejects.toThrow();
+    await expect(owner.mutation(api.trackers.update,{...args,fields:[{...field,type:"number"}]})).rejects.toThrow(/types/);
+    await owner.mutation(api.trackers.update,{...args, archived:true});
+    const archived = await get();
+    expect(archived.archived).toBe(true);
+    expect(await owner.query(api.trackers.list,{userId})).toEqual([]);
+    expect(await owner.query(api.trackers.getTodayChecklist,{userId,date})).toEqual([]);
+    await expect(owner.mutation(api.trackers.logEntry,entry)).rejects.toThrow();
+    await expect(owner.mutation(api.trackers.update,{...args,name:"Old edit"})).rejects.toThrow(/changed/);
+    await expect(owner.mutation(api.trackers.remove,args)).rejects.toThrow(/changed/);
+    await owner.mutation(api.trackers.update,{trackerId,expectedUpdatedAt:archived.updatedAt,archived:false});
+    expect((await owner.query(api.trackers.list,{userId}))[0]._id).toBe(trackerId);
+    expect((await owner.query(api.trackers.getEntry,{trackerId,date})).score).toBe(50);
+  });
+
+  it("merges separate check-in answers but never overwrites a conflicting edit without review", async () => {
+    const { owner, userId } = await fixture();
+    const create = { userId, name:"Reading", color:"sky", cadence:"weekly", fields:[
+      { key:"minutes", label:"Minutes", type:"duration", target:30, weight:1, direction:"higher" },
+      { key:"notes", label:"Notes", type:"text", weight:0 },
+    ] };
+    await expect(owner.mutation(api.trackers.create,{...create, fields:[]})).rejects.toThrow(/at least one/);
+    const trackerId = await owner.mutation(api.trackers.create, create);
+    const latest = async () => (await owner.query(api.trackers.getDueToday, {userId,date}))[0];
+    const input = { userId, trackerId, date, period:true, merge:true };
+    const save = ({ base, edits }) => owner.mutation(api.trackers.logEntry, {...input, values:edits, expected:base});
+    const empty = await latest();
+    const note = changeAnswer(undefined, empty, "notes", "Practice");
+    const minutes = changeAnswer(undefined, empty, "minutes", 0);
+    expect(minutes.base).toEqual({ date, trackerUpdatedAt:empty.trackerUpdatedAt, values:{ minutes:null } });
+    await save(note);
+    await save(minutes);
+    const first = await latest();
+    expect(first.values).toEqual({ minutes:0, notes:"Practice" });
+    const local = changeAnswer(changeAnswer(undefined,first,"minutes",60),first,"notes","Updated");
+    const other = changeAnswer(undefined,first,"minutes",20);
+    await save(other);
+    await save(other); // a retry with the same value is safe
+    await expect(save(local)).rejects.toThrow(/changed/);
+    const changed = await latest();
+    expect(changed.values).toEqual({minutes:20, notes:"Practice"});
+    expect(changedAnswers(local.base, changed, local.edits)).toEqual(["minutes"]);
+    await save(reconcile(local,changed,false));
+    const reviewed = await latest();
+    expect(reviewed.values).toEqual({minutes:20, notes:"Updated"});
+    await save(reconcile(local,reviewed,true));
+    expect((await latest()).values).toEqual({minutes:60, notes:"Updated"});
+    await expect(save({...local,base:{...local.base,date:"2026-09-14"}})).rejects.toThrow(/changed/);
+  });
+
   it("logs a tracker, changes the score and reopens the same entry", async () => {
     const { owner, userId, other } = await fixture();
     const trackerId = await owner.mutation(api.trackers.create, {

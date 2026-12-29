@@ -305,7 +305,7 @@
 .rq-entry summary { list-style:revert; color:#b9b9b7; }
 .rq-find { display:flex; align-items:center; gap:9px; color:var(--muted-foreground); min-width:0; border-radius:8px; font-size:13px; background:#0c0c0c; border:1px solid #2c2c2a; padding:8px 12px; }
 .rq-find:focus-within { outline:1px solid #858781; }
-.rq-find input { width:100%; min-width:0; background:none; color:#eee; }
+.rq-find input { width:100%; min-height:26px; min-width:0; background:none; color:#eee; }
 .rq-shell .rq-page .rq-find input:focus-visible { outline:none; }
 .rq-study { min-width:0; }
 .rq-study-entry, .rq-subject { padding:18px 0; border-top:1px solid #242424; overflow-wrap:anywhere; }
@@ -799,3 +799,21 @@
 .rq-settings-index a { color:var(--ivory); font-size:14px; min-height:44px; display:inline-flex; align-items:center; }
 .rq-settings-index a:hover { text-decoration:underline; text-underline-offset:4px; }
 .q-settings .passwordSettings summary { display:flex; align-items:center; }
+
+.rq-archive, .rq-tracker-assistant {
+  font-size:14px;
+  margin-top:16px;
+  border-top:1px solid var(--line, #292929);
+  padding:6px 0 0;
+}
+.rq-archive summary, .rq-tracker-assistant summary { min-height:44px; font-weight:530; color:var(--ivory); }
+.rq-archived-link { display:flex; justify-content:flex-start; align-items:center; gap:10px; padding:12px 4px; border-top:1px solid #222; }
+.rq-archived-link > span:nth-last-child(2) { flex:1; overflow-wrap:anywhere; }
+.rq-archived-link:hover { text-decoration:underline; text-underline-offset:4px; }
+#tracker-creator[hidden] { display:none; }
+
+.rq-check-review { margin-top:20px; padding:16px; border:1px solid #393b33; border-radius:12px; font-size:14px; background:#12130f; }
+.rq-check-review h3 { font-weight:560; }
+.rq-check-review p, .rq-check-review dt { color:var(--muted-foreground); }
+.rq-check-review dl { display:grid; gap:12px; margin:14px 0 18px; border-block:1px solid var(--border); padding-block:12px; }
+.rq-check-review dd { white-space:pre-wrap; overflow-wrap:anywhere; }

@@ -1,5 +1,7 @@
 "use client";
 
+import { changedAnswers, changeAnswer, type CheckInDraft } from "@/lib/checkIn";
+import { CheckInReview } from "@/components/trackers/CheckInReview";
 import { useState } from "react";
 import Link from "next/link";
 import { useQuery, useMutation } from "@/lib/report-hooks";
@@ -24,7 +26,7 @@ export default function LogTodayPage() {
   const due = useQuery(api.trackers.getDueToday, userId ? { userId, date: today } : "skip");
   const log = useMutation(api.trackers.logEntry);
   const [chosen, pick] = useState("");
-  const [drafts, keep] = useState<Record<string, Record<string, unknown>>>({});
+  const [drafts, keep] = useState<Record<string, CheckInDraft | undefined>>({});
   const [saving, wait] = useState(false);
   const [failure, report] = useState("");
   if (!userId || !due) return <Skeleton className="w-full h-80" />;
@@ -44,7 +46,9 @@ export default function LogTodayPage() {
       </div>
     );
   const current = due.find((t) => t._id === chosen) ?? due.find((t) => !t.done) ?? due[0];
-  const edits = drafts[current._id];
+  const draft = drafts[current._id];
+  const edits = draft?.edits;
+  const changed = draft ? changedAnswers(draft.base, current, draft.edits) : [];
   const values = { ...current.values, ...edits };
   const issue = trackerIssue(current.fields, values);
   const live = scoreEntry(current.fields, values);
@@ -93,7 +97,8 @@ export default function LogTodayPage() {
           key={current._id}
           onSubmit={async (e) => {
             e.preventDefault();
-            if (saving || issue || saved || !edits || !hasTrackerData(values)) return;
+            if (saving || issue || saved || !draft || !edits || changed.length || !hasTrackerData(values))
+              return;
             wait(true);
             report("");
             try {
@@ -102,6 +107,7 @@ export default function LogTodayPage() {
                 trackerId: current._id,
                 date: today,
                 values: edits,
+                expected: draft.base,
                 merge: true,
                 period: true,
               });
@@ -147,11 +153,24 @@ export default function LogTodayPage() {
               accent={trackerColor(current.color)}
               onChange={(k, v) => {
                 report("");
-                keep((map) => ({ ...map, [current._id]: { ...map[current._id], [k]: v } }));
+                pick(current._id);
+                keep((map) => ({ ...map, [current._id]: changeAnswer(map[current._id], current, k, v) }));
               }}
             />
           </fieldset>
-          {(issue || failure) && (
+          {draft && changed.length > 0 && !saving && (
+            <CheckInReview
+              draft={draft}
+              changed={changed}
+              fields={current.fields}
+              live={current}
+              onResolve={(result) => {
+                report("");
+                keep((map) => ({ ...map, [current._id]: result }));
+              }}
+            />
+          )}
+          {!changed.length && (issue || failure) && (
             <p className="my-4 text-sm" role="alert">
               {issue || failure}
             </p>
@@ -192,7 +211,7 @@ export default function LogTodayPage() {
               <Button
                 className="ml-auto"
                 type="submit"
-                disabled={saving || !edits || !!issue || !hasTrackerData(values)}
+                disabled={saving || changed.length > 0 || !edits || !!issue || !hasTrackerData(values)}
               >
                 {saving ? "Saving…" : next ? "Save and next" : current.done ? "Update entry" : "Save entry"}
               </Button>

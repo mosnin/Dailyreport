@@ -39,6 +39,6 @@ export function learningItems(fields: FieldSummary[] | null | undefined, demo = 
       f.complete +
       " of " +
       f.total +
-      " objectives mastered.",
+      (f.total === 1 ? " objective mastered." : " objectives mastered."),
   }));
 }

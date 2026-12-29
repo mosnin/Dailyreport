@@ -67,7 +67,7 @@ const sections = [
   ['Curricula', Library],
   ['Mastery', ChartNoAxesCombined],
   ['Evidence', ShieldCheck],
-  ['Agents & CLI', Plug],
+  ['Learning agents', Plug],
   ['Study queue', Clock],
 ]
 const headings = {
@@ -677,6 +677,9 @@ export default function Workspace({ reports = false, preview = false }) {
         </div>
       </div>
       <main className="surface">
+        {indexOnly && !noData && (mode !== 2 || outline || !reading) ? (
+          <h1 className="sr-only">{mode === 2 && outline ? 'Diagram' : sourceName} · {menuTitle}</h1>
+        ) : null}
         <section
           ref={stageRef}
           tabIndex={-1}
@@ -918,7 +921,7 @@ export default function Workspace({ reports = false, preview = false }) {
               </Pressable>
               <Pressable className="line" onClick={() => go(4)}>
                 <Plug />
-                Agents & CLI
+                Learning agents
               </Pressable>
               <Pressable
                 className="line"

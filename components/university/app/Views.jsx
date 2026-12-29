@@ -1,4 +1,6 @@
 import { Input, Form, Picker } from "@/components/ui/fields";
+import { Confirm } from "@/components/ui/confirm";
+import { toast } from "@/components/ui/notifications";
 import { Pressable } from "@/components/ui/button";
 import { useEffect, useState, useRef } from 'react'
 import {
@@ -9,6 +11,8 @@ import {
   Check,
   Copy,
   ShieldCheck,
+  Eye,
+  EyeOff,
   ArrowRight,
 } from '@/components/icons'
 import { Bar, Status, date, useLearningRequest, download } from './shared'
@@ -62,10 +66,12 @@ export function Inspector({ graph, n, pick, user, show, go, read, historical, at
         ))}
       </div>
       <h2 tabIndex={-1}>{n.title}</h2>
-      <Status n={n} />
-      <Pressable className="primary iq-open-page" onClick={() => read(n)}>
-        Read page <ArrowUpRight />
-      </Pressable>
+      <div className="iq-inspect-status">
+        <Status n={n} />
+        <Pressable className="primary iq-open-page" onClick={() => read(n)}>
+          Read page <ArrowUpRight />
+        </Pressable>
+      </div>
       {n.phaseResult && <h3>{n.phaseResult}</h3>}
       <p className="context">{n.context}</p>
       {attempt &&
@@ -361,7 +367,7 @@ function CopyText({ text, label }) {
           set(true)
           setTimeout(() => set(false), 1800)
         } catch {
-          window.prompt('Copy this value', text)
+          toast.error('Select the text to copy it manually.')
         }
       }}
     >
@@ -373,11 +379,12 @@ function CopyText({ text, label }) {
 export function Agents({ user, show, run, refresh, busy, reports }) {
   const api = useLearningRequest()
   const [token, setToken] = useState('')
+  const [visible, reveal] = useState(false)
   const url = reports ? 'https://applied-iq.vercel.app' : (typeof location === 'undefined' ? '' : location.origin)
   return (
     <div className="scroll agents">
       <article>
-        <h2>Connect over MCP</h2>
+        <h2>Connect an assistant</h2>
         {reports && (
           <>
             <p>
@@ -387,10 +394,32 @@ export function Agents({ user, show, run, refresh, busy, reports }) {
             <a className="primary" href="/agents">
               Open agent connections
             </a>
-            <h3>Curriculum only</h3>
-            <p>Use the server and keys below for Applied IQ alone.</p>
           </>
         )}
+      </article>
+      {user && !!user.keys.length && <article className="iq-keys">
+        <h2>Applied IQ keys</h2>
+        {user.keys.map(k => (
+          <div key={k.id} className="iq-key-row">
+            <div>
+              <strong>{k.label}</strong>
+              <p>{({read:"Read",assess:"Read and assess",manage:"Read, assess and edit"})[k.scope] || k.scope} · Expires {date(k.expires)}</p>
+            </div>
+            <Confirm title={'Revoke access for ' + k.label + '?'}
+              detail="This key will lose curriculum access immediately. Any connected Reports token keeps its other permissions."
+              action="Revoke key" disabled={busy} className="outline" onConfirm={async () => {
+                await api('/api/keys', { revoke: k.id })
+                setToken('')
+                toast.success('Curriculum access revoked.')
+                await run(refresh)
+              }}>Revoke</Confirm>
+          </div>
+        ))}
+      </article>}
+      <article>
+        <details>
+        <summary>Create a curriculum-only key</summary>
+        <p>Use this server for Applied IQ alone. These keys cannot read reports or tracker entries.</p>
         <p>
           Use Streamable HTTP with a bearer token. For desktop clients using stdio, run node
           cli.mjs mcp with EDUCATE_URL and EDUCATE_TOKEN in the client environment.
@@ -401,11 +430,12 @@ export function Agents({ user, show, run, refresh, busy, reports }) {
         <pre>Bearer &lt;your token&gt;</pre>
         {user ? (
           <>
-            <Form
+            {!token && <Form
               onSubmit={(e) => {
                 e.preventDefault()
                 const data = Object.fromEntries(new FormData(e.currentTarget))
                 run(async () => {
+                  reveal(false)
                   setToken((await api('/api/keys', data)).token)
                   await refresh()
                 })
@@ -426,42 +456,29 @@ export function Agents({ user, show, run, refresh, busy, reports }) {
               <Pressable type="submit" disabled={busy} className="primary">
                 Issue 90-day token
               </Pressable>
-            </Form>
+            </Form>}
             {token && (
               <>
-                <p>Save this token now. It is shown once.</p>
-                <pre>{token}</pre>
-                <CopyText text={token} label="Copy token" />
-                <Pressable className="outline" onClick={() => setToken('')}>
-                  Hide
-                </Pressable>
+                <p role="status">Copy this key before closing. You can’t view it again.</p>
+                {visible && <pre>{token}</pre>}
+                <div className="row iq-key-actions">
+                  <CopyText text={token} label="Copy token" />
+                  <Pressable className="outline" onClick={() => reveal(!visible)}>
+                    {visible ? <><EyeOff /> Hide token</> : <><Eye /> Reveal token</>}
+                  </Pressable>
+                  <Pressable className="primary" onClick={() => setToken('')}>Done</Pressable>
+                </div>
               </>
             )}
-            {user.keys.map((k) => (
-              <div key={k.id} className="row">
-                {k.label} · {k.scope} · expires {date(k.expires)}
-                <Pressable
-                  onClick={() =>
-                    run(async () => {
-                      await api('/api/keys', { revoke: k.id })
-                      setToken('')
-                      await refresh()
-                    })
-                  }
-                >
-                  Revoke
-                </Pressable>
-              </div>
-            ))}
           </>
         ) : (
           <Pressable className="primary" onClick={() => show('login')}>
             Sign in to issue a token
           </Pressable>
         )}
-      </article>
-      <article>
-        <h2>Command line</h2>
+        </details>
+        <details>
+        <summary>Command line</summary>
         <p>
           In the repository, install dependencies with npm ci. Set EDUCATE_TOKEN through your
           secret manager.
@@ -470,6 +487,7 @@ export function Agents({ user, show, run, refresh, busy, reports }) {
           export EDUCATE_URL=&quot;{url}&quot;{'\n'}node cli.mjs get_workspace{'\n'}node cli.mjs schema
           create_curriculum{'\n'}node cli.mjs create_curriculum field.json
         </pre>
+        </details>
       </article>
       <article>
         <h2>Agent skills</h2>
