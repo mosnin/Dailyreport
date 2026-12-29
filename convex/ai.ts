@@ -5,6 +5,9 @@ import { action, internalAction } from "./_generated/server";
 import { internal } from "./_generated/api";
 import { v } from "convex/values";
 import OpenAI from "openai";
+import { calendarEvents } from "../lib/composio";
+import { fromZonedTime } from "date-fns-tz";
+import { isDay, shiftDay } from "../lib/progress";
 import { problemSuggestions, readAnswer, type Answer } from "../lib/insight-answer";
 
 function getOpenAI() {
@@ -1215,29 +1218,15 @@ export const fetchCalendarEventsInternal = internalAction({
     const composioApiKey = process.env.COMPOSIO_API_KEY;
     if (!composioApiKey) return [];
 
-    const timeMin = `${date}T00:00:00Z`;
-    const timeMax = `${date}T23:59:59Z`;
-
+    const profile = await ctx.runQuery(internal.users.getUserForScheduler, { userId });
+    if (!profile?.externalId || !isDay(date)) return [];
     try {
-      const res = await fetch("https://backend.composio.dev/api/v1/actions/execute", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "x-api-key": composioApiKey },
-        body: JSON.stringify({
-          action: "GOOGLECALENDAR_LIST_EVENTS",
-          connectedAccountId: integration.composioConnectionId,
-          input: { calendarId: "primary", timeMin, timeMax, maxResults: 8, singleEvents: true, orderBy: "startTime" },
-        }),
-      });
-      if (!res.ok) return [];
-      const data = await res.json();
-      const items: Array<{ summary?: string; start?: { dateTime?: string; date?: string } }> =
-        data?.data?.items ?? data?.response_data?.items ?? data?.items ?? [];
-      return items.slice(0, 8).map((e) => ({
-        title: e.summary ?? "Untitled",
-        time: e.start?.dateTime
-          ? new Date(e.start.dateTime).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", hour12: true })
-          : "All day",
-      }));
+      const zone = profile.timezone;
+      const midnight = (d: string) => fromZonedTime(d + "T00:00:00", zone).toISOString();
+      return await calendarEvents(
+        composioApiKey, profile.externalId, integration.composioConnectionId,
+        midnight(date), midnight(shiftDay(date, 1)), zone,
+      );
     } catch {
       return [];
     }

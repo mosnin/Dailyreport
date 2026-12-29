@@ -1,10 +1,8 @@
 import { dayInZone, isDay, shiftDay } from "../lib/progress";
 import { percent, revision, dateField, titleField } from "../lib/practice";
 import { requireOwner, requireLinkedGoal } from "./ownership";
-import { mutation, query } from "./_generated/server";
+import { internalMutation, mutation, query } from "./_generated/server";
 import { v } from "convex/values";
-
-const SOURCE = v.union(v.literal("manual"), v.literal("clickup"), v.literal("trello"));
 
 export const list = query({
   args: { userId: v.id("users"), includeArchived: v.optional(v.boolean()) },
@@ -191,11 +189,12 @@ export const recentUpdates = query({
   },
 });
 
-// Upsert projects synced from ClickUp / Trello (called after the connector fetch)
-export const syncFromConnector = mutation({
+// Only persist provider records while the verified connection is still active.
+export const syncFromConnector = internalMutation({
   args: {
     userId: v.id("users"),
-    source: SOURCE,
+    source: v.union(v.literal("clickup"), v.literal("trello")),
+    connectionId: v.string(),
     projects: v.array(
       v.object({
         externalId: v.string(),
@@ -211,6 +210,13 @@ export const syncFromConnector = mutation({
   handler: async (ctx, args) => {
     await requireOwner(ctx, args.userId);
     const now = Date.now();
+    const active = await ctx.db
+      .query("integrations")
+      .withIndex("by_user_platform", (q) => q.eq("userId", args.userId).eq("platform", args.source))
+      .collect();
+    if (!active.some((row) => row.connected && row.composioConnectionId === args.connectionId)) {
+      throw Error("Connection expired.");
+    }
     let created = 0;
     let updated = 0;
     for (const p of args.projects.slice(0, 100)) {
@@ -222,11 +228,8 @@ export const syncFromConnector = mutation({
       if (existing) {
         await ctx.db.patch(existing._id, {
           title: p.title,
-          description: p.description ?? existing.description,
-          status: p.status ?? existing.status,
-          progress: typeof p.progress === "number" ? p.progress : existing.progress,
-          externalUrl: p.externalUrl ?? existing.externalUrl,
-          dueDate: p.dueDate ?? existing.dueDate,
+          // Status, progress, description and deadlines belong to the local plan.
+          externalUrl: p.externalUrl,
           lastSynced: now,
           updatedAt: revision(existing.updatedAt),
         });

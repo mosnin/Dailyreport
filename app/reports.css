@@ -783,3 +783,19 @@
 .rq-stories details[open] svg { transform:rotate(180deg); }
 .rq-stories .rq-label { display:block; color:var(--ivory); font-size:13px; font-weight:475; margin-bottom:4px; letter-spacing:0; }
 .rq-stories p { line-height:1.75; white-space:pre-line; color:#d7d7d7; font-size:16px; padding-bottom:22px; }
+
+/* Settings */
+.q-settings [id] { scroll-margin-top:85px; }
+.q-settings .report-surface :where(button:not([role=switch]),a,select,summary),.q-settings>.flex button { min-height:44px; }
+.q-settings .report-surface button:not([role=switch]),.q-settings .q-link { display:inline-flex; align-items:center; gap:6px; font-size:14px; font-weight:500; }
+.q-settings .q-link,.q-settings button.text-muted-foreground { color:#dfdfdf; }
+.q-settings [role=switch] { position:relative; }
+.q-settings [role=switch]:after { content:""; position:absolute; inset:-14px -6px; }
+.q-settings .rq-entry :is(input,textarea),.q-settings .passwordSettings input:not([type=hidden]),.q-settings select { font-size:16px; min-height:44px; }
+.q-settings select { color-scheme:dark; text-overflow:ellipsis; }
+.q-settings .q-switch button[aria-pressed] { padding:4px 14px; justify-content:center; }
+.q-settings .q-label { font-size:12px; color:#c1c1c1; }
+.rq-settings-index { display:flex; flex-wrap:wrap; gap:0 20px; border-block:1px solid #262626; padding-block:4px; }
+.rq-settings-index a { color:var(--ivory); font-size:14px; min-height:44px; display:inline-flex; align-items:center; }
+.rq-settings-index a:hover { text-decoration:underline; text-underline-offset:4px; }
+.q-settings .passwordSettings summary { display:flex; align-items:center; }

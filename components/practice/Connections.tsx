@@ -1,42 +1,53 @@
 "use client";
-import { useState } from "react";
-import { useQuery, useMutation } from "@/lib/report-hooks";
+import { useState, Suspense } from "react";
+import { useQuery, useRefreshReports } from "@/lib/report-hooks";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/notifications";
 import { Collapsible } from "@cloudflare/kumo/primitives/collapsible";
 import { ChevronDown } from "@/components/icons";
+import { openLink, toolNames, useIntegrationNotice } from "@/lib/tool-links";
+import { useSearchParams } from "next/navigation";
 
 const platforms = ["clickup", "trello"] as const;
 type Platform = (typeof platforms)[number];
-const names = { clickup: "ClickUp", trello: "Trello" };
-export function ProjectConnections({ userId }: { userId: Id<"users"> }) {
-  const [open, show] = useState(false);
+function ImportPanel({ userId }: { userId: Id<"users"> }) {
+  const search = useSearchParams();
+  const [open, show] = useState(() => platforms.some((p) => p === search.get("connection")));
   const [busy, wait] = useState("");
+  const [stale, expire] = useState<Partial<Record<Platform, boolean>>>({});
   const accounts = useQuery(api.integrations.getUserIntegrations, open ? { userId } : "skip");
-  const importProjects = useMutation(api.projects.syncFromConnector);
-  async function run(platform: Platform, connectionId?: string) {
+  useIntegrationNotice(accounts);
+  const refresh = useRefreshReports();
+  async function run(platform: Platform, linked: boolean) {
     if (busy) return;
     wait(platform);
-    const name = names[platform];
+    const name = toolNames[platform];
     try {
-      if (!connectionId) {
-        const res = await fetch("/api/integrations/connect?platform=" + platform.toUpperCase());
-        const { redirectUrl } = await res.json();
-        if (!res.ok || !redirectUrl || new URL(redirectUrl).protocol !== "https:") throw Error();
-        window.location.assign(redirectUrl);
-      } else {
-        const res = await fetch("/api/integrations/sync", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ platform, connectionId }),
-        });
-        const data = await res.json();
-        if (!res.ok || !Array.isArray(data.projects)) throw Error();
-        const result = await importProjects({ userId, source: platform, projects: data.projects });
-        toast.success(name + " · " + result.created + " added, " + result.updated + " updated.");
+      if (!linked) {
+        await openLink(platform, "projects");
+        return;
       }
+      const response = await fetch("/api/integrations/sync", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ platform }),
+      });
+      if (response.status === 403) {
+        expire((prev) => ({ ...prev, [platform]: true }));
+        toast.error("Reconnect " + name + " to import projects.");
+        return;
+      }
+      const result = await response.json();
+      if (!response.ok || !Number.isInteger(result?.created) || !Number.isInteger(result?.updated))
+        throw Error();
+      if (!result.created && !result.updated) {
+        toast("No open projects found in " + name + ".");
+        return;
+      }
+      refresh();
+      toast.success(name + " · " + result.created + " added, " + result.updated + " updated.");
     } catch {
       toast.error("Couldn’t reach " + name + ". Try again later.");
     } finally {
@@ -46,28 +57,38 @@ export function ProjectConnections({ userId }: { userId: Id<"users"> }) {
   return (
     <Collapsible.Root open={open} onOpenChange={show} className="rq-plan-import">
       <Collapsible.Trigger className="rq-text-link min-h-11">
-        Import from ClickUp or Trello
-        <ChevronDown />
+        Import from ClickUp or Trello <ChevronDown />
       </Collapsible.Trigger>
       <Collapsible.Panel>
+        <p className="text-sm text-muted-foreground mt-2 mb-1">
+          Import up to 100 boards or spaces. Sync updates names and links, keeping your deadlines, notes and
+          progress.
+        </p>
         {platforms.map((platform) => {
-          const account = accounts?.find((a) => a.platform === platform && a.connected);
-          const action = account ? "Sync" : "Connect";
+          const linked = !stale[platform] && !!accounts?.some((a) => a.platform === platform && a.connected);
+          const label = linked ? "Sync" : stale[platform] ? "Reconnect" : "Connect";
           return (
             <div key={platform} className="flex justify-between items-center py-2">
-              {names[platform]}
+              {toolNames[platform]}
               <Button
-                aria-label={action + " " + names[platform]}
+                aria-label={label + " " + toolNames[platform]}
                 variant="secondary"
                 disabled={!!busy || !accounts}
-                onClick={() => run(platform, account?.composioConnectionId)}
+                onClick={() => run(platform, linked)}
               >
-                {busy === platform ? "Working…" : action}
+                {busy === platform ? "Working…" : label}
               </Button>
             </div>
           );
         })}
       </Collapsible.Panel>
     </Collapsible.Root>
+  );
+}
+export function ProjectConnections(props: { userId: Id<"users"> }) {
+  return (
+    <Suspense fallback={null}>
+      <ImportPanel {...props} />
+    </Suspense>
   );
 }

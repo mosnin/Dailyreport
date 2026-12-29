@@ -1,6 +1,7 @@
 import { findRecords, type Matches } from "../find";
 import { createHash } from "node:crypto";
-import { getFunctionName, type FunctionReference } from "convex/server";
+import { getFunctionName, type FunctionReference, type FunctionArgs, type FunctionReturnType } from "convex/server";
+import type { api } from "../../convex/_generated/api";
 import { after } from "next/server";
 import { readHistory, type ActivityPage } from "../progress";
 import { allowed, modules } from "./functions";
@@ -192,6 +193,17 @@ export function write(
 
 // These operations are used by authenticated server endpoints only. They
 // never appear on the general-purpose list exposed to the browser.
+type ToolAction = typeof api.integrations;
+
+export async function providerAction<K extends "begin" | "complete" | "projects">(
+  subject: string,
+  action: K,
+  args: FunctionArgs<ToolAction[K]>,
+) {
+  const name = "integrations:" + action;
+  return (await run(subject, { name, args }, "action", true)) as FunctionReturnType<ToolAction[K]>;
+}
+
 export async function connection<T>(
   subject: string,
   action: "issue" | "revoke",

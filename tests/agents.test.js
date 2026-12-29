@@ -257,9 +257,9 @@ describe("Linked account operations", () => {
     await expect(other.mutation(api.rituals.remove, { ritualId })).rejects.toThrow();
     await expect(other.query(api.rituals.list, { userId })).rejects.toThrow();
     expect((await owner.query(api.rituals.getLog, { userId, date })).completedIds).toEqual([ritualId]);
-    const link = { userId, platform: "notion", composioConnectionId: "test" };
-    await owner.mutation(api.integrations.saveIntegration, link);
-    await expect(other.mutation(api.integrations.saveIntegration, link)).rejects.toThrow();
+    const link = { userId, platform: "trello", from: "settings" };
+    await expect(other.action(api.integrations.begin, link)).rejects.toThrow();
+    await expect(other.mutation(api.integrations.removeIntegration, {userId,platform:"trello"})).rejects.toThrow();
     await expect(other.query(api.integrations.getUserIntegrations, { userId })).rejects.toThrow();
     await expect(store.query(api.externalTasks.getTasksByUser, { userId })).rejects.toThrow();
     await expect(other.mutation(api.externalTasks.syncTasks, { userId, tasks: [] })).rejects.toThrow();
@@ -294,5 +294,93 @@ describe("Linked account operations", () => {
     expect(await plan()).toBe("free");
     expect(await send("checkout.completed", { reportsUserId: userId })).toBe(200);
     expect(await plan()).toBe("pro");
+  });
+});
+
+describe("Provider connections", () => {
+  it("binds a single pending attempt to its owner, toolkit and active provider account", async () => {
+    const {owner, other, userId, peerId}=await fixture();
+    const person=await owner.query(api.users.current,{});
+    const ownerId=person.clerkId??person.authId;
+    const platform="trello";
+    const from="projects";
+    const params={userId,platform,from};
+    const connectionId="ca_123";
+    let callback;
+    let status="INITIATED";
+    let actualOwner=ownerId;
+    let toolkit=platform;
+    let proxyCalls=0;
+    let result={status:200,data:[{id:"abc",name:"Design",url:"https://trello.com/b/abc"}]};
+    vi.stubEnv("SITE_URL","https://reports.example.test");
+    vi.stubEnv("COMPOSIO_API_KEY","test-only");
+    vi.stubGlobal("fetch",vi.fn(async(url,init)=>{
+      const path=new URL(url).pathname;
+      const data=init.body?JSON.parse(init.body):null;
+      if(path.endsWith("/session")){
+        expect(data).toEqual({user_id:ownerId,toolkits:{enable:[platform]}});
+        return Response.json({session_id:"ss_one"});
+      }
+      if(path.endsWith("/ss_one/link")){
+        callback=new URL(data.callback_url);
+        expect(callback.origin).toBe("https://reports.example.test");
+        expect(data.toolkit).toBe(platform);
+        return Response.json({connected_account_id:connectionId,redirect_url:"https://connect.composio.dev/link/attempt"});
+      }
+      if(path.endsWith("/connected_accounts/"+connectionId)){
+        return Response.json({user_id:actualOwner,toolkit:{slug:toolkit},status,id:connectionId});
+      }
+      if(path.endsWith("/tools/execute/proxy")){
+        proxyCalls++;
+        expect(data).toMatchObject({user_id:ownerId,connected_account_id:connectionId,method:"GET",endpoint:"https://api.trello.com/1/members/me/boards"});
+        return Response.json(result);
+      }
+      throw Error("Unexpected provider request");
+    }));
+    const begin=()=>owner.action(api.integrations.begin,params);
+    const list=()=>owner.query(api.integrations.getUserIntegrations,{userId});
+    const projects=()=>owner.action(api.integrations.projects,{userId,platform});
+    expect(await begin()).toEqual({redirectUrl:"https://connect.composio.dev/link/attempt"});
+    const attempt={userId,platform,connectionId,nonce:callback.searchParams.get("attempt")};
+    const finish=(changes={})=>owner.action(api.integrations.complete,{...attempt,...changes});
+    expect(await list()).toEqual([]);
+    await expect(finish({nonce:"other"})).rejects.toThrow();
+    await expect(finish({connectionId:"ca_other"})).rejects.toThrow();
+    await expect(other.action(api.integrations.complete,{...attempt,userId:peerId})).rejects.toThrow();
+    await expect(finish()).rejects.toThrow();
+    status="ACTIVE";
+    actualOwner="another-owner";
+    await expect(finish()).rejects.toThrow();
+    actualOwner=ownerId;
+    toolkit="gmail";
+    await expect(finish()).rejects.toThrow();
+    expect(await list()).toEqual([]);
+    toolkit=platform;
+    expect(await finish()).toBe(from);
+    await expect(finish()).rejects.toThrow();
+    expect(await list()).toEqual([{platform,connected:true,connectedAt:expect.any(Number)}]);
+    expect(await projects()).toEqual({status:"ok",created:1,updated:0});
+    const imported=()=>owner.query(api.projects.list,{userId});
+    const [item]=await imported();
+    expect(item).toMatchObject({title:"Design",externalId:"trello:abc"});
+    await owner.mutation(api.projects.update,{projectId:item._id,description:"My priorities",progress:73,status:"blocked",dueDate:"2027-04-01"});
+    result={status:200,data:[{id:"abc",name:"Systems",desc:"New description",url:"https://example.test/"}]};
+    expect(await projects()).toEqual({status:"ok",created:0,updated:1});
+    expect(await imported()).toMatchObject([{title:"Systems",description:"My priorities",progress:73,status:"blocked",dueDate:"2027-04-01"}]);
+    expect((await imported())[0].externalUrl).toBeUndefined();
+    result={status:200,data:[]};
+    expect(await projects()).toEqual({status:"ok",created:0,updated:0});
+    result={status:500};
+    expect(await projects()).toEqual({status:"unavailable"});
+    status="REVOKED";
+    expect(await projects()).toEqual({status:"disconnected"});
+    expect(proxyCalls).toBe(4);
+    await begin();
+    status="ACTIVE";
+    vi.advanceTimersByTime(16*60*1000);
+    await expect(finish({nonce:callback.searchParams.get("attempt")})).rejects.toThrow();
+    expect(await list()).toHaveLength(1);
+    await owner.mutation(api.integrations.removeIntegration,{userId,platform});
+    expect(await list()).toEqual([]);
   });
 });

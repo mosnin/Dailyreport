@@ -11,12 +11,15 @@ import {
   activityHistory,
   searchHistory,
   agentRequest,
+  providerAction,
   connection,
   lookup,
   queries,
   write,
 } from "../../lib/private/operations";
 import { query } from "../../lib/private/records";
+import type { Id } from "../../convex/_generated/dataModel";
+import { calendarEvents } from "../../lib/composio";
 
 const fixture = {
   tables: {
@@ -292,4 +295,96 @@ test("keeps private practice snapshots, history markers and writing preferences 
   assert.deepEqual(reading.dates,[]);
   assert.equal(settings.visualizationStyle,"narrative");
   await assert.rejects(queries(secondary,[refs[2]]));
+});
+
+test("connects a migrated subject through a single verified provider callback without exposing account IDs", async (t) => {
+  const userId = "originalA" as Id<"users">;
+  const platform = "clickup";
+  const args = { userId, platform } as const;
+  const connectionId = "ca_migrated";
+  const original = process.env.COMPOSIO_API_KEY;
+  process.env.COMPOSIO_API_KEY = "local-test";
+  t.after(() => {
+    if (original === undefined) delete process.env.COMPOSIO_API_KEY;
+    else process.env.COMPOSIO_API_KEY = original;
+  });
+  let nonce = "";
+  let responses: unknown[] = [];
+  const requests: string[] = [];
+  t.mock.method(globalThis, "fetch", async (url: string, init: RequestInit) => {
+    const { pathname, origin } = new URL(url);
+    assert.equal(origin, "https://backend.composio.dev");
+    const body = init.body ? JSON.parse(String(init.body)) : {};
+    if (pathname.endsWith("/session")) {
+      assert.equal(body.user_id, "user_TestA");
+      return Response.json({ session_id: "session_a" });
+    }
+    if (pathname.endsWith("/link")) {
+      const target = new URL(body.callback_url);
+      assert.equal(target.origin, "http://localhost:3024");
+      assert.equal(target.searchParams.get("tool"), platform);
+      nonce = target.searchParams.get("attempt")!;
+      return Response.json({ connected_account_id: connectionId, redirect_url: "https://connect.composio.dev/link/test" });
+    }
+    if (pathname.endsWith("/connected_accounts/" + connectionId)) {
+      return Response.json({ user_id: "user_TestA", id: connectionId, status: "ACTIVE", toolkit: { slug: platform } });
+    }
+    if (pathname.endsWith("/tools/execute/proxy")) {
+      requests.push(body.endpoint);
+      assert.equal(body.user_id, "user_TestA");
+      assert.equal(body.connected_account_id, connectionId);
+      assert.ok(responses.length);
+      return Response.json({ status: 200, data: responses.shift() });
+    }
+    throw Error("Unexpected call");
+  });
+
+  const start = { ...args, from: "settings" } as const;
+  const list = [{ name: "integrations:getUserIntegrations", args: { userId } }];
+  await assert.rejects(write(primary, { name: "integrations:begin", args: start }, "action"));
+  await assert.rejects(write(primary, { name: "projects:syncFromConnector", args: {} }, "mutation"));
+  await providerAction(primary, "begin", start);
+  assert.ok(nonce);
+  const first = nonce;
+  await providerAction(primary, "begin", start);
+  assert.notEqual(first, nonce);
+  assert.deepEqual(await queries(primary, list), [[]]);
+  const confirm = { ...args, nonce, connectionId };
+  await assert.rejects(providerAction(primary, "complete", { ...confirm, nonce: first }));
+  await assert.rejects(providerAction(secondary, "complete", confirm));
+  assert.equal(await providerAction(primary, "complete", confirm), "settings");
+  await assert.rejects(providerAction(primary, "complete", confirm));
+  const [entries] = await queries(primary, list) as Record<string, unknown>[][];
+  assert.deepEqual(Object.keys(entries[0]).sort(), ["connected", "connectedAt", "platform"]);
+  responses = [{ teams: [{ id: 134 }] }, { spaces: [{ id: 169, name: "Portfolio" }, { id: 170, name: "Old", archived: true }] }];
+  assert.deepEqual(await providerAction(primary, "projects", args), { status: "ok", created: 1, updated: 0 });
+  responses = [{ teams: [{ id: 134 }] }, { spaces: [] }, { tasks: [
+    { id: "a1", name: "Read a chapter", status: { status: "Doing" }, url: "https://app.clickup.com/t/a1" },
+  ] }];
+  assert.deepEqual(await providerAction(primary, "projects", args), { status: "ok", created: 1, updated: 0 });
+  const [projects] = await queries(primary, [{ name: "projects:list", args: { userId } }]) as { externalId: string; title: string }[][];
+  assert.equal(projects.find(p => p.externalId === "clickup:169")?.title, "Portfolio");
+  assert.equal(projects.find(p => p.externalId === "clickup:a1")?.title, "Read a chapter");
+  assert.equal(projects.some(p => p.title === "Old"), false);
+  assert.deepEqual(requests.map(url => new URL(url).pathname.split("/team")[1]), ["", "/134/space", "", "/134/space", "/134/task"]);
+  await write(primary, { name: "integrations:removeIntegration", args }, "mutation");
+  assert.deepEqual(await providerAction(primary, "projects", args), { status: "disconnected" });
+});
+
+test("calendar imports display events in the chosen time zone and distinguish all-day entries", async t => {
+  const from = "2026-03-08T05:00:00.000Z", until = "2026-03-09T04:00:00.000Z";
+  t.mock.method(globalThis, "fetch", async (url: string, init: RequestInit) => {
+    if (url.endsWith("/connected_accounts/ca_today"))
+      return Response.json({ user_id: "owner", id: "ca_today", status: "ACTIVE", toolkit:{ slug: "googlecalendar" } });
+    const body = JSON.parse(String(init.body));
+    assert.equal(body.endpoint, "https://www.googleapis.com/calendar/v3/calendars/primary/events");
+    assert.equal(body.parameters.find((v:{name:string}) => v.name === "timeMin")?.value, from);
+    assert.equal(body.parameters.find((v:{name:string}) => v.name === "timeMax")?.value, until);
+    return Response.json({ status: 200, data: { items: [
+      { summary: "Spring", start: {date: "2026-03-08"} },
+      { summary: "Seminar", start: {dateTime: "2026-03-08T14:00:00Z"} }
+    ] } });
+  });
+  const entries = await calendarEvents("test", "owner", "ca_today", from, until, "America/New_York");
+  assert.deepEqual(entries, [{ title: "Spring", time: "All day" }, { title: "Seminar", time: "10:00 AM" }]);
 });

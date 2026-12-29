@@ -1,6 +1,10 @@
 "use client";
 
-import { Input, Picker, Textarea } from "@/components/ui/fields";
+import Link from "next/link";
+import { PageHeader } from "@/components/bento/PageHeader";
+import { Confirm } from "@/components/ui/confirm";
+import { Button } from "@/components/ui/button";
+import { Form, Input, Picker, Textarea } from "@/components/ui/fields";
 import { Switch } from "@cloudflare/kumo/components/switch";
 import { Pressable } from "@/components/ui/button";
 import { useState, useEffect, useRef } from "react";
@@ -15,7 +19,9 @@ import { signOut } from "@/lib/auth-client";
 import { BentoCard } from "@/components/bento/BentoCard";
 import { setStillBackground, useStillBackground } from "@/hooks/useBackdropMotion";
 import { cn } from "@/lib/utils";
-import { Check } from "@/components/icons";
+import { ArrowUpRight } from "@/components/icons";
+import type { Toolkit } from "@/lib/composio";
+import { toolNames, openLink, useIntegrationNotice } from "@/lib/tool-links";
 import { motion } from "motion/react";
 import { fadeUp } from "@/lib/motion";
 
@@ -23,33 +29,42 @@ import { fadeUp } from "@/lib/motion";
 // the user’s preference while the private journal is active.
 const deliveryPaused = process.env.NEXT_PUBLIC_REPORTS_BACKEND === "private";
 
-const PLATFORM_NAMES = {
-  googlecalendar: "Google Calendar", gmail: "Gmail", clickup: "ClickUp",
-  trello: "Trello", slack: "Slack", notion: "Notion", asana: "Asana",
+const toolkits = Object.keys(toolNames) as Toolkit[];
+const purposes: Record<Toolkit, string> = {
+  trello: "Import open boards as projects",
+  clickup: "Import spaces as projects",
+  googlecalendar: "Read upcoming calendar events",
+  gmail: "Authorize access for connected tasks",
 };
-type Platform = keyof typeof PLATFORM_NAMES;
-function isPlatform(value: string | null): value is Platform {
-  return value !== null && Object.hasOwn(PLATFORM_NAMES, value);
-}
 
 const COMMON_TIMEZONES = [
-  "America/New_York", "America/Chicago", "America/Denver",
-  "America/Los_Angeles", "America/Anchorage", "Pacific/Honolulu",
-  "America/Toronto", "America/Vancouver", "America/Mexico_City",
-  "America/Sao_Paulo", "Europe/London", "Europe/Paris",
-  "Europe/Berlin", "Europe/Moscow", "Asia/Dubai",
-  "Asia/Kolkata", "Asia/Singapore", "Asia/Tokyo",
-  "Asia/Seoul", "Australia/Sydney", "Pacific/Auckland",
+  "America/New_York",
+  "America/Chicago",
+  "America/Denver",
+  "America/Los_Angeles",
+  "America/Anchorage",
+  "Pacific/Honolulu",
+  "America/Toronto",
+  "America/Vancouver",
+  "America/Mexico_City",
+  "America/Sao_Paulo",
+  "Europe/London",
+  "Europe/Paris",
+  "Europe/Berlin",
+  "Europe/Moscow",
+  "Asia/Dubai",
+  "Asia/Kolkata",
+  "Asia/Singapore",
+  "Asia/Tokyo",
+  "Asia/Seoul",
+  "Australia/Sydney",
+  "Pacific/Auckland",
 ];
 
 // ── Section label ─────────────────────────────────────────────────────────
 
 function SectionLabel({ children }: { children: React.ReactNode }) {
-  return (
-    <p className="q-label mb-2">
-      {children}
-    </p>
-  );
+  return <h2 className="q-label mb-2">{children}</h2>;
 }
 
 // ── Row ───────────────────────────────────────────────────────────────────
@@ -77,111 +92,95 @@ export default function SettingsPage() {
   const [savingDigest, setSavingDigest] = useState(false);
   const updateEmailOptOut = useMutation(api.users.updateEmailOptOut);
   const updateProfile = useMutation(api.users.updateProfile);
-  const saveIntegration = useMutation(api.integrations.saveIntegration);
+  const [linking, link] = useState<Toolkit | null>(null);
   const removeIntegration = useMutation(api.integrations.removeIntegration);
 
   const integrations = useQuery(
     api.integrations.getUserIntegrations,
-    convexUserId ? { userId: convexUserId } : "skip"
-  ) ?? [];
-  const gcalConnected = integrations.some((i) => i.platform === "googlecalendar");
-  const gmailConnected = integrations.some((i) => i.platform === "gmail");
-  const clickupConnected = integrations.some((i) => i.platform === "clickup");
-  const trelloConnected = integrations.some((i) => i.platform === "trello");
+    convexUserId ? { userId: convexUserId } : "skip",
+  );
+  useIntegrationNotice(integrations);
 
   const [editedName, setProfileName] = useState<string>();
   const profileName = editedName ?? convexUser?.name ?? "";
   const [editedBio, setProfileBio] = useState<string>();
   const profileBio = editedBio ?? convexUser?.bio ?? "";
   const [savingProfile, setSavingProfile] = useState(false);
-  const [profileSaved, setProfileSaved] = useState(false);
+  const [original, remember] = useState<{ name: string; bio: string } | null>(null);
+  const stale =
+    !!original && (original.name !== convexUser?.name || original.bio !== (convexUser?.bio ?? ""));
+  function startEdit() {
+    if (!original) remember({ name: convexUser?.name ?? "", bio: convexUser?.bio ?? "" });
+  }
+  function cancelProfile() {
+    setProfileName(undefined);
+    setProfileBio(undefined);
+    remember(null);
+  }
 
   const still = useStillBackground();
   const [editedZone, setTz] = useState<string>();
-  const tz = editedZone ?? convexUser?.timezone ?? (Intl.DateTimeFormat().resolvedOptions().timeZone || "America/New_York");
+  const tz =
+    editedZone ??
+    convexUser?.timezone ??
+    (Intl.DateTimeFormat().resolvedOptions().timeZone || "America/New_York");
   const [savingTz, setSavingTz] = useState(false);
 
-  const emailOptOut = (convexUser as { emailOptOut?: boolean } | null | undefined)?.emailOptOut ?? false;
-  const plan = (convexUser as { plan?: string } | null | undefined)?.plan ?? "free";
-  const role = (convexUser as { role?: string } | null | undefined)?.role ?? "user";
+  const emailOptOut = convexUser?.emailOptOut ?? false;
+  const plan = convexUser?.plan ?? "free";
+  const role = convexUser?.role ?? "user";
   const hasPaidAccess = plan === "pro" || plan === "unlimited" || role === "admin";
 
   const successToastShown = useRef(false);
   useEffect(() => {
-    if (successToastShown.current) return;
+    if (successToastShown.current || !convexUserId) return;
     const params = new URLSearchParams(window.location.search);
     if (params.get("subscription") === "success") {
       successToastShown.current = true;
-      toast.success("Subscription activated! Welcome to Pro.");
+      if (hasPaidAccess) toast.success("Subscription active.");
+      else toast("Checking your subscription. Refresh in a moment to see the latest plan.");
       window.history.replaceState({}, "", "/settings");
     }
-  }, []);
+  }, [hasPaidAccess, convexUserId]);
 
-  // Handle OAuth callback from Composio - reads ?platform=X&connectionId=Y
-  const connectionSaved = useRef(false);
-  useEffect(() => {
-    if (!convexUserId || connectionSaved.current) return;
-    const params = new URLSearchParams(window.location.search);
-    const platform = params.get("platform");
-    const connectionId = params.get("connectionId");
-    if (!isPlatform(platform)) return;
-    // Prefer URL param, fall back to sessionStorage
-    const storedId = connectionId || (typeof sessionStorage !== "undefined" ? sessionStorage.getItem(`connection_${platform}`) : null);
-    if (!storedId) return;
-    connectionSaved.current = true;
-    if (typeof sessionStorage !== "undefined") sessionStorage.removeItem(`connection_${platform}`);
-    window.history.replaceState({}, "", "/settings");
-    saveIntegration({ userId: convexUserId, platform, composioConnectionId: storedId })
-      .then(() => toast.success(`${PLATFORM_NAMES[platform]} connected!`))
-      .catch(() => toast.error("Failed to save connection."));
-  }, [convexUserId, saveIntegration]);
-
-  async function handleConnect(platform: Platform) {
+  async function connect(tool: Toolkit) {
+    if (linking) return;
+    link(tool);
     try {
-      const res = await fetch(`/api/integrations/connect?platform=${platform}`);
-      const data = await res.json() as { redirectUrl?: string; connectionId?: string; error?: string };
-      if (!data.redirectUrl) { toast.error(data.error ?? "Failed to initiate connection"); return; }
-      if (data.connectionId && typeof sessionStorage !== "undefined") {
-        sessionStorage.setItem(`connection_${platform}`, data.connectionId);
-      }
-      window.location.href = data.redirectUrl;
+      await openLink(tool, "settings");
     } catch {
-      toast.error("Failed to initiate connection.");
+      toast.error("Couldn’t open " + toolNames[tool] + ". Try again later.");
+    } finally {
+      link(null);
     }
-  }
-
-  async function handleDisconnect(platform: Platform) {
-    if (!convexUserId) return;
-    await removeIntegration({ userId: convexUserId, platform });
-    const names: Record<string, string> = {
-      googlecalendar: "Google Calendar", gmail: "Gmail", clickup: "ClickUp", trello: "Trello",
-    };
-    toast.success(`${names[platform] ?? "Integration"} disconnected.`);
   }
 
   async function handleSaveProfile() {
-    if (!convexUserId || !profileName.trim()) return;
+    if (!convexUserId || !profileName.trim() || !original || stale || savingProfile) return;
     setSavingProfile(true);
     try {
-      await updateProfile({ userId: convexUserId, name: profileName.trim(), bio: profileBio.trim() || undefined });
-      setProfileName(undefined);
-      setProfileBio(undefined);
-      setProfileSaved(true);
-      setTimeout(() => setProfileSaved(false), 2000);
+      await updateProfile({
+        userId: convexUserId,
+        name: profileName.trim(),
+        bio: profileBio.trim() || undefined,
+        expected: original,
+      });
+      cancelProfile();
+      toast.success("Profile saved.");
     } catch {
-      toast.error("Failed to save profile.");
+      toast.error("Couldn’t update your profile. Check your connection and try again.");
     } finally {
       setSavingProfile(false);
     }
   }
 
   async function handleSaveTz() {
-    if (!convexUserId || !tz) return;
+    if (!convexUserId || !tz || savingTz) return;
     setSavingTz(true);
     try {
       await updateTimezone({ userId: convexUserId, timezone: tz });
       setTz(undefined);
-      toast.success("Timezone saved.");
+      toast.success("Time zone saved.");
     } catch {
       toast.error("Could not save your time zone.");
     } finally {
@@ -201,42 +200,135 @@ export default function SettingsPage() {
   }
 
   return (
-    <div className="q-settings max-w-2xl space-y-6 pb-5">
-
-      {/* ── Page header ── */}
-      <motion.div {...fadeUp(0)}>
-        <h1 className="font-heading text-[1.9rem] font-semibold tracking-tight leading-tight">Settings</h1>
-      </motion.div>
-
-      {/* ── Identity card ── */}
-      <motion.div {...fadeUp(0.06)}>
-        <BentoCard className="flex items-center gap-4">
-          <div className="w-12 h-12 rounded-full bg-white/10 text-foreground flex items-center justify-center text-lg font-semibold shrink-0">
-            {(convexUser?.name?.[0] || account?.email?.[0] || "?").toUpperCase()}
+    <div className="q-settings max-w-2xl mx-auto space-y-6 pb-5">
+      <PageHeader
+        title="Settings"
+        eyebrow="Reports & Applied IQ"
+        action={
+          <Button variant="secondary" onClick={() => signOut()}>
+            Sign out
+          </Button>
+        }
+      />
+      <nav aria-label="Settings sections" className="rq-settings-index">
+        {[
+          ["account", "Account"],
+          ["workspace", "Workspace"],
+          ["privacy", "Privacy"],
+          ["alerts", "Notifications"],
+          ["tools", "Connections"],
+          ["plan", "Plan"],
+        ].map(([id, label]) => (
+          <a key={id} href={"#" + id}>
+            {label}
+          </a>
+        ))}
+      </nav>
+      <motion.div {...fadeUp(0.06)} id="account">
+        <SectionLabel>Account</SectionLabel>
+        <BentoCard>
+          <div className="flex items-center gap-3 mb-5">
+            <span className="w-11 h-11 rounded-full bg-white/10 flex items-center justify-center text-lg font-semibold shrink-0">
+              {(convexUser?.name?.[0] || account?.email?.[0] || "?").toUpperCase()}
+            </span>
+            <div className="min-w-0">
+              <h3 className="font-semibold wrap-anywhere">
+                {convexUser?.name || account?.name || "Your profile"}
+              </h3>
+              <p className="text-sm wrap-anywhere text-muted-foreground">
+                {account?.email || convexUser?.email}
+              </p>
+            </div>
           </div>
-          <div className="min-w-0">
-            <p className="font-semibold text-foreground leading-tight break-words">
-              {convexUser?.name || account?.name || "Your account"}
-            </p>
-            <p className="text-sm text-muted-foreground truncate mt-0.5">{account?.email}</p>
-          </div>
+          <Form
+            className="rq-entry grid gap-4"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void handleSaveProfile();
+            }}
+          >
+            <label>
+              Name
+              <Input
+                type="text"
+                autoComplete="name"
+                required
+                value={profileName}
+                disabled={savingProfile}
+                onChange={(e) => {
+                  startEdit();
+                  setProfileName(e.target.value);
+                }}
+              />
+            </label>
+            <label>
+              About you
+              <Textarea
+                rows={2}
+                value={profileBio}
+                disabled={savingProfile}
+                onChange={(e) => {
+                  startEdit();
+                  setProfileBio(e.target.value);
+                }}
+                placeholder="What are you working toward?"
+              />
+            </label>
+            {stale && (
+              <div role="alert" className="rq-conflict">
+                <p>Your profile changed elsewhere. Cancel to see the saved version or keep your draft.</p>
+                <Button
+                  variant="secondary"
+                  type="button"
+                  onClick={() => remember({ name: convexUser?.name ?? "", bio: convexUser?.bio ?? "" })}
+                >
+                  Keep my draft
+                </Button>
+              </div>
+            )}
+            {original && (
+              <div className="flex gap-3 justify-end">
+                <Button variant="secondary" type="button" disabled={savingProfile} onClick={cancelProfile}>
+                  Cancel
+                </Button>
+                <Button type="submit" disabled={savingProfile || stale || !profileName.trim()}>
+                  {savingProfile ? "Saving…" : "Save profile"}
+                </Button>
+              </div>
+            )}
+          </Form>
+          {deliveryPaused && <ChangePassword email={account?.email ?? ""} />}
         </BentoCard>
       </motion.div>
 
-      <motion.div {...fadeUp(0.12)}>
+      <motion.div id="workspace" {...fadeUp(0.12)}>
         <SectionLabel>Workspace</SectionLabel>
         <BentoCard className="!py-2">
           <Row label="Today">
-            <a className="q-link" href="/today#customize">Edit layout</a>
+            <a className="q-link" href="/today#customize">
+              Edit layout
+            </a>
           </Row>
           <Row label="Daily report">
-            <a className="q-link" href="/reports/daily#questions">Edit questions</a>
+            <a className="q-link" href="/reports/daily#questions">
+              Edit questions
+            </a>
           </Row>
           <Row label="Agent connections">
-            <a className="q-link" href="/agents">Connect an agent</a>
+            <Link className="q-link" href="/agents">
+              Connect an agent
+            </Link>
+          </Row>
+          <Row label="Writing preferences">
+            <Link className="q-link" href="/customize">
+              Choose a style
+            </Link>
           </Row>
           <Row label="Applied IQ">
-            <a className="q-link" href="/learn">Open</a>
+            <Link className="q-link" href="/learn">
+              Open
+              <ArrowUpRight size={16} />
+            </Link>
           </Row>
           <div className="py-4">
             <div className="flex items-center flex-wrap justify-between gap-3">
@@ -259,29 +351,41 @@ export default function SettingsPage() {
         </BentoCard>
       </motion.div>
 
-      <motion.div {...fadeUp(0.16)}>
+      <motion.div id="privacy" {...fadeUp(0.16)}>
         <SectionLabel>Privacy</SectionLabel>
         <BentoCard className="!py-1">
-          <Row label="Automatic AI analysis"
-            sub={deliveryPaused
-              ? "Send new and edited reports, that week’s entries and prior scores to OpenAI for search and weekly insights. Leave this off to use keyword search and request reviews yourself."
-              : "Share reports, scores, goals and calendar context with OpenAI for search, briefs, drafts and visualizations. You can still request individual reviews when off."}>
-            <Switch variant="neutral" aria-label="Automatic AI analysis" checked={convexUser?.automaticAI === true}
-              disabled={savingAI} onCheckedChange={async enabled => {
+          <Row
+            label="Automatic AI analysis"
+            sub={
+              deliveryPaused
+                ? "Send new and edited reports, that week’s entries and prior scores to OpenAI for search and weekly insights. Leave this off to use keyword search and request reviews yourself."
+                : "Share reports, scores, goals and calendar context with OpenAI for search, briefs, drafts and visualizations. You can still request individual reviews when off."
+            }
+          >
+            <Switch
+              variant="neutral"
+              aria-label="Automatic AI analysis"
+              checked={convexUser?.automaticAI === true}
+              disabled={savingAI}
+              onCheckedChange={async (enabled) => {
                 if (savingAI) return;
                 setSavingAI(true);
                 try {
-                  await updateAnalysis({userId:convexUserId,enabled});
+                  await updateAnalysis({ userId: convexUserId, enabled });
                   toast.success(enabled ? "Automatic analysis on." : "Automatic analysis off.");
-                } catch { toast.error("Couldn’t update automatic analysis. Try again."); }
-                finally { setSavingAI(false); }
-              }} />
+                } catch {
+                  toast.error("Couldn’t update automatic analysis. Try again.");
+                } finally {
+                  setSavingAI(false);
+                }
+              }}
+            />
           </Row>
         </BentoCard>
       </motion.div>
 
       {/* ── Notifications section ── */}
-      <motion.div {...fadeUp(0.19)}>
+      <motion.div id="alerts" {...fadeUp(0.19)}>
         <SectionLabel>Notifications</SectionLabel>
         <BentoCard className="!py-1">
           <Row label="Push notifications" sub={deliveryPaused ? undefined : "Daily at 8 pm"}>
@@ -302,88 +406,62 @@ export default function SettingsPage() {
               </Pressable>
             )}
           </Row>
-          <Row label="Email digest" sub={deliveryPaused ? "Delivery paused" : "Monday summary and Sunday reminder"}>
-            <Switch variant="neutral" aria-label="Email digest"
-              checked={!emailOptOut} disabled={savingDigest}
-              onCheckedChange={async enabled => {
+          <Row
+            label="Email digest"
+            sub={deliveryPaused ? "Delivery paused" : "Monday summary and Sunday reminder"}
+          >
+            <Switch
+              variant="neutral"
+              aria-label="Email digest"
+              checked={!emailOptOut}
+              disabled={savingDigest}
+              onCheckedChange={async (enabled) => {
                 if (savingDigest) return;
                 setSavingDigest(true);
                 try {
                   await updateEmailOptOut({ userId: convexUserId, optOut: !enabled });
-                  toast.success(deliveryPaused ? "Email preference saved." : enabled ? "Emails enabled." : "Emails turned off.");
-                } catch { toast.error("Couldn’t save the email preference. Try again."); }
-                finally { setSavingDigest(false); }
+                  toast.success(
+                    deliveryPaused
+                      ? "Email preference saved."
+                      : enabled
+                        ? "Emails enabled."
+                        : "Emails turned off.",
+                  );
+                } catch {
+                  toast.error("Couldn’t save the email preference. Try again.");
+                } finally {
+                  setSavingDigest(false);
+                }
               }}
             />
           </Row>
         </BentoCard>
       </motion.div>
 
-      {/* ── Account section ── */}
-      <motion.div {...fadeUp(0.24)}>
-        <SectionLabel>Account</SectionLabel>
-        <BentoCard className="!py-1">
-          <div className="py-3.5 border-b border-border/40">
-            <p className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider mb-1.5">Name</p>
-            <Input
-              type="text"
-              aria-label="Name"
-              value={profileName}
-              onChange={(e) => setProfileName(e.target.value)}
-              placeholder="Your name"
-              className="w-full bg-transparent text-sm focus:outline-none text-foreground placeholder:text-muted-foreground/30 border-b border-border/30 focus:border-primary/50 pb-1 transition-colors"
-            />
-          </div>
-          <div className="py-3.5 border-b border-border/40">
-            <p className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider mb-1.5">About you</p>
-            <Textarea
-              aria-label="About you"
-              value={profileBio}
-              onChange={(e) => setProfileBio(e.target.value)}
-              placeholder="A short bio…"
-              rows={2}
-              className="w-full bg-transparent text-sm focus:outline-none text-foreground placeholder:text-muted-foreground/30 resize-none border-b border-border/30 focus:border-primary/50 pb-1 transition-colors"
-            />
-          </div>
-          <div className="flex flex-wrap items-center justify-between gap-2 py-3.5">
-            <div>
-              <p className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider mb-0.5">Email</p>
-              <p className="text-sm wrap-anywhere">{convexUser?.email || account?.email || "-"}</p>
-            </div>
-            <Pressable
-              onClick={handleSaveProfile}
-              disabled={savingProfile || !profileName.trim()}
-              className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground disabled:opacity-40 transition-colors"
-            >
-              {profileSaved ? <><Check className="w-3.5 h-3.5 text-primary" /> Saved</> : savingProfile ? "Saving…" : "Save"}
-            </Pressable>
-          </div>
-          {process.env.NEXT_PUBLIC_REPORTS_BACKEND === "private" && (
-            <ChangePassword email={account?.email ?? ""} />
-          )}
-        </BentoCard>
-      </motion.div>
-
       {/* ── Timezone section ── */}
-      <motion.div {...fadeUp(0.30)}>
-        <SectionLabel>Timezone</SectionLabel>
+      <motion.div {...fadeUp(0.3)}>
+        <SectionLabel>Time zone</SectionLabel>
         <BentoCard className="!py-1">
-          <Row label="Your timezone" sub={deliveryPaused ? undefined : "Reminders at 8 pm local time"}>
+          <Row label="Local time" sub={deliveryPaused ? undefined : "Reminders at 8 pm local time"}>
             <div className="flex items-center gap-2">
               <Picker
                 aria-label="Your time zone"
                 value={tz}
+                disabled={savingTz}
                 onChange={(e) => setTz(e.target.value)}
                 className="min-w-0 max-w-full text-sm bg-transparent border-b border-border/40 focus:border-primary/50 focus:outline-none pb-0.5 text-foreground transition-colors"
               >
                 {!COMMON_TIMEZONES.includes(tz) && <option value={tz}>{tz.replace(/_/g, " ")}</option>}
                 {COMMON_TIMEZONES.map((t) => (
-                  <option key={t} value={t}>{t.replace(/_/g, " ")}</option>
+                  <option key={t} value={t}>
+                    {t.replace(/_/g, " ")}
+                  </option>
                 ))}
               </Picker>
               <Pressable
                 onClick={handleSaveTz}
-                disabled={savingTz || !tz}
+                aria-label="Save time zone"
+                disabled={savingTz || !tz || tz === convexUser?.timezone}
                 className="text-xs text-muted-foreground hover:text-foreground disabled:opacity-40 transition-colors"
               >
                 {savingTz ? "…" : "Save"}
@@ -393,103 +471,91 @@ export default function SettingsPage() {
         </BentoCard>
       </motion.div>
 
-      {/* ── Connections section ── */}
-      <motion.div {...fadeUp(0.33)}>
+      <motion.div id="tools" {...fadeUp(0.33)}>
         <SectionLabel>Connections</SectionLabel>
         <BentoCard className="!py-1">
-          <Row
-            label="Google Calendar"
-            sub={gcalConnected ? "Connected" : undefined}
-          >
-            <div className="flex items-center gap-2">
-              {gcalConnected ? (
-                <Pressable
-                  onClick={() => void handleDisconnect("googlecalendar")}
-                  className="text-xs text-muted-foreground hover:text-destructive transition-colors"
-                >
-                  Disconnect
-                </Pressable>
-              ) : (
-                <Pressable
-                  onClick={() => void handleConnect("googlecalendar")}
-                  className="text-xs font-medium text-primary hover:text-primary/80 transition-colors"
-                >
-                  Connect
-                </Pressable>
-              )}
-            </div>
-          </Row>
-          <Row
-            label="Gmail"
-            sub={gmailConnected ? "Connected" : undefined}
-          >
-            <div className="flex items-center gap-2">
-              {gmailConnected ? (
-                <Pressable onClick={() => void handleDisconnect("gmail")} className="text-xs text-muted-foreground hover:text-destructive transition-colors">Disconnect</Pressable>
-              ) : (
-                <Pressable onClick={() => void handleConnect("gmail")} className="text-xs font-medium text-primary hover:text-primary/80 transition-colors">Connect</Pressable>
-              )}
-            </div>
-          </Row>
-          <Row
-            label="ClickUp"
-            sub={clickupConnected ? "Connected" : undefined}
-          >
-            <div className="flex items-center gap-2">
-              {clickupConnected ? (
-                <Pressable onClick={() => void handleDisconnect("clickup")} className="text-xs text-muted-foreground hover:text-destructive transition-colors">Disconnect</Pressable>
-              ) : (
-                <Pressable onClick={() => void handleConnect("clickup")} className="text-xs font-medium text-primary hover:text-primary/80 transition-colors">Connect</Pressable>
-              )}
-            </div>
-          </Row>
-          <Row
-            label="Trello"
-            sub={trelloConnected ? "Connected" : undefined}
-          >
-            <div className="flex items-center gap-2">
-              {trelloConnected ? (
-                <Pressable onClick={() => void handleDisconnect("trello")} className="text-xs text-muted-foreground hover:text-destructive transition-colors">Disconnect</Pressable>
-              ) : (
-                <Pressable onClick={() => void handleConnect("trello")} className="text-xs font-medium text-primary hover:text-primary/80 transition-colors">Connect</Pressable>
-              )}
-            </div>
-          </Row>
+          {toolkits.map((platform) => {
+            const name = toolNames[platform];
+            const connected = integrations?.some((entry) => entry.platform === platform);
+            return (
+              <Row
+                key={platform}
+                label={name}
+                sub={connected ? "Connected · " + purposes[platform] : purposes[platform]}
+              >
+                {connected ? (
+                  <Confirm
+                    action="Disconnect"
+                    label={"Disconnect " + name}
+                    title={"Disconnect " + name + "?"}
+                    detail="Reports will stop using this connection. Imported entries will stay in your account. You can revoke provider permissions separately."
+                    className="rq-text-link"
+                    onConfirm={async () => {
+                      await removeIntegration({ userId: convexUserId, platform });
+                      toast.success(name + " disconnected.");
+                    }}
+                  >
+                    Disconnect
+                  </Confirm>
+                ) : (
+                  <Pressable
+                    className="rq-text-link"
+                    disabled={!integrations || !!linking}
+                    onClick={() => connect(platform)}
+                    aria-label={"Connect " + name}
+                  >
+                    {linking === platform ? "Opening…" : "Connect"}
+                  </Pressable>
+                )}
+              </Row>
+            );
+          })}
         </BentoCard>
       </motion.div>
 
       {/* ── Plan section ── */}
-      <motion.div {...fadeUp(0.36)}>
+      <motion.div id="plan" {...fadeUp(0.36)}>
         <SectionLabel>Plan</SectionLabel>
         <BentoCard className="!py-1">
-          <Row label="Current plan" sub={hasPaidAccess ? "Full access to all features" : "Core features included"}>
-            <span className={cn(
-              "text-xs font-semibold px-2.5 py-1 rounded-full",
-              plan === "unlimited" ? "bg-neutral-900 dark:bg-neutral-950/40 text-neutral-200 dark:text-neutral-200"
-              : plan === "pro" ? "bg-neutral-900 dark:bg-neutral-950/40 text-neutral-200 dark:text-neutral-200"
-              : role === "admin" ? "bg-neutral-900 dark:bg-neutral-950/40 text-neutral-300 dark:text-neutral-300"
-              : "bg-muted text-muted-foreground"
-            )}>
+          <Row
+            label="Current plan"
+            sub={hasPaidAccess ? "Full access to all features" : "Core features included"}
+          >
+            <span
+              className={cn(
+                "text-xs font-semibold px-2.5 py-1 rounded-full",
+                plan === "unlimited"
+                  ? "bg-neutral-900 dark:bg-neutral-950/40 text-neutral-200 dark:text-neutral-200"
+                  : plan === "pro"
+                    ? "bg-neutral-900 dark:bg-neutral-950/40 text-neutral-200 dark:text-neutral-200"
+                    : role === "admin"
+                      ? "bg-neutral-900 dark:bg-neutral-950/40 text-neutral-300 dark:text-neutral-300"
+                      : "bg-muted text-muted-foreground",
+              )}
+            >
               {role === "admin" ? "Admin" : plan.charAt(0).toUpperCase() + plan.slice(1)}
             </span>
           </Row>
           {!hasPaidAccess && (
             <div className="py-3.5 border-t border-border/40">
               <p className="text-sm text-muted-foreground mb-3">
-                Upgrade to Pro for <span className="font-medium text-foreground">$12.99/month</span> - AI insights, affirmations, and visualizations.
+                Upgrade to Pro for <span className="font-medium text-foreground">$12.99/month</span> - AI
+                insights, affirmations, and visualizations.
               </p>
               <Pressable
                 onClick={async () => {
                   try {
                     const res = await fetch("/api/checkout", { method: "POST" });
-                    const data = await res.json() as { checkoutUrl?: string; error?: string };
+                    const data = (await res.json()) as { checkoutUrl?: string; error?: string };
                     if (data.checkoutUrl) window.location.href = data.checkoutUrl;
                     else toast.error(data.error ?? "Failed to start checkout");
-                  } catch { toast.error("Failed to start checkout"); }
+                  } catch {
+                    toast.error("Failed to start checkout");
+                  }
                 }}
                 className="text-sm font-medium text-primary hover:text-primary/80 transition-colors"
               >
-                Upgrade to Pro →
+                Upgrade to Pro <ArrowUpRight size={15} />
               </Pressable>
             </div>
           )}
@@ -499,30 +565,21 @@ export default function SettingsPage() {
                 onClick={async () => {
                   try {
                     const res = await fetch("/api/billing", { method: "POST" });
-                    const data = await res.json() as { portalUrl?: string; error?: string };
+                    const data = (await res.json()) as { portalUrl?: string; error?: string };
                     if (data.portalUrl) window.open(data.portalUrl, "_blank");
                     else toast.error(data.error ?? "Failed to open billing portal");
-                  } catch { toast.error("Failed to open billing portal"); }
+                  } catch {
+                    toast.error("Failed to open billing portal");
+                  }
                 }}
                 className="text-xs text-muted-foreground hover:text-foreground transition-colors"
               >
-                Manage →
+                Manage billing <ArrowUpRight size={15} />
               </Pressable>
             </Row>
           )}
         </BentoCard>
       </motion.div>
-
-      {/* ── Sign out ── */}
-      <motion.div {...fadeUp(0.42)} className="pt-4">
-        <Pressable
-          onClick={() => signOut()}
-          className="w-full py-3 rounded-xl border border-border text-sm font-medium text-muted-foreground hover:text-destructive hover:border-destructive/40 transition-colors"
-        >
-          Sign out
-        </Pressable>
-      </motion.div>
-
     </div>
   );
 }

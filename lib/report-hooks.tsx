@@ -138,6 +138,10 @@ export class Reader {
     this.generation++;
     for (const key of this.items.keys()) this.queue(key);
   };
+  publish = () => {
+    this.channel?.postMessage("refresh");
+    this.invalidate();
+  };
   connect() {
     const visible = () => {
       if (document.visibilityState === "visible") this.invalidate();
@@ -169,8 +173,7 @@ export class Reader {
     }
     try {
       const value = await this.send({ kind, call });
-      this.channel?.postMessage("refresh");
-      this.invalidate();
+      this.publish();
       return value;
     } catch (error) {
       // Reconcile a possibly committed write or optimistic edit. A canceled
@@ -191,6 +194,12 @@ export function PrivateProvider({
   const [source] = useState(() => new Reader(account));
   useEffect(() => source.connect(), [source]);
   return <Source.Provider value={source}>{children}</Source.Provider>;
+}
+// Refresh after a write made through an authenticated route. Convex subscriptions
+// already receive the updated records on installations using the live client.
+export function useRefreshReports() {
+  const source = useContext(Source);
+  return useCallback(() => source?.publish(), [source]);
 }
 function usePrivateQuery(ref: Ref, args: Args | "skip" = {}) {
   const source = useContext(Source);

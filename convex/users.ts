@@ -303,9 +303,15 @@ export const adminUpdateRole = mutation({
 });
 
 export const updateProfile = mutation({
-  args: { userId: v.id("users"), name: v.string(), bio: v.optional(v.string()) },
+  args: {
+    userId: v.id("users"), name: v.string(), bio: v.optional(v.string()),
+    expected: v.optional(v.object({ name:v.string(), bio:v.string() })),
+  },
   handler: async (ctx, args) => {
-    await requireOwner(ctx, args.userId);
+    const user = await requireOwner(ctx, args.userId);
+    if (!args.name.trim()) throw Error("Enter your name.");
+    if (args.expected && (args.expected.name !== (user.name ?? "") ||
+        args.expected.bio !== (user.bio ?? ""))) throw Error("Your profile changed elsewhere.");
     await ctx.db.patch(args.userId, {
       name: args.name.trim(),
       bio: args.bio?.trim() ?? undefined,

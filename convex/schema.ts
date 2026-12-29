@@ -255,6 +255,12 @@ export default defineSchema({
       v.literal("gmail")
     ),
     composioConnectionId: v.string(),
+    pending: v.optional(v.object({
+      nonce: v.string(),
+      connectionId: v.string(),
+      expiresAt: v.number(),
+      from: v.union(v.literal("projects"),v.literal("settings")),
+    })),
     connected: v.boolean(),
     connectedAt: v.number(),
     metadata: v.optional(v.any()),
