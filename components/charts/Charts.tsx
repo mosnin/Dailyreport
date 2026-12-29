@@ -219,7 +219,7 @@ export function ScatterPlot({ data, xKey, yKey, xName, yName, height = 260, xDom
       accessibility={{ label: xName + " and " + yName, rowKey: xKey, rowLabel: xName, names: { [yKey]: yName } }}>
       <Grid horizontal />
       <Scatter dataKey={yKey} fill={ink(0)} />
-      <XAxis tickMode="data" labels={points.map(p => label((p as Row)[xKey]))} numTicks={5} />
+      <XAxis tickMode="domain" formatDomainTick={d => label(d.getTime() / unit)} numTicks={5} />
       <YAxis orientation="left" />
       <ChartTooltip showDatePill={false} content={({ point }) => <div className="px-3 py-2 text-xs">
         {xName} {label(point[xKey])} · {yName} {label(point[yKey])}

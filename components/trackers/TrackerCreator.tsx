@@ -51,7 +51,7 @@ export function TrackerCreator({
       const res = await design({ userId, message: text, current: draft ?? undefined });
       setReply(res.reply);
       if (res.tracker) {
-        const suggestion = res.tracker as TrackerDraft;
+        const suggestion = res.tracker;
         if (initial) {
           // Keep fields with history if a proposed change removes or retypes them.
           const prior = new Map(initial.fields.map((f) => [f.key, f]));

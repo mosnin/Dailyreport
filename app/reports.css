@@ -577,3 +577,47 @@
 .rq-trend-link small { display:block; color:#acada9; font-size:13px; margin-top:3px; }
 .rq-trend-link strong { font-size:19px; font-variant-numeric:tabular-nums; font-weight:530; }
 .rq-trend-link:hover { color:var(--ivory); }
+
+.rq-day-field { position:relative; display:grid; min-height:44px; place-items:center; font-size:16px; font-weight:500; border-radius:8px; }
+.rq-day-field:focus-within { outline:2px solid var(--ivory); outline-offset:3px; }
+.rq-day-field:hover { color:var(--ivory); text-decoration:underline; text-underline-offset:4px; }
+.rq-day-field input { position:absolute; opacity:0; inset:0; width:100%; height:100%; color-scheme:dark; min-width:0; cursor:pointer; font-size:16px; }
+.rq-day-field input::-webkit-calendar-picker-indicator { position:absolute; inset:0; width:100%; height:100%; cursor:pointer; }
+.rq-metrics { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:20px 16px; margin-top:20px; }
+.rq-metrics label,.rq-metrics legend { font-size:14px; color:#ccc; display:grid; gap:8px; }
+.rq-metrics :is(input,textarea) { width:100%; min-width:0; border:1px solid #333; background:#050505; color:white; padding:10px 12px; font-size:16px; border-radius:9px; line-height:1.4; min-height:46px; }
+.rq-metrics :is(input,textarea)::placeholder { color:#939393; font-size:14px; }
+.rq-metrics :is(input,textarea):focus-visible { outline:2px solid var(--ivory); outline-offset:1px; }
+.rq-scale { display:grid; grid-template-columns:repeat(10,minmax(0,1fr)); gap:6px; margin-top:10px; }
+.rq-scale button { display:grid; place-content:center; border:1px solid #353535; min-height:44px; border-radius:9px; color:#d6d6d6; font-size:15px; font-variant-numeric:tabular-nums; }
+.rq-scale button:hover { border-color:#8c8c8c; }
+.rq-scale [aria-pressed=true] { background:var(--ivory); color:#111; font-weight:620; border-color:transparent; }
+.rq-conflict { color:#fafaf8; margin-top:8px; font-size:14px; }
+.rq-conflict button { margin-right:16px; text-decoration:underline; text-underline-offset:4px; }
+.rq-checkin-footer { display:flex; justify-content:space-between; align-items:center; gap:12px; position:sticky; bottom:var(--rq-tabs-space,0px); z-index:3; padding-block:14px max(14px,env(safe-area-inset-bottom)); background:linear-gradient(0deg,#000 87%,transparent); }
+.rq-checkin-footer button { flex:none; min-height:44px; }
+.rq-checkin-footer p { display:flex; align-items:center; gap:5px; color:#bcbcbc; font-size:14px; }
+.rq-metric-grid { display:grid; gap:16px; grid-template-columns:repeat(auto-fit,minmax(min(380px,100%),1fr)); }
+.rq-metric-grid:empty { display:none; }
+.rq-metric-graph h2 { font-size:17px; margin-bottom:20px; }
+.rq-metric-highlights { display:flex; justify-content:space-between; gap:20px; align-items:center; flex-wrap:wrap; }
+.rq-metric-highlights > div { font-size:14px; color:#c8c8c8; display:grid; gap:4px; }
+.rq-metric-highlights strong { font-size:23px; font-variant-numeric:tabular-nums; font-weight:500; color:var(--ivory); letter-spacing:-.04em; }
+.rq-metric-highlights small { display:block; font-size:13px; color:#adadad; }
+.rq-metric-highlights .rq-score-highlight { display:flex; align-items:center; gap:14px; }
+.rq-score-highlight span { display:inline-block; color:#fafaf8; margin-bottom:4px; }
+.rq-metric-history h2 { margin-bottom:10px; }
+.rq-history-item { display:grid; width:100%; gap:15px; align-items:center; grid-template-columns:120px minmax(0,1fr) 24px; padding:14px 0; color:#bcbcbc; font-size:14px; text-align:left; }
+.rq-history-item+.rq-history-item { border-top:1px solid #272727; }
+.rq-history-item time { color:white; }
+.rq-history-item:hover :is(time,span,svg) { color:var(--ivory); }
+.rq-history-item span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+@media(max-width:760px) {
+ .rq-metrics { grid-template-columns:minmax(0,1fr); gap:16px; }
+ .rq-scale { grid-template-columns:repeat(5,minmax(0,1fr)); }
+ .rq-day-field { font-size:15px; }
+ .rq-metric-highlights .rq-score-highlight { width:100%; }
+ .rq-history-item { grid-template-columns:minmax(0,1fr) 24px; gap:5px; }
+ .rq-history-item span { grid-column:1; }
+ .rq-history-item svg { grid-area:1/2/3/3; }
+}

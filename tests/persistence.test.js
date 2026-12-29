@@ -517,3 +517,53 @@ describe("Trackers and goals at calendar boundaries",()=>{
     await owner.mutation(api.goals.remove,{goalId,expectedTitle:"Revised"});
   });
 });
+
+describe("Check-ins and measured trends",()=>{
+ it("preserves independent edits and compares only changed answers",async()=>{
+    const {owner,userId,other}=await fixture();
+    const args={userId,date};
+    const update=fields=>owner.mutation(api.health.upsert,{...args,...fields});
+    await update({energy:4,expected:{}});
+    await update({sleepHours:7.5,weight:70,expected:{}});
+    await update({energy:7,expected:{energy:4}});
+    await expect(update({energy:5,expected:{energy:4}})).rejects.toThrow(/changed/);
+    await update({clear:["weight"],expected:{weight:70}});
+    const value=await owner.query(api.health.getForDate,args);
+    expect(value).toMatchObject({energy:7,sleepHours:7.5});
+    expect(value).not.toHaveProperty("weight");
+    await expect(update({clear:["userId"]})).rejects.toThrow(/Unknown/);
+    await expect(update({clear:["energy","sleepHours"]})).rejects.toThrow(/at least one/);
+    for(const invalid of [{sleepHours:25},{exerciseMinutes:-1},{mood:0},{mood:1.9},{date:"2026-02-30",notes:"bad"}]){
+      await expect(update(invalid)).rejects.toThrow();
+    }
+    await expect(other.mutation(api.health.upsert,{...args,energy:10})).rejects.toThrow(/Unauthorized/);
+    expect(await other.query(api.health.getForDate,args)).toBeNull();
+ });
+ it("distinguishes unreported amounts from explicit zero and never backfills current progress",async()=>{
+    const {owner,userId}=await fixture();
+    const series=async()=>owner.query(api.lifeScore.getSeries,{userId,days:2});
+    const current=async()=>owner.query(api.lifeScore.getCurrent,{userId,windowDays:1});
+    const area=async key=>(await current()).areas.find(a=>a.key===key);
+    expect((await current()).composite).toBeNull();
+    expect((await current()).areas.every(a=>a.needsData)).toBe(true);
+    await owner.mutation(api.finances.upsert,{userId,date,income:100});
+    expect((await area("finance")).needsData).toBe(true);
+    await owner.mutation(api.finances.upsert,{userId,date,spending:0});
+    expect((await area("finance")).factors).toContainEqual({label:"Savings rate",value:"100%"});
+    await owner.mutation(api.finances.upsert,{userId,date,saved:0});
+    expect((await area("finance")).factors).toContainEqual({label:"Savings rate",value:"0%"});
+    await owner.mutation(api.health.upsert,{userId,date,notes:"Went outside"});
+    expect((await area("health")).needsData).toBe(true);
+    await owner.mutation(api.health.upsert,{userId,date,energy:9});
+    expect(await area("health")).toMatchObject({score:90,needsData:false,trend:null});
+    await owner.mutation(api.health.upsert,{userId,date,exerciseMinutes:0});
+    expect((await area("health")).score).toBeLessThan(90);
+    await owner.mutation(api.health.upsert,{userId,date:"2026-09-14",water:8});
+    expect(await owner.query(api.health.getRecent,{userId,days:1})).toHaveLength(1);
+    expect((await area("health")).trend).toBeLessThan(0);
+    const [previous,today]=await series();
+    expect(previous).toMatchObject({date:"2026-09-14",health:100,goals:null,finance:null,progress:null});
+    expect(today.finance).not.toBeNull();
+    expect(today.health).toBeLessThan(100);
+ });
+});

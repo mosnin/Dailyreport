@@ -4,284 +4,141 @@ import Link from "next/link";
 import { useQuery } from "@/lib/report-hooks";
 import { api } from "@/convex/_generated/api";
 import { useConvexUser } from "@/hooks/useConvexUser";
-import { cn } from "@/lib/utils";
 import { PageHeader } from "@/components/bento/PageHeader";
 import { BentoCard } from "@/components/bento/BentoCard";
-import { ScoreRing } from "@/components/bento/ScoreRing";
 import { Skeleton } from "@/components/ui/skeleton";
 import { LineTrend, AreaTrend, ScatterPlot } from "@/components/charts/Charts";
-import { scoreLabel } from "@/lib/areas";
+import { MetricOverview, MetricGraph, MetricHistory, countLabel } from "@/components/reports/MetricHistory";
+import { ArrowUpRight } from "@/components/icons";
+import { todayString } from "@/lib/utils";
 
-const ACCENT = "var(--health)";
-const SECTION_LABEL =
-  "text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground/60";
+function average(values: (number | undefined)[], name: string, unit: string) {
+  const nums = values.filter((n) => n !== undefined);
+  if (!nums.length) return [];
+  return [
+    {
+      name,
+      value: countLabel(nums.reduce((a, b) => a + b, 0) / nums.length) + unit,
+      detail: nums.length === 1 ? "1 day logged" : nums.length + " days logged",
+    },
+  ];
+}
 
-function LogTodayLink() {
-  return (
-    <Link
-      href="/reports/health"
-      className="inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-semibold text-[oklch(0.2_0.03_264)]"
-      style={{ background: ACCENT }}
-    >
-      Log today
+export default function Health() {
+  const { convexUserId: userId } = useConvexUser();
+  const rows = useQuery(api.health.getRecent, userId ? { userId, days: 60 } : "skip");
+  const scores = useQuery(api.lifeScore.getCurrent, userId ? { userId, windowDays: 60 } : "skip");
+  const today = todayString();
+  const link = (
+    <Link className="rq-text-link min-h-11" href="/reports/health">
+      {rows?.some((r) => r.date === today) ? "Edit today" : "Log today"} <ArrowUpRight />
     </Link>
   );
-}
-
-function avg(values: (number | undefined | null)[]): number | null {
-  const nums = values.filter((v): v is number => typeof v === "number");
-  if (nums.length === 0) return null;
-  return nums.reduce((a, b) => a + b, 0) / nums.length;
-}
-
-function NotEnoughData() {
-  return (
-    <p className="text-sm text-muted-foreground/70 py-8 text-center">
-      Not enough data yet
-    </p>
-  );
-}
-
-function StatTile({
-  label,
-  value,
-  suffix,
-  delay,
-}: {
-  label: string;
-  value: string;
-  suffix?: string;
-  delay?: number;
-}) {
-  return (
-    <BentoCard className="flex flex-col justify-between" delay={delay}>
-      <p className={SECTION_LABEL}>{label}</p>
-      <p className="text-2xl font-bold numeral mt-3">
-        {value}
-        {suffix && (
-          <span className="text-sm font-medium text-muted-foreground ml-1">
-            {suffix}
-          </span>
-        )}
-      </p>
-    </BentoCard>
-  );
-}
-
-export default function HealthAnalyticsPage() {
-  const { convexUserId } = useConvexUser();
-
-  const rows = useQuery(
-    api.health.getRecent,
-    convexUserId ? { userId: convexUserId, days: 60 } : "skip"
-  ) as any[] | undefined;
-
-  const lifeScore = useQuery(
-    api.lifeScore.getCurrent,
-    convexUserId ? { userId: convexUserId, windowDays: 60 } : "skip"
-  );
-
-  const header = (
-    <PageHeader
-      eyebrow="Life domain"
-      title="Health"
-      action={<LogTodayLink />}
-    />
-  );
-
-  // Loading.
-  if (!convexUserId || rows === undefined) {
+  const header = <PageHeader title="Health" eyebrow="Last 60 days" action={rows?.length ? link : null} />;
+  if (!rows)
     return (
-      <div className="space-y-4 pb-6">
+      <div>
         {header}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-          <Skeleton className="col-span-2 lg:col-span-1 h-44 rounded-3xl" />
-          <Skeleton className="h-44 rounded-3xl" />
-          <Skeleton className="h-44 rounded-3xl" />
-          <Skeleton className="h-44 rounded-3xl" />
-          <Skeleton className="col-span-2 lg:col-span-2 h-72 rounded-3xl" />
-          <Skeleton className="col-span-2 lg:col-span-2 h-72 rounded-3xl" />
-        </div>
+        <Skeleton className="w-full h-64" />
       </div>
     );
-  }
-
-  // Empty.
-  if (rows.length === 0) {
+  if (!rows.length)
     return (
-      <div className="space-y-4 pb-6">
+      <div className="rq-reflect">
         {header}
-        <BentoCard className="flex flex-col items-center justify-center text-center py-16 gap-4">
-          <p className="text-base font-semibold">No health logs yet</p>
-          <LogTodayLink />
+        <BentoCard>
+          <h2>Start with last night’s sleep</h2>
+          <p className="my-2 text-sm text-muted-foreground">
+            Record your sleep and mood on two days to compare them here.
+          </p>
+          {link}
         </BentoCard>
       </div>
     );
-  }
-
-  const healthArea: any = (lifeScore as any)?.areas?.find(
-    (a: any) => a.key === "health"
-  );
-  const hasScore = !!healthArea && !healthArea.needsData;
-
-  const avgSleep = avg(rows.map((r) => r.sleepHours));
-  const avgExercise = avg(rows.map((r) => r.exerciseMinutes));
-  const avgMood = avg(rows.map((r) => r.mood));
-
-  const chartData = rows.map((r) => ({
-    date: r.date,
-    label: new Date(r.date + "T12:00:00").toLocaleDateString("en-US", {
-      month: "short",
-      day: "numeric",
-    }),
-    sleepHours: r.sleepHours,
-    mood: r.mood,
-    energy: r.energy,
-    exerciseMinutes: r.exerciseMinutes,
-  }));
-
-  const sleepData = chartData.filter((d) => typeof d.sleepHours === "number");
-  const moodEnergyData = chartData.filter(
-    (d) => typeof d.mood === "number" || typeof d.energy === "number"
-  );
-  const exerciseData = chartData.filter(
-    (d) => typeof d.exerciseMinutes === "number"
-  );
-  const maxMinutes = Math.max(
-    0,
-    ...rows.map((r) => (typeof r.exerciseMinutes === "number" ? r.exerciseMinutes : 0))
-  );
-
-  const scatterData = rows
-    .filter(
-      (r) => typeof r.sleepHours === "number" && typeof r.mood === "number"
-    )
-    .map((r) => ({ sleepHours: r.sleepHours, mood: r.mood }));
-
+  const metrics = [
+    ...average(
+      rows.map((r) => r.sleepHours),
+      "Avg. sleep",
+      " h",
+    ),
+    ...average(
+      rows.map((r) => r.exerciseMinutes),
+      "Avg. exercise",
+      " min",
+    ),
+    ...average(
+      rows.map((r) => r.mood),
+      "Avg. mood",
+      " / 10",
+    ),
+  ];
+  const sleep = rows.filter((r) => r.sleepHours != null);
+  const mood = rows.filter((r) => r.mood != null || r.energy != null);
+  const exercise = rows.filter((r) => r.exerciseMinutes != null);
+  const pairs = sleep.filter((r) => r.mood != null);
+  const series = [
+    { key: "mood", name: "Mood" },
+    { key: "energy", name: "Energy" },
+  ].filter((s) => mood.some((r) => (s.key === "mood" ? r.mood != null : r.energy != null)));
   return (
-    <div className="space-y-4 pb-6">
+    <div className="rq-reflect space-y-5">
       {header}
-
-      {/* Top row: score + stats */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-        <BentoCard
-          className="col-span-2 lg:col-span-1 flex flex-col items-center justify-center text-center"
-          delay={0.02}
-        >
-          <p className={SECTION_LABEL}>Health score</p>
-          {hasScore ? (
-            <>
-              <div className="my-3">
-                <ScoreRing value={healthArea.score} color={ACCENT} size={112}>
-                  <div className="text-center">
-                    <p className="text-2xl font-bold numeral text-foreground">
-                      {Math.round(healthArea.score)}
-                    </p>
-                    <p className="text-[10px] text-muted-foreground">/ 100</p>
-                  </div>
-                </ScoreRing>
-              </div>
-              <p className="text-sm font-semibold">{scoreLabel(healthArea.score)}</p>
-            </>
-          ) : (
-            <p className="text-sm text-muted-foreground mt-4">
-              Log more days to unlock your score.
-            </p>
-          )}
-        </BentoCard>
-
-        <StatTile
-          label="Avg sleep"
-          value={avgSleep != null ? avgSleep.toFixed(1) : "-"}
-          suffix={avgSleep != null ? "hrs" : undefined}
-          delay={0.04}
-        />
-        <StatTile
-          label="Avg exercise"
-          value={avgExercise != null ? Math.round(avgExercise).toString() : "-"}
-          suffix={avgExercise != null ? "min" : undefined}
-          delay={0.06}
-        />
-        <StatTile
-          label="Avg mood"
-          value={avgMood != null ? avgMood.toFixed(1) : "-"}
-          suffix={avgMood != null ? "/ 10" : undefined}
-          delay={0.08}
-        />
-      </div>
-
-      {/* Charts */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-        <BentoCard className="col-span-2 lg:col-span-2" delay={0.1}>
-          <p className={SECTION_LABEL}>Sleep</p>
-          <h2 className="font-semibold mt-1 mb-3">Hours per night</h2>
-          {sleepData.length >= 2 ? (
+      <MetricOverview area={scores?.areas.find((a) => a.key === "health")} name="Health" metrics={metrics} />
+      <div className="rq-metric-grid">
+        {sleep.length >= 2 && (
+          <MetricGraph title="Sleep per night">
+            <AreaTrend data={sleep} dataKey="sleepHours" name="Sleep" domain={[0, 12]} suffix=" h" />
+          </MetricGraph>
+        )}
+        {mood.length >= 2 && (
+          <MetricGraph title={series.map((s) => s.name).join(" & ")}>
+            <LineTrend height={200} data={mood} series={series} domain={[0, 10]} />
+          </MetricGraph>
+        )}
+        {exercise.length >= 2 && (
+          <MetricGraph title="Daily exercise">
             <AreaTrend
-              data={sleepData}
-              dataKey="sleepHours"
-              name="Sleep"
-              color="var(--progress)"
-              domain={[0, 12]}
-              suffix="h"
-            />
-          ) : (
-            <NotEnoughData />
-          )}
-        </BentoCard>
-
-        <BentoCard className="col-span-2 lg:col-span-2" delay={0.12}>
-          <p className={SECTION_LABEL}>Mood &amp; energy</p>
-          <h2 className="font-semibold mt-1 mb-3">Daily 1-10</h2>
-          {moodEnergyData.length >= 2 ? (
-            <LineTrend
-              data={moodEnergyData}
-              series={[
-                { key: "mood", name: "Mood", color: "var(--emotional)" },
-                { key: "energy", name: "Energy", color: "var(--health)" },
-              ]}
-              domain={[0, 10]}
-            />
-          ) : (
-            <NotEnoughData />
-          )}
-        </BentoCard>
-
-        <BentoCard className="col-span-2 lg:col-span-2" delay={0.14}>
-          <p className={SECTION_LABEL}>Movement</p>
-          <h2 className="font-semibold mt-1 mb-3">Exercise minutes</h2>
-          {exerciseData.length >= 2 ? (
-            <AreaTrend
-              data={exerciseData}
+              data={exercise}
               dataKey="exerciseMinutes"
               name="Exercise"
-              color="var(--health)"
-              domain={[0, Math.max(60, maxMinutes)]}
-              suffix="m"
+              domain={[0, 60]}
+              suffix=" min"
             />
-          ) : (
-            <NotEnoughData />
-          )}
-        </BentoCard>
-
-        <BentoCard className="col-span-2 lg:col-span-2" delay={0.16}>
-          <p className={SECTION_LABEL}>Correlation</p>
-          <h2 className="font-semibold mt-1 mb-3">Sleep vs mood</h2>
-          {scatterData.length >= 2 ? (
+          </MetricGraph>
+        )}
+        {pairs.length >= 2 && (
+          <MetricGraph title="Sleep and mood on the same day">
             <ScatterPlot
-              data={scatterData}
+              data={pairs}
               xKey="sleepHours"
               yKey="mood"
-              xName="Sleep (hrs)"
+              xName="Sleep (hours)"
               yName="Mood"
-              color="var(--emotional)"
               xDomain={[0, 12]}
               yDomain={[0, 10]}
+              height={200}
             />
-          ) : (
-            <NotEnoughData />
-          )}
-        </BentoCard>
+          </MetricGraph>
+        )}
       </div>
+      <MetricHistory
+        rows={rows}
+        base="/reports/health"
+        summary={(r) =>
+          [
+            r.sleepHours != null && r.sleepHours + " h sleep",
+            r.mood != null && "Mood " + r.mood + "/10",
+            r.energy != null && "Energy " + r.energy + "/10",
+            r.exerciseMinutes != null && r.exerciseMinutes + " min exercise",
+          ]
+            .filter(Boolean)
+            .join(" · ") ||
+          r.exerciseType ||
+          r.win ||
+          r.notes ||
+          "Health report"
+        }
+      />
     </div>
   );
 }

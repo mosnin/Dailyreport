@@ -64,6 +64,8 @@ export interface XAxisProps {
    * `"domain"` — evenly spaced ticks across the time domain (may not align with hover).
    */
   tickMode?: "domain" | "data";
+  /** Format limits and intermediate ticks on a non-calendar domain. */
+  formatDomainTick?: (position:Date)=>string;
   /** Optional labels aligned with data rows for the displayed ticks. */
   labels?: string[];
 }
@@ -465,10 +467,12 @@ function buildDataAlignedTicks({
 }
 
 function buildDomainTicks({
+  formatDomainTick,
   marginLeft,
   numTicks,
   xScale,
 }: {
+  formatDomainTick?: XAxisProps["formatDomainTick"];
   marginLeft: number;
   numTicks: number;
   xScale: {
@@ -494,7 +498,7 @@ function buildDomainTicks({
   for (let i = 0; i < tickCount; i++) {
     const t = i / (tickCount - 1);
     const date = new Date(startTime + t * timeRange);
-    const label = shortDateFmt.format(date);
+    const label = formatDomainTick?.(date) ?? shortDateFmt.format(date);
     if (seenLabels.has(label)) {
       continue;
     }
@@ -605,6 +609,7 @@ const XAxisInner = memo(function XAxisInner({
   numTicks = 5,
   tickerHalfWidth = 50,
   tickMode = "data",
+  formatDomainTick,
   labels: labelsProp,
   hoverEffect = "auto",
   activeLabelColor = chartCssVars.indicatorColor,
@@ -639,6 +644,7 @@ const XAxisInner = memo(function XAxisInner({
 
     if (tickMode === "domain") {
       return buildDomainTicks({
+        formatDomainTick,
         marginLeft: margin.left,
         numTicks: resolvedNumTicks,
         xScale,
@@ -648,6 +654,7 @@ const XAxisInner = memo(function XAxisInner({
     // No brush: evenly spaced ticks across the full domain (data + projection).
     if (projectionExtendsScale && xDomain == null) {
       return buildDomainTicks({
+        formatDomainTick,
         marginLeft: margin.left,
         numTicks: resolvedNumTicks,
         xScale,
@@ -678,6 +685,7 @@ const XAxisInner = memo(function XAxisInner({
     return dataTicks;
   }, [
     tickMode,
+    formatDomainTick,
     xDomain,
     data,
     dateLabels,

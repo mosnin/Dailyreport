@@ -232,3 +232,18 @@ test("only the owner can retrieve report context and update a weekly revision", 
   const [next] = await queries(primary,[{...context,args:{...context.args,start:"2025-01-06"}}]) as { plan:string }[];
   assert.equal(next.plan,args.responses.nextWeekPlan);
 });
+
+test("a remote check-in can resolve an edit without overwriting the rest of the day", async () => {
+  const args = {userId:"originalA",date:"2025-01-02"};
+  const call = (fields:Record<string,unknown>)=>({name:"finances:upsert",args:{...args,...fields}});
+  await write(primary,call({income:180,notes:"review",expected:{}}),"mutation");
+  await write(primary,call({spending:0,expected:{}}),"mutation");
+  await assert.rejects(write(primary,call({spending:10,expected:{}}),"mutation"));
+  await write(primary,call({clear:["notes"],expected:{notes:"review"}}),"mutation");
+  const query={name:"finances:getForDate",args};
+  const [after]=await queries(primary,[query]) as {income:number;spending:number;notes?:string}[];
+  assert.equal(after.income,180);
+  assert.equal(after.spending,0);
+  assert(!("notes" in after));
+  await assert.rejects(queries(secondary,[query]));
+});
