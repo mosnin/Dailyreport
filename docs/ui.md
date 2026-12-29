@@ -8,13 +8,16 @@ The protected workspace uses one Kumo sidebar in `components/layout/ReportBar.ts
 | --- | --- |
 | `/today` | The seven-day report strip, current curriculum, tracker comparison and shortcuts. Overview, List and Graph use the same saved order, focus and visibility preferences. |
 | `/reports/daily?date=YYYY-MM-DD` | The journal for a local calendar date. The first and last prompts are required. Full report keeps the other prompts in disclosures. One at a time keeps the saved order and allows skipping optional questions. |
+| `/progress` | Streaks, level, activity comparisons, the calendar of active days and earned badges. |
 | `/calendar` and `/reports/weekly` | A day picker, saved reports, revision controls and the weekly review. |
 | `/trackers` and `/log` | Templates, scoring rules, tracker history and daily entries. Tracker keys, including the palette IDs, remain compatible with saved records. |
 | `/reports/education` | Study sessions and notes shared with Applied IQ. |
 | `/learn#curricula` | Curriculum library, resume, creation and search. |
 | `/learn#pages` | Flat topic index, one-level reader, parents, related pages, study notes and assessments. |
-| `/learn#graph` and `/learn#table` | Spatial and tabular views of the current knowledge base. |
+| `/learn#graph` and `/learn#table` | A map of related concepts and a sortable comparison. On a phone, choose which measure appears next to each subject. |
+| `/learn#review` | The study queue, including upcoming reviews and transfer tasks. |
 | `/learn#analytics` and `/learn#evidence` | Mastery, practice and the evidence behind each assessment. |
+| `/search` | Search the current account’s reports and learning record. |
 | `/agents` | Managed MCP access. See [connection instructions](mcp.md). |
 
 Only explicit example URLs under `/explore` use example records. The public root is the [adapted marketing release](../scripts/marketing/README.md). Sign-in, account creation and password changes stay on Reports. See [private storage](private-storage.md) for the production configuration.
@@ -48,6 +51,10 @@ Changing the time zone keeps every dated report and log on its saved day. Applie
 `/progress` draws from the signed-in account’s reports, tracker entries, practice, study sessions and Applied IQ assessments. The authenticated, uncached `/api/progress` projection returns activity counts, dates and field summaries. It never returns journal text, the user’s answers or credentials. Pages recheck ownership on every request. If the learning service cannot answer, Reports still shows its own history and withholds combined levels, badges and streaks until the service reconnects.
 
 Each day can contribute up to 40 XP. A daily report, a study session with minutes, and an assessment each earn 10. A tracker entry and a completed practice each earn 5. Each category counts once per local calendar day. The current streak includes yesterday until today ends. A level takes 100 XP. Edits recalculate the totals from saved work. No separate points ledger or migration is needed.
+
+Daily activity compares 7, 30 or 90 days with the preceding period. Select a date range in the legend to hide or restore its line. Arrow keys move through the chart. **View as table** shows the dates and XP for the visible lines in the same column order.
+
+Evidence distinguishes independent passes, work below the pass threshold and guided or prompted practice. Pending review can overlap any of these results. Excluding an attempt preserves it in the record.
 
 Assessment results still follow the Applied IQ rubric. Accepted transfer evidence requires two independent passes at least seven days apart, on different tasks with different evidence. Activity, self-ratings, notes, attendance and XP cannot grant mastery.
 

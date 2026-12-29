@@ -15,6 +15,9 @@ import {
   useSyncExternalStore,
 } from "react";
 import { cn } from "@/lib/utils";
+import { Input } from "@/components/ui/fields";
+import { Pressable } from "@/components/ui/button";
+import { Table2 } from "@/components/icons";
 import { useChartConfig } from "./chart-config-context";
 import type { ChartDescription, ChartText } from "./chart-description";
 import { useStaticChartPreview } from "./static-chart-preview-context";
@@ -42,6 +45,8 @@ export interface ChartAccessibilityOptions {
   formatValue?: (value: number) => string;
   /** Formats what names a row, e.g. its date. */
   formatRow?: (value: unknown) => string;
+  /** Give every date in a period comparison its own value and accessible label. */
+  cellLabel?: ChartText["cellLabel"];
   /** Most rows to put in the page. Default: 100 */
   maxRows?: number;
 }
@@ -180,6 +185,7 @@ export function useChartAccessibility({
   // stable one.
   const names = options?.names ? JSON.stringify(options.names) : undefined;
   const {
+    cellLabel,
     formatRow,
     formatValue = chartFormat ?? formatNumber,
     maxRows = DEFAULT_MAX_ROWS,
@@ -191,6 +197,7 @@ export function useChartAccessibility({
     () =>
       isDescribed
         ? describe({
+            cellLabel,
             formatRow,
             formatValue,
             maxRows,
@@ -203,6 +210,7 @@ export function useChartAccessibility({
         : null,
     [
       describe,
+      cellLabel,
       formatRow,
       formatValue,
       isDescribed,
@@ -359,7 +367,7 @@ function PointExplorer({
 
   return (
     <>
-      <input
+      <Input
         aria-label={`Explore ${label}`}
         aria-valuetext={text}
         className="sr-only top-0 left-0"
@@ -407,18 +415,19 @@ function TableToggle({
     : undefined;
   return (
     <div className="relative mt-3" data-slot="chart-table">
-      <button
+      <Pressable
         aria-controls={id}
         aria-expanded={isOpen}
         className={cn(
-          "rounded-md text-muted-foreground text-sm underline-offset-4 hover:text-foreground hover:underline",
+          "inline-flex min-h-11 items-center gap-2 rounded-md text-muted-foreground text-sm underline-offset-4 hover:text-foreground hover:underline",
           FOCUS_RING
         )}
         onClick={() => setIsOpen((open) => !open)}
         type="button"
       >
+        <Table2 size={16} />
         {isOpen ? "Hide table" : "View as table"}
-      </button>
+      </Pressable>
       <div
         className={
           isOpen
@@ -443,6 +452,7 @@ const DataTable = memo(function DataTable({
 }) {
   // Rows can wait: streaming data shouldn't cost the drawing its frames.
   const { columns, note, rowLabel, rows } = useDeferredValue(description);
+  const separateLabels = Boolean(rows[0]?.cellLabels);
   return (
     <table className="w-full border-collapse text-sm tabular-nums">
       <caption
@@ -457,9 +467,11 @@ const DataTable = memo(function DataTable({
       </caption>
       <thead>
         <tr className="border-b text-muted-foreground">
-          <th className="px-3 py-2 text-left font-normal" scope="col">
-            {rowLabel}
-          </th>
+          {!separateLabels && (
+            <th className="px-3 py-2 text-left font-normal" scope="col">
+              {rowLabel}
+            </th>
+          )}
           {columns.map((column) => (
             <th
               className="px-3 py-2 text-right font-normal"
@@ -474,12 +486,18 @@ const DataTable = memo(function DataTable({
       <tbody>
         {rows.map((row) => (
           <tr className="border-b last:border-0" key={row.index}>
-            <th className="px-3 py-1.5 text-left font-normal" scope="row">
-              {row.header}
-            </th>
+            {!separateLabels && (
+              <th className="px-3 py-1.5 text-left font-normal" scope="row">
+                {row.header}
+              </th>
+            )}
             {row.cells.map((cell, at) => (
               <td className="px-3 py-1.5 text-right" key={columns[at]?.key}>
-                {cell}
+                {row.cellLabels ? (
+                  <span data-slot="chart-pair">
+                    <span>{row.cellLabels[at]}</span>{" "}<span>{cell}</span>
+                  </span>
+                ) : cell}
               </td>
             ))}
           </tr>

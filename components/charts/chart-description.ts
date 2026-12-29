@@ -10,6 +10,8 @@ export interface ChartTableRow {
   index: number;
   header: string;
   cells: string[];
+  /** Comparison lines can pair different dates on the same row. */
+  cellLabels?: string[];
 }
 
 export interface ChartDescription {
@@ -37,6 +39,7 @@ export interface ChartText {
   names?: Record<string, string>;
   formatValue: (value: number) => string;
   formatRow?: (value: unknown) => string;
+  cellLabel?: (row: ChartRow, key: string) => string;
   maxRows: number;
   /** `undefined` is the viewer's own. */
   timeZone?: string;
@@ -215,6 +218,8 @@ export function describeSeries(input: SeriesInput): ChartDescription {
     rowLabel = humanizeKey(rowKey),
   } = input;
   const rowName = (index: number) => formatRow(data[index]?.[rowKey]);
+  const { cellLabel } = input;
+  const pointName = (index: number, key: string) => cellLabel?.(data[index], key) ?? rowName(index);
   const cell = (index: number, key: string) => {
     const value = numberAt(data[index], key);
     return value === null ? NO_DATA : formatValue(value);
@@ -233,7 +238,9 @@ export function describeSeries(input: SeriesInput): ChartDescription {
     data.length === 0
       ? [`${kind} with no data.`]
       : [
-          `${title} by ${rowLabel.toLowerCase()}, ${rowName(0)} to ${rowName(data.length - 1)}, ${plural(data.length, "point")}.`,
+          cellLabel
+            ? `${title}, ${plural(data.length, "point")} per series.`
+            : `${title} by ${rowLabel.toLowerCase()}, ${rowName(0)} to ${rowName(data.length - 1)}, ${plural(data.length, "point")}.`,
         ];
   if (input.details) {
     sentences.push(...input.details(formatRow));
@@ -242,7 +249,7 @@ export function describeSeries(input: SeriesInput): ChartDescription {
     const range = extremes(data, key);
     if (range) {
       sentences.push(
-        `${label}: lowest ${cell(range.low, key)} (${rowName(range.low)}), highest ${cell(range.high, key)} (${rowName(range.high)}).`
+        `For ${label}, the lowest value was ${cell(range.low, key)} (${pointName(range.low, key)}) and the highest was ${cell(range.high, key)} (${pointName(range.high, key)}).`
       );
     }
   }
@@ -255,6 +262,7 @@ export function describeSeries(input: SeriesInput): ChartDescription {
       index,
       header: rowName(index),
       cells: columns.map((column) => cell(index, column.key)),
+      cellLabels: cellLabel && columns.map(({ key }) => cellLabel(data[index], key)),
     })),
     note:
       indices.length < data.length
@@ -262,10 +270,11 @@ export function describeSeries(input: SeriesInput): ChartDescription {
         : null,
     summary: sentences.join(" "),
     pointCount: data.length,
-    describePoint: (index) =>
-      `${rowName(index)}: ${columns
-        .map((column) => `${column.label} ${cell(index, column.key)}`)
-        .join(", ")}`,
+    describePoint: (index) => cellLabel
+      ? columns.map(({ key }) => `${cellLabel(data[index], key)}, ${cell(index, key)}`).join(". ")
+      : `${rowName(index)}: ${columns
+          .map((column) => `${column.label} ${cell(index, column.key)}`)
+          .join(", ")}`,
   };
 }
 

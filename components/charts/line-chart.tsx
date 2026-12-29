@@ -85,6 +85,8 @@ export interface LineChartProps extends ChartAccessibilityProps {
   style?: CSSProperties;
   /** Fires when the internal chart phase changes (e.g. OG capture readiness). */
   onPhaseChange?: (phase: ChartPhase) => void;
+  /** Keep controls next to their lines, ahead of the expanded data table. */
+  legend?: ReactNode;
   /** Child components (Line, Grid, ChartTooltip, etc.) */
   children: ReactNode;
 }
@@ -188,6 +190,7 @@ export function LineChart({
   valueDomain,
   style,
   onPhaseChange,
+  legend,
   children: childrenProp,
   accessibility,
 }: LineChartProps) {
@@ -287,6 +290,7 @@ export function LineChart({
         ) : null}
         {a11y.layer}
       </div>
+      {legend}
       {a11y.table}
     </LazyMotion>
   );

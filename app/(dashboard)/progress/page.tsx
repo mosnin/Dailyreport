@@ -168,7 +168,9 @@ function Pattern({ stats }: { stats: Progress }) {
   const n = Number(length);
   const periodData = useMemo(() => period(stats.days, stats.today, n), [stats, n]);
   const { rows, change, current, previous, active, attempts, reports, trackers, minutes } = periodData;
-  const points = useMemo(() => rows.map((d) => ({ ...d, label: formatDate(d.date) })), [rows]);
+  const points = useMemo(() => rows.map(d => ({
+    ...d, label: formatDate(d.date), priorLabel: formatDate(shiftDay(d.date, -n)),
+  })), [rows, n]);
   const span = (offset: number) =>
     formatDate(shiftDay(stats.today, 1 - n + offset)) + " – " + formatDate(shiftDay(stats.today, offset));
   const readings = useMemo(
@@ -199,6 +201,7 @@ function Pattern({ stats }: { stats: Progress }) {
             key={length}
             data={points}
             title="Experience points earned each day"
+            tableDate={(row, key) => String(key === "previous" ? row.priorLabel : row.label)}
             domain={[0, Object.values(rewards).reduce((sum, xp) => sum + xp, 0)]}
             suffix=" XP"
             height={218}
@@ -207,7 +210,7 @@ function Pattern({ stats }: { stats: Progress }) {
               { key: "previous", name: span(-n) },
             ]}
             detail={(row) => (
-              <span className="quest-detail">Compared with {formatDate(shiftDay(String(row.date), -n))}</span>
+              <span className="quest-detail">Compared with {String(row.priorLabel)}</span>
             )}
           />
         ) : (

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { Pressable } from "@/components/ui/button";
 import { LineChart } from "./line-chart";
 import { ParticleLine } from "./particle-line";
@@ -43,6 +43,8 @@ type TrendProps = {
   suffix?: string;
   title?: string;
   detail?: (row: Row) => ReactNode;
+  /** Show a data table with the matching date for each visible series. */
+  tableDate?: (row: Row, seriesKey: string) => string;
 };
 
 function unchangedDomain(values: number[], requested?: Domain): Domain | undefined {
@@ -62,36 +64,36 @@ function NoPoints() {
   return <p className="chart-empty">No entries in this period.</p>;
 }
 
-function Key({ series, hidden, onToggle }: {
+function Key({ series, hidden, onToggle, chronological }: {
+  chronological?: boolean;
   series: Series[];
   hidden?: string[];
   onToggle?: (key: string) => void;
 }) {
   if (series.length < 2) return null;
-  return (
-    <div className="chart-key">
-      {series.map((s, i) => {
-        const swatch = <><i style={{ background: ink(i) }} />{s.name}</>;
-        if (!onToggle) return <span key={s.key}>{swatch}</span>;
-        const visible = !hidden?.includes(s.key);
-        return (
-          <Pressable key={s.key} type="button" aria-pressed={visible}
-            disabled={visible && hidden?.length === series.length - 1}
-            onClick={() => onToggle(s.key)}>{swatch}</Pressable>
-        );
-      })}
-    </div>
-  );
+  const choices = series.map((s, i) => {
+    const swatch = <><i style={{ background: ink(i) }} />{s.name}</>;
+    if (!onToggle) return <span key={s.key}>{swatch}</span>;
+    const visible = !hidden?.includes(s.key);
+    return (
+      <Pressable key={s.key} type="button" aria-pressed={visible}
+        disabled={visible && hidden?.length === series.length - 1}
+        onClick={() => onToggle(s.key)}>{swatch}</Pressable>
+    );
+  });
+  return <div className="chart-key">{chronological ? choices.reverse() : choices}</div>;
 }
 
 // Empty values stay empty. Date-only entries are local noon so labels do
 // not slip backwards one day west of Greenwich. For ordered non-date labels,
 // use ordinal slots internally and expose only the original human labels.
-export function LineTrend({ data, xKey = "label", series, height = 240, domain, suffix = "", title, detail }: TrendProps) {
+export function LineTrend({ data, xKey = "label", series, height = 240, domain, suffix = "", title, detail, tableDate }: TrendProps) {
   const [muted, setMuted] = useState<string[]>([]);
   const hidden = muted.filter(key => series.some(s => s.key === key));
   const active = series.map((s, i) => ({ ...s, color: ink(i), primary: i === 0 }))
     .filter(s => hidden.length === series.length || !hidden.includes(s.key));
+  // Bklit reads table columns in paint order, with the primary line on top.
+  const layers = [...active].reverse();
   const chart = useMemo(() => {
     const base = data.map((entry, i) => {
       const date = toDate(entry.date) ?? toDate(entry[xKey]);
@@ -111,14 +113,20 @@ export function LineTrend({ data, xKey = "label", series, height = 240, domain, 
       ticks: base.map(r => r.date && toDate(r.title) ? shortDay.format(r.date) : r.title),
     };
   }, [data, xKey]);
-  const rows = useCallback((point: Row) => active.map(s => ({
+  const rows = (point: Row) => (tableDate ? layers : active).map(s => ({
     color: s.color, label: s.name, value: label(point[s.key], suffix),
-  })), [active, suffix]);
+  }));
   const values = data.flatMap(d => active.map(s => d[s.key]).filter(numeric));
   if (!values.length && !hidden.length) return <NoPoints />;
   const name = title ?? active.map(s => s.name).join(", ");
   const scale = unchangedDomain(values, domain);
   const compact = height < 150;
+  const singlePeriod = tableDate && layers.length === 1
+    ? chart.rows.map(row => tableDate(row, layers[0].key))
+    : undefined;
+  const legend = <Key series={series} chronological={Boolean(tableDate)} hidden={hidden} onToggle={key => setMuted(
+    hidden.includes(key) ? hidden.filter(k => k !== key) : [...hidden, key]
+  )} />;
 
   return (
     <div className="chart-frame" data-chart="trend">
@@ -129,31 +137,31 @@ export function LineTrend({ data, xKey = "label", series, height = 240, domain, 
           {detail?.(chart.rows[0])}
         </div>
       ) : !values.length ? <NoPoints /> : (
-        <LineChart data={chart.rows} xDataKey="__time" valueDomain={scale}
+        <LineChart data={chart.rows} xDataKey="__time" valueDomain={scale} legend={legend}
           margin={{ top: compact ? 14 : 28, right: 24, bottom: 36, left: compact ? 24 : 39 }}
           style={{ height, touchAction: "pan-y" }} aspectRatio=""
           accessibility={{
             label: name, names: Object.fromEntries(active.map(s => [s.key, s.name])),
-            rowKey: "__displayLabel", rowLabel: "Period", formatValue: v => label(v, suffix),
+            table: tableDate ? "toggle" : "hidden",
+            rowKey: "__displayLabel", rowLabel: "Period", cellLabel: tableDate,
+            formatValue: v => label(v, suffix),
           }}>
           <Grid horizontal vertical={false} numTicksRows={compact ? 2 : 4}
             highlightRowValues={scale && scale[0] < 0 ? [0] : []}
             highlightRowStroke="var(--chart-label)" highlightRowStrokeDasharray="4 4" />
-          {[...active].reverse().map(s => (
+          {layers.map(s => (
             <ParticleLine key={s.key} dataKey={s.key} effect="assemble"
               density={s.primary ? 4 : 3} spread={s.primary ? 130 : 110}
               colors={s.primary ? LIGHT : GRAPHITE} stroke={s.color}
               strokeWidth={s.primary ? 2 : 1.5} />
           ))}
-          <XAxis labels={chart.ticks} tickMode="data" />
+          <XAxis labels={singlePeriod ?? chart.ticks} tickMode="data" />
           {!compact && <YAxis orientation="left" labelGap={6} numTicks={4} />}
-          <ChartTooltip dateLabels={chart.labels} dotVariant="ring" rows={rows}
-            content={detail ? ({ point }) => detail(point) : undefined} />
+          <ChartTooltip dateLabels={singlePeriod ?? chart.labels} dotVariant="ring" rows={rows}
+            content={detail && !singlePeriod ? ({ point }) => detail(point) : undefined} />
         </LineChart>
       )}
-      <Key series={series} hidden={hidden} onToggle={key => setMuted(
-        hidden.includes(key) ? hidden.filter(k => k !== key) : [...hidden, key]
-      )} />
+      {(chart.rows.length === 1 || !values.length) && legend}
     </div>
   );
 }

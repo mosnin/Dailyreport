@@ -58,6 +58,15 @@ with sync_playwright() as driver:
 
     tabs = page.locator(".rq-tabs")
     def check_tabs(selected):
+        expected = {
+            "Report": "Daily report · Reports", "Today": "Today · Reports",
+            "Trackers": "Trackers · Reports", "Calendar": "Calendar · Reports",
+            "Progress": "Progress · Reports",
+            "Graph": "Knowledge graph · Applied IQ", "Mastery": "Mastery · Applied IQ",
+            "Review": "Study queue · Applied IQ", "Evidence": "Evidence · Applied IQ",
+        }
+        if selected in expected:
+            expect(page).to_have_title(expected[selected], timeout=20000)
         expect(tabs).to_be_in_viewport(ratio=0.99)
         expect(tabs.locator("a[aria-current]")).to_have_text(selected)
         assert tabs.evaluate("""nav => [...nav.querySelectorAll("a")].every(link => {
@@ -104,10 +113,12 @@ with sync_playwright() as driver:
     expect(chosen).to_have_attribute("aria-pressed", "true")
     expect(button("Edit")).to_be_in_viewport(timeout=10000)
     check_tabs("Calendar")
+    expect(page.get_by_role("heading", level=1)).to_have_text("Calendar")
     capture("calendar")
     button("Edit").tap()
     activity.fill("Compared two models and found a price ceiling.")
     button("Update report").tap()
+    expect(page.locator(".rq-receipt[role=status]")).to_contain_text("Report saved", timeout=20000)
     expect(page.get_by_text("Compared two models and found a price ceiling.", exact=True)).to_be_visible(timeout=20000)
     print(engine, "opened and edited the selected calendar date", flush=True)
     navigation().get_by_role("button", name="Sign out").tap()
@@ -123,10 +134,45 @@ with sync_playwright() as driver:
     check_tabs("Trackers")
     tabs.get_by_role("link", name="Today").tap()
     check_tabs("Today")
+    tabs.get_by_role("link", name="Progress", exact=True).tap()
+    check_tabs("Progress")
+    chart = page.locator(".quest-chart")
+    explorer = chart.locator("[data-slot=chart-explorer]")
+    expect(explorer).to_have_count(1, timeout=20000)
+    explorer.focus()
+    explorer.press("Home")
+    explorer.press("ArrowRight")
+    expect(explorer).to_have_value("1")
+    table = chart.locator("[data-slot=chart-table]")
+    table.get_by_role("button", name="View as table").tap()
+    expect(table.get_by_role("region")).to_be_visible()
+    expect(table.locator("tbody tr")).to_have_count(7)
+    values = table.locator("tbody tr").last.locator("[data-slot=chart-pair] > span:last-child")
+    expect(values).to_have_text(["0 XP", "10 XP"])
+    expect(table.locator("thead th")).to_have_text(chart.locator(".chart-key button").all_text_contents())
+    chart.locator(".chart-key button").first.tap()
+    expect(values).to_have_text(["10 XP"])
+    chart.locator(".chart-key button").first.tap()
+    expect(values).to_have_text(["0 XP", "10 XP"])
+    capture("comparison")
+    table.get_by_role("button", name="Hide table").tap()
+    expect(table.get_by_role("region")).to_have_count(0)
+    print(engine, "compared daily XP by keyboard and touch, with one award after editing", flush=True)
     if os.getenv("CHECK_LEARN") == "1":
         bar = page.locator(".rq-mobile")
         bar.get_by_role("link", name="Applied IQ", exact=True).tap()
         check_tabs("Library")
+        expect(page.locator(".iq-first")).to_be_visible()
+        expect(page.locator(".iq-first a[href^='/explore']")).to_have_count(0)
+        for label, heading in (("Graph", "Map your first subject"), ("Review", "Nothing to review yet"),
+                               ("Mastery", "See what you’ve mastered"), ("Library", "What do you want to learn?")):
+            tabs.get_by_role("link", name=label, exact=True).tap()
+            check_tabs(label)
+            expect(page.locator(".iq-first").get_by_role("heading")).to_have_text(heading)
+            expect(button("New curriculum")).to_be_in_viewport()
+        tabs.get_by_role("link", name="Evidence", exact=True).tap()
+        expect(page.locator(".ledger").get_by_role("button", name="New curriculum")).to_be_visible()
+        tabs.get_by_role("link", name="Library", exact=True).tap()
         expect(page.locator(".iq-first")).to_be_visible()
         expect(page.locator(".iq-resume, .iq-library article, canvas[data-nodes]")).to_have_count(0)
         button("New curriculum").tap()
