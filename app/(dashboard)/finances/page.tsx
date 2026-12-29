@@ -26,7 +26,7 @@ const groups: Group[] = [
     fields: [
       { key: "income", title: "Income", kind: "number" },
       { key: "spending", title: "Spending", kind: "number" },
-      { key: "saved", title: "Savings", kind: "number", hint: "Leave blank to use income minus spending" },
+      { key: "saved", title: "Savings", kind: "number", hint: "Income minus spending" },
       { key: "netWorth", title: "Net worth", kind: "number" },
     ],
   },

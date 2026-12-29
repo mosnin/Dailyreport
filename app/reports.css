@@ -493,6 +493,7 @@
 .rq-person-link strong { color:#eee; display:block; font-weight:505; letter-spacing:-.02em; margin-bottom:3px; }
 .rq-person-link small { font-size:13px; color:#b6b6b1; line-height:1.5; }
 .rq-first-entry { margin:28px 0 20px; padding-block:24px; border-block:1px solid #262624; }
+.rq-first-entry .rq-text-link { min-height:44px; }
 .rq-first-entry > svg { color:var(--ivory); margin-bottom:16px; }
 .rq-first-entry p { font-size:15px; line-height:1.55; color:#bdbdb9; margin-block:8px; max-width:50ch; }
 @media(max-width:620px){
@@ -789,8 +790,8 @@
 .q-settings .report-surface :where(button:not([role=switch]),a,select,summary),.q-settings>.flex button { min-height:44px; }
 .q-settings .report-surface button:not([role=switch]),.q-settings .q-link { display:inline-flex; align-items:center; gap:6px; font-size:14px; font-weight:500; }
 .q-settings .q-link,.q-settings button.text-muted-foreground { color:#dfdfdf; }
-.q-settings [role=switch] { position:relative; }
-.q-settings [role=switch]:after { content:""; position:absolute; inset:-14px -6px; }
+.q-settings [role=switch] { position:relative; flex-shrink:0; }
+.q-settings [role=switch]:after { content:""; position:absolute; inset:-14px -7px; }
 .q-settings .rq-entry :is(input,textarea),.q-settings .passwordSettings input:not([type=hidden]),.q-settings select { font-size:16px; min-height:44px; }
 .q-settings select { color-scheme:dark; text-overflow:ellipsis; }
 .q-settings .q-switch button[aria-pressed] { padding:4px 14px; justify-content:center; }

@@ -40,10 +40,10 @@ const horizons = [
   { value: "yearly", label: "Year" },
 ] as const;
 const examples: Record<GoalCategory, string> = {
-  weekly: "Explain a new concept from memory",
-  monthly: "Complete the first three lessons",
-  quarterly: "Present an independent project",
-  yearly: "Build a portfolio of original work",
+  weekly: "Explain a price change",
+  monthly: "Finish three lessons",
+  quarterly: "Present my research",
+  yearly: "Publish a portfolio",
 };
 
 function Goal({ item }: { item: Doc<"goals"> }) {

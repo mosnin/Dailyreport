@@ -33,7 +33,7 @@ import { Button, Pressable } from "@/components/ui/button";
 import { Dialog, DialogTitle, DialogContent, DialogDescription } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "@/components/ui/notifications";
-import { ArrowUpRight, BookOpen, Clock, Library, Search, Trash2 } from "@/components/icons";
+import { ArrowUpRight, BookOpen, Clock, Library, Search, Trash2, X } from "@/components/icons";
 import { ReadingText } from "@/components/university/app/Notebook";
 
 type Session = Doc<"educationLogs">;
@@ -162,7 +162,7 @@ function EntryForm({
               onChange={(e) => update({ skill: e.target.value })}
               required
               maxLength={160}
-              placeholder="Spanish conversation"
+              placeholder="Spanish"
             />
           </label>
           <label>
@@ -277,8 +277,8 @@ function SelectedSession() {
     <BentoCard>
       <div className="rq-section-head">
         <h2 className="rq-h2 break-words min-w-0">{session?.skill || "Study session"}</h2>
-        <Link className="rq-text-link min-h-10" href="/reports/education" replace>
-          View study log
+        <Link className="rq-text-link min-h-11" href="/reports/education" replace scroll={false}>
+          Close details <X />
         </Link>
       </div>
       {session ? (
