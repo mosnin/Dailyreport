@@ -1,7 +1,8 @@
 // Original teaching cases. The indexed readings are for further study.
 // Only attach a case to an unmodified starter objective, never overwrite
 // an imported source, the learner's definition, or their evidence.
-import { subjects } from './examples.mjs'
+import { subjects, starterObjective } from './curriculum.mjs'
+import { applications } from './applications.mjs'
 import { standards } from './standards.mjs'
 
 const dynamics = ['MIT OpenCourseWare', 'Introduction to System Dynamics', 'https://ocw.mit.edu/courses/15-871-introduction-to-system-dynamics-fall-2013/']
@@ -431,27 +432,42 @@ for (const [name, , phases] of subjects) {
     for (const topic of [first, second]) {
       const [principle, prompt, check, variation] = cases[topic]
       const steps = ['Explain', humanistic ? 'Analyze' : 'Model', 'Stress-test']
-      const questions = [
-        'Explain your reasoning and identify an assumption.',
-        humanistic ? 'Use evidence to weigh two competing interpretations.' :
-          'Build a diagram, equation or explicit model. Justify each step.',
-        variation,
+      const applied = applications[topic]
+      const legacyTask = prompt + ' ' + (humanistic
+        ? 'Use evidence to weigh two competing interpretations.'
+        : 'Build a diagram, equation or explicit model. Justify each step.')
+      const exercises = [
+        {
+          task: prompt + ' Explain your reasoning and identify an assumption.',
+          check, variation,
+        },
+        {
+          task: applied.task, check: applied.check, variation: standards[topic][2],
+          legacy: { task: legacyTask, check, variation },
+        },
+        {
+          task: prompt + ' ' + variation, baseCheck: check,
+          check: applied.extension, variation, extension: true,
+        },
       ]
-      for (let i = 0; i < steps.length; i++) {
-        const key = name + '/' + steps[i] + ' ' + topic.toLowerCase()
-        catalog.set(key, {
-          context: standards[topic][i], topic, phase, principle, check, variation,
-          task: prompt + ' ' + questions[i],
-          readings: readings[name][chapter],
-          extension: i === 2,
+      steps.forEach((step, i) => {
+        catalog.set(name + '/' + step + ' ' + topic.toLowerCase(), {
+          topic, phase, principle, readings: readings[name][chapter], ...exercises[i],
         })
-      }
+      })
     }
   })
 }
 
-export function studyCase(node, field) {
-  if (node?.type !== 'objective' || !field) return null
+export function studyCase(node, field, draft) {
+  if (!starterObjective(node, field)) return null
   const study = catalog.get(field.title + '/' + node.title)
-  return study && study.context === node.context ? study : null
+  if (!study) return null
+  // Before the second case had its own task, tab drafts only stored the answer.
+  // Keep that answer paired with its original question and worked reasoning.
+  if (study.legacy && (draft?.task === study.legacy.task ||
+      (!draft?.task && (draft?.answer || draft?.compared === 'yes')))) {
+    return { ...study, ...study.legacy }
+  }
+  return study
 }

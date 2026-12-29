@@ -23,7 +23,7 @@
   color: var(--white);
   &,
   .stage,
-  aside {
+  :where(.surface) > aside {
     display: flex;
     flex-direction: column;
     min-width: 0;
@@ -391,7 +391,7 @@
     overscroll-behavior: contain;
     min-height: 0;
   }
-  aside {
+  :where(.surface) > aside {
     width: var(--width);
     background: #000;
     border-left: 1px solid #181818;
@@ -596,14 +596,14 @@
     background: #000;
   }
   .surface,
-  aside {
+  :where(.surface) > aside {
     min-width: 0;
     overflow: visible;
   }
   .stage {
     overflow: hidden;
   }
-  aside {
+  :where(.surface) > aside {
     overflow: visible;
   }
   .sidebottom {
@@ -1725,7 +1725,7 @@
     .demoFlag {
       display: none;
     }
-    aside {
+    :where(.surface) > aside {
       position: absolute;
       right: 0;
       top: 0;

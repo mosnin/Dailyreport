@@ -18,6 +18,9 @@ import { place } from './Graph'
 import { Attempt } from './Views'
 import { Notebook, ReadingText } from './Notebook'
 import { Practice, ReadingList } from './Practice'
+import { DisclosureTitle } from '@/components/ui/disclosure'
+import { passed, day } from '../lib/model.mjs'
+import { readingCopy, matchesReading } from '../lib/curriculum.mjs'
 import { studyCase } from '../lib/studies.mjs'
 import { useStudyPlan, reviewTime } from './Queue'
 import { availablePrerequisite } from '../lib/schedule.mjs'
@@ -229,14 +232,14 @@ function Shelves({ graph, state, read, go, historical, roots, notes }) {
   )
 }
 
-export function PageIndex({ graph, read, visible, reset }) {
+export function PageIndex({ graph, read, visible, reset, historical }) {
   const [query, search] = useState('')
   const [type, choose] = useState('')
   const [limit, show] = useState(30)
   const rows = useMemo(() => graph.all.filter(n =>
     (!visible || visible.has(n.id)) && (!type || n.type === type) &&
-    (!query || fold(n.title + ' ' + n.context + ' ' + (n.rubric || '')).includes(fold(query)))
-  ), [graph, visible, query, type])
+    matchesReading(n, graph, query, historical)
+  ), [graph, visible, query, type, historical])
   return (
     <section className="iq-index scroll" aria-label="All pages">
       <div className="iq-shelf">
@@ -314,16 +317,34 @@ function Connections({ graph, node, read }) {
   </section>
 }
 
+function NextChallenge({ node, show }) {
+  const first = node.attempts.find(a => a.review !== 'reject' && passed(a))
+  if (!first || node.level !== 3) return null
+  return <div className="iq-transfer">
+    {node.pending ? <>
+      <h2>Review your new case</h2>
+      <p>You passed on a different task. Check the evidence before counting it toward demonstrated mastery.</p>
+      <Pressable className="iq-link" onClick={() => show('review')}>Review evidence <ArrowRight /></Pressable>
+    </> : <>
+      <h2>Apply it to a new case</h2>
+      <p>Pass a different task independently on or after {reviewTime(first.at + 7 * day)}.
+        Review and accept the new evidence to demonstrate mastery.</p>
+      <Pressable className="iq-link" onClick={() => show('assess')}>Record a new case <ArrowRight /></Pressable>
+    </>}
+  </div>
+}
+
 export function Reader({ graph, node, read, go, user, show, historical, visible, reset }) {
   const [filter, setFilter] = useState('')
   const [limit, setLimit] = useState(6)
   const field = graph.index.get(node.path[0])
+  const copy = readingCopy(node, field, historical)
   const parent = graph.index.get(node.parent)
   const siblings = parent?.children || graph.fields
   const index = siblings.findIndex(n => n.id === node.id)
   const objective = node.type === 'objective'
   const children = node.children.filter(n => (!visible || visible.has(n.id)) &&
-    (!filter || fold(n.title + ' ' + n.context).includes(fold(filter))))
+    (!filter || fold(n.title + ' ' + readingCopy(n, field, historical).context).includes(fold(filter))))
   const leafIndex = field.leaves.indexOf(node.id)
   const adjacent = objective ? field.leaves.map(id => graph.index.get(id)) : siblings
   const previous = adjacent[(objective ? leafIndex : index) - 1]
@@ -341,25 +362,29 @@ export function Reader({ graph, node, read, go, user, show, historical, visible,
             <Status n={node} />
           </div>
           <h1 tabIndex={-1}>{node.title}</h1>
-          <Content text={node.context} />
+          <Content text={copy.context} />
           {canWrite && !objective && <ChapterStart graph={graph} section={node} read={read} />}
-          {node.rubric && <div className="iq-standard"><h2><ShieldCheck />Pass criteria</h2><ReadingText text={node.rubric} /></div>}
+          {node.rubric && <details className="iq-standard">
+            <DisclosureTitle><ShieldCheck />Pass criteria</DisclosureTitle>
+            <ReadingText text={copy.rubric} />
+          </details>}
           {node.blocked?.length > 0 && <div className="iq-blocked">
             <p>Start with {node.blocked.length === 1 ? 'this prerequisite' : 'these prerequisites'}</p>
             {node.blocked.map(id => <Pressable className="iq-link" key={id} onClick={() => read(graph.index.get(id))}>
               {graph.index.get(id).title} <ArrowRight />
             </Pressable>)}
           </div>}
+          {objective && canWrite && !node.blocked.length && <NextChallenge node={node} show={show} />}
+          {objective && !historical && !node.blocked.length && <Practice
+            key={node.id + ':' + node.attempts.length} {...{node,field,user,show,canWrite}} />}
           <div className="iq-actions">
-            {canWrite && objective && <Pressable className="outline" onClick={() => show('assess')}><CheckBook />Record attempt</Pressable>}
+            {canWrite && objective && (node.level !== 3 || node.pending || node.blocked.length > 0) && <Pressable className="outline" onClick={() => show('assess')}><CheckBook />Record attempt</Pressable>}
             {canWrite && !objective && <Pressable className="outline" onClick={() => show('extend')}><Plus />Add {level[node.path.length].toLowerCase()}</Pressable>}
             {canWrite && <Pressable className="iq-link" onClick={() => show('edit')}><EditBook />Edit page</Pressable>}
             {canWrite && <Pressable className="iq-link" onClick={() => show('connect')}><GitFork />Link pages</Pressable>}
             <Pressable className="iq-link iq-reader-map" onClick={() => go(0, field.id)}><Network />View graph</Pressable>
           </div>
 
-          {objective && !historical && !node.blocked.length && <Practice
-            key={node.id + ':' + node.attempts.length} {...{node,field,user,show,canWrite}} />}
           {!objective && <section className="iq-contents">
             <div className="iq-heading">
               <h2>{collection[node.path.length]} <small>{node.children.length}</small></h2>
@@ -370,7 +395,7 @@ export function Reader({ graph, node, read, go, user, show, historical, visible,
             {children.map((child, i) => (
               <Pressable className="iq-chapter" key={child.id} onClick={() => read(child)}>
                 <small>{pad(i + 1)}</small>
-                <span><strong>{child.title}</strong><span>{child.context.split('\n')[0]}</span></span>
+                <span><strong>{child.title}</strong><span>{readingCopy(child, field, historical).context.split('\n')[0]}</span></span>
                 <span className="iq-chapter-state">{child.type === 'objective'
                   ? <Status n={child} /> : child.complete + ' / ' + child.leaves.length}</span>
                 <ChevronRight />
@@ -389,7 +414,7 @@ export function Reader({ graph, node, read, go, user, show, historical, visible,
               <Attempt a={a} />
             </div>)}
             {attempts.length > limit && <Pressable className="outline" onClick={() => setLimit(limit + 10)}>Show more attempts</Pressable>}
-            {!attempts.length && <p>{objective ? 'Record an attempt to start your evidence history.' : 'Evidence appears here as you work through the objectives.'}</p>}
+            {!attempts.length && <p>{objective ? 'Your first saved answer and scores will appear here.' : 'Saved answers from the objectives in this section will appear here.'}</p>}
           </section>
           <div className="iq-reading-steps">
             {previous && <Pressable onClick={() => read(previous)}><ArrowLeft /><span><small>Previous</small>{previous.title}</span></Pressable>}
@@ -409,7 +434,7 @@ export function Reader({ graph, node, read, go, user, show, historical, visible,
           <ReadingList study={studyCase(node,field)} />
           <Connections {...{ graph, node, read }} />
           {node.type === 'objective' && user && <Pressable className="iq-reference-link" onClick={() => go(4)}>
-            <span><small>Assess with an agent</small>Connections</span><Plug />
+            <span><small>Learning agents</small>Manage access</span><Plug />
           </Pressable>}
         </div>
       </div>

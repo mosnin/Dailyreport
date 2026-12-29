@@ -2,12 +2,15 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { studyCase } from "../components/university/lib/studies.mjs";
 import { availablePrerequisite, studyDestinations, studyPlan } from "../components/university/lib/schedule.mjs";
-import { subjects, template, sample } from "../components/university/lib/examples.mjs";
+import { template as original, sample } from "../components/university/lib/examples.mjs";
+import { subjects, template, readingCopy } from "../components/university/lib/curriculum.mjs";
 import { analyze, day, replay } from "../components/university/lib/model.mjs";
 import { finishStudy, reserveStudy, clearStudyDrafts, readStudy, saveStudy, studyKey } from "../lib/study-draft.ts";
 
 test("every starter objective has a practice case, a checked reading, and its own task", () => {
   const tasks = new Set();
+  const checks = new Set();
+  const rubrics = new Set();
   const principles = new Set();
   const sources = new Set();
   for (const subject of subjects) {
@@ -30,14 +33,86 @@ test("every starter objective has a practice case, a checked reading, and its ow
             }
             principles.add(example.principle);
             tasks.add(example.task);
+            checks.add(example.check);
+            rubrics.add(node.rubric);
+            assert.equal(studyCase({ ...node, rubric: "My own rubric." }, field), null);
             assert.equal(studyCase({ ...node, context: "My own material." }, field), null);
             assert.equal(studyCase(node, { title: "My notes" }), null);
             assert.ok(!JSON.stringify(field).includes(example.check));
           }
   }
   assert.equal(tasks.size, 180);
+  assert.equal(checks.size, 180);
+  assert.equal(rubrics.size, 180);
   assert.equal(principles.size, 60);
   assert.ok(sources.size >= 24);
+});
+
+test("the reading layer improves only untouched starter pages and preserves historical records", () => {
+  const introductions = new Set();
+  const questions = new Set();
+  const branches = new Set();
+  for (const subject of subjects) {
+    const old = original(subject);
+    const field = template(subject);
+    const before = JSON.stringify(old);
+    const after = JSON.stringify(field);
+    const walk = (previous, current, type) => {
+      const page = { ...previous, type };
+      const copy = readingCopy(page, old);
+      assert.equal(current.title, previous.title);
+      assert.equal(copy.context, current.context);
+      assert.equal(copy.rubric, current.rubric);
+      assert.equal(readingCopy(page, old, true), page);
+      const edited = { ...page, context: "My own editorial notes" };
+      assert.equal(readingCopy(edited, old), edited);
+      assert.equal(readingCopy(page, { title: "Independent reading" }), page);
+      if (type === "objective") {
+        assert.equal(previous.context, current.context);
+        const study = studyCase(page, old);
+        assert.ok(study);
+        assert.ok(!after.includes(study.check));
+        if (study.extension) assert.ok(study.baseCheck && !after.includes(study.baseCheck));
+        return;
+      }
+      if (type === "phase") introductions.add(current.context.split("\n")[0]);
+      if (type === "system") questions.add(current.context);
+      if (type === "subsystem") branches.add(current.context);
+      const child = { field: "phase", phase: "system", system: "subsystem", subsystem: "objective" }[type];
+      const collection = child + "s";
+      assert.equal(previous[collection].length, current[collection].length);
+      previous[collection].forEach((p, i) => walk(p, current[collection][i], child));
+    };
+    walk(old, field, "field");
+    assert.equal(before, JSON.stringify(old));
+    assert.equal(after, JSON.stringify(field));
+  }
+  assert.equal(introductions.size, 30);
+  assert.equal(questions.size, 30);
+  assert.equal(branches.size, 60);
+});
+
+test("new applications have distinct problems while earlier answers keep their prompts and worked reasoning", () => {
+  for (const subject of subjects) {
+    const field = template(subject);
+    for (const phase of field.phases) {
+      for (const branch of phase.systems[0].subsystems) {
+        const [explain, apply, extend] = branch.objectives.map((n) => ({ ...n, type: "objective" }));
+        const start = studyCase(explain, field);
+        const middle = studyCase(apply, field);
+        const end = studyCase(extend, field);
+        const saved = { answer: "Work in progress" };
+        const previous = studyCase(apply, field, saved);
+        assert.notEqual(middle.task, previous.task);
+        assert.notEqual(middle.check, start.check);
+        assert.equal(previous.check, start.check);
+        assert.equal(end.baseCheck, start.check);
+        assert.equal(studyCase(apply, field, { ...saved, task: previous.task }).task, previous.task);
+        assert.equal(studyCase(apply, field, { ...saved, task: middle.task }).task, middle.task);
+        assert.equal(studyCase(apply, field, { guided: "yes" }).task, middle.task);
+      }
+    }
+  }
 });
 
 test("next study item prefers due retrieval, then unblocked study in the active field", () => {

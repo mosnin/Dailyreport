@@ -111,14 +111,14 @@ export function Notebook({ nodeId, title }: { nodeId: string; title: string }) {
   }
   function remember(e: React.FormEvent<HTMLFormElement>) {
     const kept = saveStudy(draftKey(editing), values(new FormData(e.currentTarget)));
-    status(kept ? "Draft in this tab." : "Draft recovery unavailable. Keep this page open.");
+    status(kept ? "Draft saved in this tab for 24 hours." : "Couldn’t save this draft. Keep this page open.");
   }
 
   function start(item: Entry | "new" | null) {
     const prior = item && readStudy(draftKey(item));
     showReceipt(undefined);
     restore(prior);
-    status(prior ? "Draft restored in this tab." : "");
+    status(prior ? "Draft restored." : "");
     edit(item);
     error("");
     if (item) requestAnimationFrame(() => editor.current?.focus());
@@ -130,12 +130,12 @@ export function Notebook({ nodeId, title }: { nodeId: string; title: string }) {
     const whatLearned = String(fields.get("text") || "").trim();
     const notes = String(fields.get("source") || "").trim();
     const minutes = Number(fields.get("minutes"));
-    if (!whatLearned) return error("Write what you learned before saving.");
+    if (!whatLearned) return error("Write a note before saving.");
     if (!Number.isInteger(minutes) || minutes < 1 || minutes > 1440)
       return error("Enter between 1 and 1,440 minutes.");
     const submitted = original ? values(fields) : reserveStudy(values(fields), todayString());
     const key = draftKey(editing);
-    if (!saveStudy(key, submitted)) status("Draft recovery unavailable. Keep this page open.");
+    if (!saveStudy(key, submitted)) status("Couldn’t save this draft. Keep this page open.");
     restore(submitted);
     writing.current = true;
     error("");
@@ -206,7 +206,7 @@ export function Notebook({ nodeId, title }: { nodeId: string; title: string }) {
                 required
                 maxLength={6000}
                 defaultValue={seed?.text ?? original?.whatLearned}
-                placeholder="Explain it in your own words…"
+                placeholder="Write the idea in your own words."
                 name="text"
                 ref={editor}
               />
@@ -264,7 +264,7 @@ export function Notebook({ nodeId, title }: { nodeId: string; title: string }) {
         </Form>
       )}
       {records === undefined && <p role="status">Loading notes…</p>}
-      {!editing && records && !records.items.length && <p>No notes on this page yet.</p>}
+      {!editing && records && !records.items.length && <p>No notes yet.</p>}
       {records?.items.map((item) => (
         <article key={item._id} className="iq-note">
           <header>

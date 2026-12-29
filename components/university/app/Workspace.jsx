@@ -36,6 +36,7 @@ import {
   Workflow,
   Library,
 } from '@/components/icons'
+import { matchesReading, readingCopy } from '../lib/curriculum.mjs'
 import { sample } from '../lib/examples.mjs'
 import { analyze, replay, empty, states, colors, snapshot } from '../lib/model.mjs'
 import { atlas, defaults, layouts, descriptions } from '../lib/atlas.mjs'
@@ -43,7 +44,7 @@ import { useLearningRequest, Modal, date, download } from './shared'
 import { StudyQueue } from './Queue'
 import { Curricula, Reader, PageIndex } from './Library'
 import { Inspector, Analytics, Ledger, Agents, Mermaid } from './Views'
-import { Account, Create, Extend, Assess, Connect, Edit, Review, Preferences } from './Forms'
+import { Create, Extend, Assess, Connect, Edit, Review, Preferences } from './Forms'
 import Graph, { Btn } from './Graph'
 import Resizer from './Resizer'
 import { useLens, FocusPanel, emptyLens } from './Focus'
@@ -73,8 +74,6 @@ const sections = [
   ['Study queue', Clock],
 ]
 const headings = {
-  login: 'Sign in',
-  signup: 'Create an account',
   create: 'New curriculum',
   review: 'Review evidence',
   profile: 'Learning preferences',
@@ -102,14 +101,9 @@ function syncRoute(page, mode, field, topic = '', diagram = false) {
 }
 
 const compact = () => window.innerWidth < 840
-function locationFor(reports, login, path) {
-  return (reports ? '' : login || 'https://www.reports.quest') + path
-}
-
-export default function Workspace({ reports = false, preview = false }) {
+export default function Workspace({ preview = false, learningOrigin = '' }) {
   const api = useLearningRequest()
-  const login = process.env.NEXT_PUBLIC_REPORTS_URL
-  const publicView = preview || (!reports && !!login)
+  const publicView = preview
   const [offline, failed] = useState(''),
     [ready, setReady] = useState(publicView),
     [user, setUser] = useState(null)
@@ -190,7 +184,7 @@ export default function Workspace({ reports = false, preview = false }) {
   const net = useMemo(() => atlas(graph, state, root, opt), [graph, state, root, opt])
   const focus = useLens(net)
   const storage = 'applied-iq:views:' + (user?.record.owner || 'sample')
-  const daily = locationFor(reports, login, '/reports/daily')
+  const daily = '/reports/daily'
   const close = () => {
     open('')
     setExercise(null)
@@ -201,41 +195,35 @@ export default function Workspace({ reports = false, preview = false }) {
     popup('')
     setError('')
     if (name === 'login' || name === 'signup') {
-      if (reports || login) {
-        location.assign(
-          locationFor(reports, login, name === 'login' ? '/sign-in' : '/sign-up') +
-            '?redirect_url=%2Flearn',
-        )
-        return
-      }
+      const path = name === 'login' ? '/sign-in' : '/sign-up'
+      location.assign(path + '?redirect_url=%2Flearn')
+      return
     }
     if (name === 'search') type('')
     open(name)
-  }, [reports, login])
+  }, [])
   const load = useCallback(async (signal) => {
     if (publicView) return
     const res = await api('/api/workspace', undefined, true, signal)
-    if (reports && (res.status === 401 || res.redirected)) {
+    if (res.status === 401 || res.redirected) {
       location.replace(
-        '/sign-in?redirect_url=' + encodeURIComponent('/learn' + location.search),
+        '/sign-in?redirect_url=' + encodeURIComponent('/learn' + location.search + location.hash),
       )
-      throw Error('Please sign in to open your record.')
+      throw Error('Sign in to open your learning record.')
     }
-    if (res.status === 401) return null
-    if (!res.ok) throw Error((await res.json()).error || 'Please retry.')
+    if (!res.ok) throw Error((await res.json()).error || 'We couldn’t open Applied IQ. Try again.')
     const data = await res.json()
-    if (!data.record?.events) throw Error('Your record is unavailable. Please try again.')
+    if (!data.record?.events) throw Error('We couldn’t load your learning record. Try again.')
     return data
-  }, [reports, publicView, api])
+  }, [publicView, api])
   const accept = useCallback((data) => {
     if (data === undefined) return
-    if (data === null) seek(null)
     setUser(data)
     failed('')
   }, [])
   const refresh = useCallback(async () => accept(await load()), [load, accept])
   useEffect(() => {
-    if (reports && location.hostname === 'applied-iq.vercel.app') {
+    if (location.hostname === 'applied-iq.vercel.app') {
       location.replace(
         'https://www.reports.quest' +
           (preview ? '/explore/learn' : '/learn') +
@@ -246,9 +234,9 @@ export default function Workspace({ reports = false, preview = false }) {
     }
     const hash = location.hash.slice(1)
     const authRoute = ['signup', 'login'].includes(hash)
-    if (authRoute && (reports || login)) {
+    if (authRoute) {
       const path = hash === 'login' ? '/sign-in' : '/sign-up'
-      location.replace(locationFor(reports, login, path) + '?redirect_url=%2Flearn')
+      location.replace(path + '?redirect_url=%2Flearn')
       return
     }
     const controller = new AbortController()
@@ -259,7 +247,6 @@ export default function Workspace({ reports = false, preview = false }) {
       .finally(() => {
         if (signal.aborted) return
         setReady(true)
-        if (authRoute) show(hash)
       })
     const key = (e) => {
       if (publicView && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
@@ -293,7 +280,7 @@ export default function Workspace({ reports = false, preview = false }) {
       window.removeEventListener('keydown', key)
       window.removeEventListener('pointerdown', outside)
     }
-  }, [load, accept, dismiss, publicView, preview, reports, show, login])
+  }, [load, accept, dismiss, publicView, preview, show])
   useEffect(() => {
     if (!ready) return
     function route() {
@@ -454,7 +441,7 @@ export default function Workspace({ reports = false, preview = false }) {
         await refresh()
       } catch {
         close()
-        toast.warning('Changes saved. Reload this page to see them.')
+        toast.warning('Saved. Reload to see your changes.')
         return
       }
     }
@@ -466,10 +453,10 @@ export default function Workspace({ reports = false, preview = false }) {
       extend_curriculum: 'Curriculum updated',
       record_assessment: 'Assessment recorded',
       review_evidence: 'Review saved',
-      set_profile: 'Profile updated',
+      set_profile: 'Learning preferences saved',
     }[name] || 'Changes saved'
     if (data.graph === 'pending') {
-      toast.warning(receipt + '. Graph sync is still pending. Retry in Mastery.', { duration: 8500 })
+      toast.warning(receipt + '. Your graph is still updating. In Mastery, choose Update analysis to retry.', { duration: 8500 })
     } else {
       toast.success(receipt)
     }
@@ -494,7 +481,7 @@ export default function Workspace({ reports = false, preview = false }) {
     write,
     close,
     error,
-    reports,
+    learningOrigin,
   }
   const save = () => ({
     field,
@@ -505,7 +492,7 @@ export default function Workspace({ reports = false, preview = false }) {
   function restore(v) {
     const f = graph.fields.find((n) => n.id === v.field)
     if (v.field && !f) {
-      toast.warning('This field wasn’t available in that version.')
+      toast.warning('This version doesn’t include that curriculum.')
       return
     }
     options({
@@ -525,9 +512,7 @@ export default function Workspace({ reports = false, preview = false }) {
   }
   const toggle = (name) => popup(pop === name ? '' : name)
   const hits = graph.all
-    .filter((n) =>
-      (n.title + ' ' + n.context).toLowerCase().includes(query.toLowerCase().trim()),
-    )
+    .filter(n => matchesReading(n, graph, query, historical))
     .slice(0, 60)
   const indexOnly = page === 0
   const menuTitle = page ? sections[page][0] : root?.title || 'All fields'
@@ -554,7 +539,7 @@ export default function Workspace({ reports = false, preview = false }) {
   }
   if (!ready || (offline && !user))
     return (
-      <div className="university entrance" data-account={reports ? 'reports' : 'independent'}>
+      <div className="university entrance" data-account="reports">
         <h1>Applied IQ</h1>
         {offline ? (
           <>
@@ -581,7 +566,7 @@ export default function Workspace({ reports = false, preview = false }) {
   const sourceName = page ? menuTitle : tabs[mode][0]
   const pageRoots = roots.filter((n) => net.visible.has(n.id))
   return (
-    <div className="studio university" data-account={reports ? 'reports' : 'independent'}>
+    <div className="studio university" data-account="reports">
       <div role="region" aria-label="Learning tools" className={'mast' + (indexOnly ? '' : ' iq-toolbar')}>
         <div className="row headleft" data-picker="">
           {indexOnly ? <Pressable className="workspace" aria-expanded={pop === 'fields'}
@@ -661,9 +646,9 @@ export default function Workspace({ reports = false, preview = false }) {
             <Btn title="Refresh" disabled={busy} onClick={() => run(refresh)}><RefreshCw /></Btn>
           )}
           {page === 3 && user && (
-            <Btn title="Export record" onClick={() => download('applied-iq.json', user.record)}><Download /></Btn>
+            <Btn title="Download full learning record (JSON)" onClick={() => download('applied-iq.json', user.record)}><Download /></Btn>
           )}
-          {page === 3 && !user && <small>Simulated evidence</small>}
+          {page === 3 && !user && <small>Sample evidence</small>}
           {history.length > 0 && <Btn title="Curriculum history" onClick={() => show('history')}><History /></Btn>}
           {user && <Btn title="Learning settings" onClick={() => show('account')}><Settings2 /></Btn>}
           {!noData && <Btn title="Search pages" onClick={() => show('search')}><Search /></Btn>}
@@ -734,8 +719,8 @@ export default function Workspace({ reports = false, preview = false }) {
               <h1>{historical ? 'No curriculum at this revision' : 'What do you want to learn?'}</h1>
               <p>
                 {historical
-                  ? 'Move forward in history to inspect a later version.'
-                  : 'Start with a subject, build your own curriculum or import your work. Your notes and evidence stay with each page.'}
+                  ? 'Choose a later version to see your work.'
+                  : 'Choose a subject, build your own course or bring in a curriculum you’ve already started.'}
               </p>
               {historical ? (
                 <Pressable className="outline" onClick={() => historyAt(history.length)}>
@@ -752,7 +737,7 @@ export default function Workspace({ reports = false, preview = false }) {
                       Connect an agent
                     </Pressable>
                   </div>
-                  <a href={reports ? '/explore#curricula' : '/sample'}>
+                  <a href="/explore#curricula">
                     Explore a sample graph <SquareArrowOutUpRight />
                   </a>
                 </>
@@ -907,13 +892,10 @@ export default function Workspace({ reports = false, preview = false }) {
       </main>
       {modal && (
         <Modal title={headings[modal]} close={close}>
-          {['signup', 'login'].includes(modal) && (
-            <Account {...common} signup={modal === 'signup'} />
-          )}
           {modal === 'create' && <Create {...common} />}
           {modal === 'extend' && target && <Extend {...common} n={target} />}
           {(modal === 'assess' || modal === 'practice') && target &&
-            <Assess {...common} n={target} exercise={exercise} />}
+            <Assess {...common} n={readingCopy(target, graph.index.get(target.path[0]), historical)} exercise={exercise} />}
           {modal === 'connect' && target && <Connect {...common} n={target} />}
           {modal === 'profile' && <Preferences {...common} state={current} />}
           {modal === 'review' && target && <Review {...common} n={target} />}
@@ -942,34 +924,18 @@ export default function Workspace({ reports = false, preview = false }) {
                 <RefreshCw />
                 Refresh curriculum
               </Pressable>
-              {reports ? (
-                <>
-                  <a className="line" href="/settings">
-                    Account settings <SquareArrowOutUpRight />
-                  </a>
-                  <a className="line" href={daily}>
-                    Daily report <SquareArrowOutUpRight />
-                  </a>
-                  <Pressable
-                    className="line"
-                    onClick={() => window.dispatchEvent(new Event('applied-iq:sign-out'))}
-                  >
-                    Sign out
-                  </Pressable>
-                </>
-              ) : (
-                <Pressable
-                  className="line"
-                  onClick={() =>
-                    run(async () => {
-                      await api('/api/auth/sign-out', {})
-                      location.replace('/')
-                    })
-                  }
-                >
-                  Sign out
-                </Pressable>
-              )}
+              <a className="line" href="/settings">
+                Account settings <SquareArrowOutUpRight />
+              </a>
+              <a className="line" href={daily}>
+                Daily report <SquareArrowOutUpRight />
+              </a>
+              <Pressable
+                className="line"
+                onClick={() => window.dispatchEvent(new Event('applied-iq:sign-out'))}
+              >
+                Sign out
+              </Pressable>
             </>
           )}
           {modal === 'search' && (
@@ -978,7 +944,7 @@ export default function Workspace({ reports = false, preview = false }) {
                 type="search"
                 autoFocus
                 aria-label="Search curriculum"
-                placeholder="Find a field, system or objective"
+                placeholder="Search titles, text and pass criteria"
                 value={query}
                 onChange={(e) => type(e.target.value)}
                 onKeyDown={(e) => {
@@ -992,7 +958,7 @@ export default function Workspace({ reports = false, preview = false }) {
                     <small>{n.type}</small>
                   </Pressable>
                 ))}
-                {!hits.length && <p>No matching subjects</p>}
+                {!hits.length && <p>No matching pages</p>}
               </div>
             </>
           )}
@@ -1000,8 +966,8 @@ export default function Workspace({ reports = false, preview = false }) {
             <>
               <p>
                 {user
-                  ? 'Each revision corresponds to a signed change.'
-                  : 'Simulated assessment history. No results are added to your account.'}
+                  ? 'Choose a version to see the curriculum at that point in time.'
+                  : 'This sample history stays separate from your account.'}
               </p>
               <label>
                 Revision {rev ?? history.length} of {history.length}
@@ -1040,16 +1006,16 @@ export default function Workspace({ reports = false, preview = false }) {
           {modal === 'guide' && (
             <>
               <p>
-                Click a field to open its cluster. Click a smaller point to inspect its context
-                and evidence. Use Table or Pages to navigate by name.
+                Select a field to open its cluster. Select a point for details and evidence.
+                Table and Pages let you look up a topic by name.
               </p>
               <p>
-                Drag to rotate. Shift-drag or scroll to pan. Pinch or hold Control while
-                scrolling to zoom. Shift + 1 fits the graph. Shift + 0 resets the camera.
+                Drag to rotate. Scroll or hold Shift and drag to pan. Pinch or hold Ctrl
+                and scroll to zoom. Shift + 1 fits the graph. Shift + 0 resets the view.
               </p>
               <p>
-                Focus the canvas and use [ or ] to select a node. Enter opens it. F traces a
-                connection. Shift + 2 fits a selection.
+                With the graph in focus, press [ or ] to move between points. Enter opens a point.
+                F traces a connection. Shift + 2 fits the selection.
               </p>
               <h3>Graph layouts</h3>
               {layouts.map((k) => (
@@ -1070,19 +1036,15 @@ export default function Workspace({ reports = false, preview = false }) {
                   <i className="swatch" style={{ background: colors[i] }} /> {s} ·{' '}
                   {
                     [
-                      'No current assessment.',
-                      'A rubric dimension is below two.',
-                      'Foundation shown, independent pass pending.',
-                      'Independent score of at least three on every dimension.',
-                      'A second, reviewed transfer pass on new work at least seven days later.',
+                      'No scored work yet.',
+                      'At least one criterion scored below 2.',
+                      'Every criterion scored at least 2. An independent pass is still due.',
+                      'An independent attempt scored 3 or 4 on every criterion.',
+                      'A reviewed pass on a new task, with different evidence, at least seven days after an earlier pass.',
                     ][i]
                   }
                 </p>
               ))}
-              <p>
-                Signatures establish the sequence and integrity of recorded assessments. This
-                is a personal academic record, with no accredited degree or IQ score.
-              </p>
             </>
           )}
           {error && (

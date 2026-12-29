@@ -134,9 +134,16 @@
   .iq-prose pre { white-space:pre-wrap; font-size:13px; }
   .iq-prose strong { font-weight:580; color:#eee; }
   .iq-reference { margin:16px 0; color:var(--dim); font-size:13px; line-height:1.55; }
-  .iq-case, .iq-standard, .iq-blocked { background:#0d0d0c; border:1px solid #292a27; padding:18px 22px; margin-block:22px; border-radius:10px; font-size:14px; }
+  .iq-case, .iq-blocked, .iq-transfer { background:#0d0d0c; border:1px solid #292a27; padding:18px 22px; margin-block:22px; border-radius:10px; font-size:14px; }
   .iq-case > small { color:var(--dim); display:block; margin-bottom:8px; }
-  .iq-standard h2 { font-size:16px; color:var(--paper); }
+  .iq-standard { margin-top:16px; }
+  .iq-standard summary { font-size:15px; font-weight:500; color:var(--paper); cursor:pointer; }
+  .iq-standard summary svg { width:17px; height:17px; }
+  .iq-standard p, .iq-transfer p { font-size:15px; color:var(--soft); margin:8px 0 12px; }
+  .iq-transfer h2 { font-size:17px; margin-top:0; }
+  .iq-transfer .iq-link { color:var(--ivory); }
+  .iq-page .iq-standard + .iq-practice { margin-top:4px; }
+  .iq-page .iq-practice + .iq-actions { border-top:1px solid var(--rule); margin-top:22px; padding-top:12px; }
   .iq-blocked p { color:var(--dim); }
   .iq-actions { flex-wrap:wrap; font-size:13px; gap:8px 18px; margin:16px 0 0; }
   .iq-actions:empty { display:none; }
@@ -248,7 +255,7 @@
     .iq-page { font-size:15px; }
     .iq-page > h1 { margin:10px 0 16px; }
     .iq-page > section { margin-top:24px; padding-top:18px; }
-    .iq-case,.iq-standard,.iq-blocked { padding:16px; }
+    .iq-case,.iq-blocked,.iq-transfer { padding:16px; }
     .iq-chapter { gap:7px; grid-template-columns:20px minmax(0,1fr) auto 16px; }
     .iq-chapter .status { font-size:0; }
     .iq-actions { gap:8px 12px; }

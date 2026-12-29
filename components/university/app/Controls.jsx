@@ -108,8 +108,8 @@ export function Filters({
               <div key={n.id} className={'catrow' + (hidden ? ' off' : '')}>
                 <Pressable
                   onClick={() => scope(n.id === root?.id ? '' : n.id)}
-                  title={'Open ' + n.title}
-                  aria-label={'Open ' + n.title}
+                  title={n.id === root?.id ? 'Show all fields' : 'Open ' + n.title}
+                  aria-label={n.id === root?.id ? 'Show all fields' : 'Open ' + n.title}
                 >
                   <i
                     className="swatch"
@@ -185,12 +185,12 @@ export function Filters({
               {lab && <p className="hint">{descriptions[opt.layout]}</p>}
               {opt.layout === 'Geographic' && (
                 <small>
-                  {net.placed} mapped · {net.nodes.length - net.placed} unplaced below
+                  {net.placed} mapped · {net.nodes.length - net.placed} without locations
                 </small>
               )}
               {opt.layout === 'Timeline' && (
                 <small>
-                  {net.days.length ? net.days[0] + ' to ' + net.days.at(-1) : 'No dated evidence'}
+                  {net.days.length ? net.days[0] + ' to ' + net.days.at(-1) : 'No dated attempts'}
                 </small>
               )}
             </details>
@@ -220,13 +220,13 @@ export function Filters({
                     well: 'Pointer attraction',
                     waves: 'Arrival waves',
                     lod: 'Group at a distance',
-                    gpu: 'WebGL drawing',
+                    gpu: 'Hardware acceleration',
                     sound: 'Flight sounds',
-                    haptics: 'Flight haptics',
+                    haptics: 'Vibrate during flight',
                   }).map(([k, v]) => toggle(v, k))}
                 </>
               ) : (
-                <small>Choose a Graph lab layout for depth, flow and other settings.</small>
+                <small>Switch from Clusters to another layout to adjust depth and flow.</small>
               )}
             </details>
             <Pressable className="line" onClick={() => setPanel('focus')}>
@@ -249,11 +249,11 @@ export function Filters({
           </>
         )}
         {!visible.length && (
-          <p className="hint">No objectives match. Reset filters to see all fields.</p>
+          <p className="hint">No objectives match these filters.</p>
         )}
       </div>
       <div className="sidebottom">
-        {visible.length} of {graph.leaves.length} objectives
+        {visible.length} of {graph.leaves.length} {graph.leaves.length === 1 ? 'objective' : 'objectives'}
       </div>
     </>
   )
@@ -289,7 +289,7 @@ export function StoredViews({ storage, save, restore }) {
   const update = (list, status) => {
     try {
       if (!saved || viewsFor(storage) !== raw) {
-        say('The saved views changed. Check the list and try again.')
+        say('Your views changed in another tab. Check the list and try again.')
         return false
       }
       localStorage.setItem(storage, JSON.stringify(list))
@@ -297,20 +297,20 @@ export function StoredViews({ storage, save, restore }) {
       say(status)
       return true
     } catch {
-      say('This browser could not store the view.')
+      say('Couldn’t update saved views. Check your browser’s storage settings.')
       return false
     }
   }
   return (
     <div className="deskFields">
       <h2>Saved views</h2>
-      <p>Keep a field, layout, focus and camera together on this device.</p>
+      <p>Saved views keep your layout, filters, focus and camera position in this browser.</p>
       <Form
         onSubmit={(e) => {
           e.preventDefault()
           if (!name.trim()) return
           if (items.some((item) => item.name === name.trim()))
-            return say('Choose a different name for this view.')
+            return say('You already have a view with that name. Choose another.')
           if (update([{ name: name.trim(), ...save() }, ...items], 'View saved.')) type('')
         }}
       >
@@ -328,7 +328,7 @@ export function StoredViews({ storage, save, restore }) {
           Save current view
         </Pressable>
       </Form>
-      <p role="status">{!saved ? 'Couldn’t read the saved views on this device.' : items.length >= 80 ? 'Remove a view to save another.' : message}</p>
+      <p role="status">{!saved ? 'Couldn’t read the saved views on this device.' : items.length >= 80 ? 'You’ve saved 80 views. Remove one to make room.' : message}</p>
       {items.map((item) => (
         <div className="row" key={item.name}>
           <Pressable className="line" onClick={() => restore(item)}>

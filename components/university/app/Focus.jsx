@@ -84,7 +84,7 @@ function FindNode({ label, net, skip, onPick }) {
             <small>{n.type}</small>
           </Pressable>
         ))}
-      {text && !hits.length && <p>No matching nodes in this graph.</p>}
+      {text && !hits.length && <p>No matches in the visible graph.</p>}
     </div>
   )
 }
@@ -94,8 +94,7 @@ export function FocusPanel({ net, focus, open }) {
     <div className="deskFields">
       <h3>Focus a connection</h3>
       <p>
-        Select a start node on the graph or search by name. Select a second node to trace a
-        shortest path in either direction.
+        Choose two points to see the shortest path between them. The path can follow links in either direction.
       </p>
       {s ? (
         <>
@@ -158,7 +157,7 @@ export function FocusPanel({ net, focus, open }) {
             Hide unrelated nodes
           </label>
           <p>
-            {s.nodes.size} of {net.nodes.length} nodes · {s.edges.size} links
+            {s.nodes.size} of {net.nodes.length} {net.nodes.length === 1 ? 'node' : 'nodes'} · {s.edges.size} {s.edges.size === 1 ? 'link' : 'links'}
           </p>
           <div className="row spread">
             <Pressable onClick={() => control.current?.frame()}>Fit selection</Pressable>
@@ -169,7 +168,7 @@ export function FocusPanel({ net, focus, open }) {
         <>
           <FindNode label="Start node" net={net} onPick={(n) => pick(n, true)} />
           <small>
-            Use [ and ] to move between nodes and F to focus. Shift + 2 fits a selection.
+            On the graph, press [ or ] to move between points and F to focus. Shift + 2 fits the selection.
           </small>
         </>
       )}

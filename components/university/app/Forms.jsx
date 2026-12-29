@@ -4,60 +4,15 @@ import { useState } from 'react'
 import { readStudy, saveStudy, forgetStudy } from '@/lib/study-draft'
 import { practiceKey } from './Practice'
 import { parsePage } from '../lib/import.mjs'
-import { useLearningRequest } from './shared'
-import { subjects, template } from '../lib/examples.mjs'
-export function Account({ signup, run, show, busy }) {
-  const api = useLearningRequest()
-  return (
-    <Form
-      onSubmit={(e) => {
-        e.preventDefault()
-        const data = Object.fromEntries(new FormData(e.currentTarget))
-        run(async () => {
-          await api('/api/auth/' + (signup ? 'sign-up' : 'sign-in') + '/email', data)
-          location.replace('/')
-        })
-      }}
-    >
-      {signup && (
-        <label>
-          Name
-          <Input name="name" required autoComplete="name" />
-        </label>
-      )}
-      <label>
-        Email
-        <Input type="email" name="email" autoComplete="email" required />
-      </label>
-      <label>
-        Password
-        <Input
-          type="password"
-          name="password"
-          required
-          minLength={11}
-          maxLength={128}
-          placeholder="At least 11 characters"
-          autoComplete={signup ? 'new-password' : 'current-password'}
-        />
-      </label>
-      <Pressable type="submit" className="primary" disabled={busy}>
-        {signup ? 'Create account' : 'Sign in'}
-      </Pressable>
-      <Pressable type="button" onClick={() => show(signup ? 'login' : 'signup')}>
-        {signup ? 'Already have an account? Sign in' : 'Create an account'}
-      </Pressable>
-    </Form>
-  )
-}
+import { subjects, template } from '../lib/curriculum.mjs'
 import { methods, criteria } from '../lib/model.mjs'
 const names = ['Field', 'Phase', 'System', 'Subsystem', 'Objective']
 const examples = ['Ecology', 'Energy in ecosystems', 'Food webs', 'Primary production', 'Explain the effect of lower light on biomass']
 const prompts = [
   'What do you want to understand?',
-  'What should you know by the end of this phase?',
+  'What should you be able to do by the end of this phase?',
   'How do the parts of this system work together?',
-  'How does this part of the system affect the whole?',
+  'How does this part affect the whole system?',
   'What task will test your understanding?',
 ]
 
@@ -77,7 +32,7 @@ function Build({ n, busy, write, run }) {
     e.preventDefault()
     run(async () => {
       const { title, context, rubric } = draft[step]
-      if (!title.trim() || !context.trim() || (atEnd && !rubric.trim())) throw Error('Fill in each field to continue.')
+      if (!title.trim() || !context.trim() || (atEnd && !rubric.trim())) throw Error('Complete all fields to continue.')
       if (!atEnd) return setStep(step + 1)
       let child = { title, context, rubric }
       for (let i = 3; i >= start; i--) {
@@ -90,7 +45,7 @@ function Build({ n, busy, write, run }) {
   return (
     <Form onSubmit={save} className="iq-build">
       <small>{[n?.title, ...draft.slice(start, step).map(x => x.title)].filter(Boolean).join(' / ') ||
-        'Start with one path. Add more branches at any time.'}</small>
+        'Start with one objective. You can add more later.'}</small>
       <div className="iq-build-line"><h3>{names[step]}</h3><span>{step - start + 1} of {5 - start}</span></div>
       <fieldset key={step}>
         <label>{names[step]} name
@@ -100,7 +55,7 @@ function Build({ n, busy, write, run }) {
           <Textarea {...update('context')} rows={3} maxLength={2400} required />
         </label>
         {atEnd && <label>Pass criteria
-          <Textarea {...update('rubric')} required rows={3} maxLength={2400} placeholder="What does a complete answer need to show?" />
+          <Textarea {...update('rubric')} required rows={3} maxLength={2400} placeholder="What would a complete answer show?" />
         </label>}
       </fieldset>
       <div className="iq-actions">
@@ -157,13 +112,13 @@ export function Create(props) {
             <small>0{i + 1}</small><span>{r[0]}<small>{r[1]}</small></span>
           </li>)}
         </ol>
-        <small>{subject[2].length} phases · 18 objectives · No prior attempts</small>
+        <small>{subject[2].length} phases · 18 objectives</small>
       </> : <>
         <label>Markdown or JSON
           <Textarea name="json" rows={8} required value={text} onChange={e => setText(e.target.value)}
-            placeholder="Paste a curriculum here…" />
+            placeholder="Paste your curriculum" />
         </label>
-        <p>Use five heading levels from field to objective. Add context below every heading and a “Rubric:” line below each objective.</p>
+        <p>In Markdown, use five heading levels from # Field to ##### Objective. Include text under each heading and a “Rubric:” line for every objective.</p>
         {!text && <Pressable className="outline" type="button" onClick={() => setText(JSON.stringify({field:template(subject)}, null, 2))}>Load JSON example</Pressable>}
       </>}
       <Pressable type="submit" className="primary" disabled={busy}>{busy ? 'Creating…' : 'Create curriculum'}</Pressable>
@@ -196,8 +151,8 @@ export function Connect({ n, graph, busy, run, write }) {
       {candidates.slice(0, 80).map(p => <Pressable type="button" key={p.id} aria-pressed={id === p.id} onClick={() => select(p.id)}>
         <small>{graph.index.get(p.path[0]).title} · {p.type}</small>{p.title}
       </Pressable>)}
-      {!candidates.length && <p>No matching pages available to link.</p>}
-      {candidates.length > 80 && <small>Search by title to narrow the results.</small>}
+      {!candidates.length && <p>No matching pages to link.</p>}
+      {candidates.length > 80 && <small>Showing the first 80 matches. Search by title to narrow the list.</small>}
     </div>
     <Pressable type="submit" className="primary" disabled={busy || !selected}>Link pages</Pressable>
   </Form>
@@ -207,13 +162,13 @@ const scoreBars = {
   mechanism: ['Mechanism','Identify what produces the result or what the argument assumes.'],
   reasoning: ['Reasoning','Show how each step follows from the evidence.'],
   application: ['Application','Use the idea to make a prediction or resolve a concrete case.'],
-  limits: ['Limits','Give a boundary condition, counterexample or source of uncertainty.'],
+  limits: ['Limits','Explain when the answer could change or the argument could fail.'],
 }
 const ratings = ['Absent','Incorrect','Partial','Sound','Complete']
 export function Assess({ n, busy, run, write, user, exercise }) {
   const key = practiceKey(user,n,exercise ? 'score' : 'manual')
   const [saved] = useState(() => readStudy(key))
-  const [status, report] = useState(saved ? 'Draft restored in this tab.' : '')
+  const [status, report] = useState(saved ? 'Draft restored.' : '')
   const seed = exercise ? { ...saved, task:exercise.task, evidence:exercise.evidence,
     method:saved?.method || 'Retrieval', support:exercise.supported ? 'Guided' : saved?.support } : saved || {}
   const [preview, setPreview] = useState(() => seed)
@@ -223,7 +178,7 @@ export function Assess({ n, busy, run, write, user, exercise }) {
   function remember(e) {
     const values = Object.fromEntries(new FormData(e.currentTarget))
     setPreview(values)
-    report(saveStudy(key,values) ? 'Draft in this tab.' : 'Draft recovery unavailable. Keep this form open.')
+    report(saveStudy(key,values) ? 'Draft saved in this tab for 24 hours.' : 'Couldn’t save this draft. Keep this form open.')
   }
   function submit(e) {
     e.preventDefault()
@@ -237,7 +192,7 @@ export function Assess({ n, busy, run, write, user, exercise }) {
     }
     const { task, evidence, feedback, method, support, transfer } = data
     if (n.attempts.some(a => a.task === task.trim() && a.evidence === evidence.trim())) {
-      report('This response is already in your history. Use a different task or a new answer.')
+      report('You’ve already saved this answer for this task. Choose another task or write a new answer.')
       return
     }
     const scores = Object.fromEntries(criteria.map(k => [k, Number(data[k])]))
@@ -264,7 +219,7 @@ export function Assess({ n, busy, run, write, user, exercise }) {
     </div>
     <fieldset>
       <legend>Score your work</legend>
-      <p>Give each criterion at least 3 on an independent attempt to pass.</p>
+      <p>An independent attempt passes with 3 or 4 on every criterion.</p>
       {criteria.map(k => <div key={k} className="iq-rank">
         <label htmlFor={'score-'+k}>{scoreBars[k][0]}</label>
         <small id={'standard-'+k}>{scoreBars[k][1]}</small>
@@ -282,7 +237,7 @@ export function Assess({ n, busy, run, write, user, exercise }) {
       </Picker>
     </label>
     <label>Feedback<Textarea required rows={3} name="feedback" maxLength={2400} defaultValue={seed.feedback}
-      placeholder="What held up? What would you change next time?" /></label>
+      placeholder="What worked? What would you try next time?" /></label>
     <small role="status">{status}</small>
     <Pressable type="submit" className="primary" disabled={busy}>{busy ? 'Saving…' : 'Save attempt'}</Pressable>
   </Form>
@@ -309,12 +264,10 @@ export function Edit({ n, busy, run, write }) {
       </label>
       <label>
         Context
-        <Textarea name="context" defaultValue={n.context} rows={6} required />
+        <Textarea name="context" defaultValue={n.context} rows={6} maxLength={2400} required />
       </label>
-      <p>
-        Keep the original learning standard. For a new standard, add a new objective with your
-        agent.
-      </p>
+      {!!n.attempts.length && <p>Pages with saved attempts keep their titles.</p>}
+      {n.type === 'objective' && <p>Changing the context keeps the original pass criteria and can remove the practice case. To assess a different skill, add a new objective.</p>}
       <Pressable type="submit" className="primary" disabled={busy}>
         Save changes
       </Pressable>
@@ -324,8 +277,12 @@ export function Edit({ n, busy, run, write }) {
 export function Review({ n, run, busy, write }) {
   const open = n.attempts.filter((a) => !a.review).toReversed()
   const [id, setId] = useState(open[0]?.id)
+  const [reviews, setReviews] = useState({})
   const a = open.find((a) => a.id === id)
-  if (!a) return <p>All attempts have been reviewed.</p>
+  function update(part) {
+    setReviews(all => ({ ...all, [id]: { ...all[id], ...part } }))
+  }
+  if (!a) return <p>You’ve reviewed every attempt.</p>
   return (
     <Form
       onSubmit={(e) => {
@@ -337,7 +294,7 @@ export function Review({ n, run, busy, write }) {
       <Picker aria-label="Attempt" value={id} onChange={(e) => setId(e.target.value)}>
         {open.map((a) => (
           <option key={a.id} value={a.id}>
-            {new Date(a.at).toISOString()} · {a.task}
+            {new Date(a.at).toLocaleString('en-US', { dateStyle:'medium', timeStyle:'short' })} · {a.task}
           </option>
         ))}
       </Picker>
@@ -352,18 +309,23 @@ export function Review({ n, run, busy, write }) {
       ))}
       <label>
         Decision
-        <Picker name="decision">
+        <Picker name="decision" value={reviews[id]?.decision || ''} required
+          onChange={e => update({ decision:e.target.value })}>
+          <option disabled value="">Choose a decision</option>
           <option value="accept">Accept as recorded</option>
           <option value="reject">Exclude from results</option>
         </Picker>
       </label>
       <label>
         Reason
-        <Textarea name="comment" required />
+        <Textarea name="comment" value={reviews[id]?.comment || ''} required maxLength={2400}
+          onChange={e => update({ comment:e.target.value })} placeholder="Which part of the work supports your decision?" />
       </label>
-      <p>Decisions are permanent. Acceptance preserves the original result.</p>
-      <Pressable type="submit" className="primary" disabled={busy}>
-        Sign review
+      <p>This decision is permanent. {reviews[id]?.decision === 'reject'
+        ? 'The attempt stays in your history but no longer counts toward your results.'
+        : 'Accepting keeps the original scores and result.'}</p>
+      <Pressable type="submit" className="primary" disabled={busy || !reviews[id]?.decision || !reviews[id]?.comment?.trim()}>
+        {busy ? 'Saving…' : reviews[id]?.decision === 'reject' ? 'Exclude attempt' : 'Accept attempt'}
       </Pressable>
     </Form>
   )
@@ -379,8 +341,7 @@ export function Preferences({ state, run, write, busy }) {
       }}
     >
       <p>
-        Connected agents can read these preferences. Each saved version becomes part of your
-        signed history. Omit sensitive details.
+        Agents with curriculum access can read your preferences. Each saved version stays in your history.
       </p>
       <label>
         What do you want to be able to do?
@@ -399,12 +360,12 @@ export function Preferences({ state, run, write, busy }) {
         ],
         [
           'format',
-          'Representation',
+          'How to present ideas',
           ['Diagram and text', 'Plain text', 'Worked example', 'Socratic questions'],
         ],
         [
           'pace',
-          'Pacing',
+          'Study pace',
           ['One objective at a time', 'Short clusters', 'Self-directed deep dives'],
         ],
       ].map(([name, label, opts]) => (

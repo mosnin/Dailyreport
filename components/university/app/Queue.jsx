@@ -44,14 +44,14 @@ function Schedule({ plan, read, graph }) {
   const [limit, show] = useState(12)
   const items = plan[view]
   const title = {
-    ready:'Ready for review', upcoming:'Scheduled reviews', fresh:'New objectives', blocked:'Waiting on prerequisites',
+    ready:'Ready for review', upcoming:'Scheduled reviews', fresh:'New objectives', blocked:'Finish these prerequisites first',
   }[view]
   const empty = {
-    ready:'You’re up to date.', upcoming:'Record an attempt to schedule a review.',
-    fresh:'You’ve tried every available objective.', blocked:'No objectives are waiting on prerequisites.',
+    ready:'You’re up to date.', upcoming:'Save your first attempt to schedule a review.',
+    fresh:'You’ve tried every available objective.', blocked:'No objectives are blocked.',
   }[view]
   return <>
-    <Segments label="Choose study group" value={view} options={tabs}
+    <Segments label="Filter objectives by review status" value={view} options={tabs}
       onChange={key => { setView(key); show(12) }} />
     <div className="iq-heading"><h2>{title} <small>{items.length}</small></h2></div>
     {!items.length && <p className="iq-queue-empty" role="status">{empty}</p>}
@@ -100,10 +100,10 @@ export function StudyQueue({ graph, root, go, read }) {
     </div>
     <details className="iq-interval">
       <DisclosureTitle>How review dates work</DisclosureTitle>
-      <p>Your latest valid attempt sets the interval. Partial work comes back in one day and covered work in three.
-        An independent pass returns in seven days. Demonstrated mastery returns in thirty.</p>
-      <p>To demonstrate mastery, pass independently on a different task at least seven days after a prior pass.
-        Show how you used the idea in a new setting and have the evidence accepted.</p>
+      <p>Your latest attempt sets the next review, unless you exclude it. Review partial work after one day,
+        covered work after three, mastered work after seven and demonstrated mastery after 30.</p>
+      <p>To demonstrate mastery, wait at least seven days after passing. Pass again on a different task,
+        show how you applied the idea in a new situation, then review and accept the new evidence.</p>
     </details>
     <Schedule key={root?.id || 'all'} {...{plan, read, graph}} />
   </section>

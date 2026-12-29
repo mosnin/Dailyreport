@@ -1131,7 +1131,7 @@ export default function Graph({
       <footer>
         <div className="stats">
           <Box />
-          {compact(net.nodes.length)} nodes <span>{compact(net.links.length)} links</span>
+          {compact(net.nodes.length)} {net.nodes.length === 1 ? 'node' : 'nodes'} <span>{compact(net.links.length)} {net.links.length === 1 ? 'link' : 'links'}</span>
         </div>
         <div className="row tools">
           {net.lab && (

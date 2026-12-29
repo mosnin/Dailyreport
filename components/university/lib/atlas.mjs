@@ -14,7 +14,7 @@ export const layouts = [
 ]
 export const descriptions = {
   Clusters:
-    'Fields form clusters. Smaller points show systems, objectives and their evidence.',
+    'Each cluster is a field of study. Smaller points show its topics, objectives and evidence.',
   Force: 'Connected subjects pull together. Drag empty space to rotate in three dimensions.',
   Matrix:
     'Read left to right in curriculum order. Each field starts a new branch of phases, objectives and evidence.',
@@ -27,7 +27,7 @@ export const descriptions = {
   Timeline:
     'Earlier assessments appear above later ones. Undated objectives are in the middle.',
   Geographic:
-    'Only case locations in curriculum context are mapped. Add a line such as “Geo: 42.36, -71.09”. No device location is used.',
+    'The map uses coordinates in page text. Add a line like “Geo: 42.36, -71.09” to place a page. Your device location stays private.',
 }
 export const swatches = [
   '#f9ffe5', '#bdbfb8', '#e5e6df', '#a4a89e', '#f0f4e7',

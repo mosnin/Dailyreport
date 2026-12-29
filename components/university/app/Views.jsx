@@ -2,6 +2,7 @@ import { DisclosureTitle } from '@/components/ui/disclosure'
 import { Input, Form, Picker } from "@/components/ui/fields";
 import { Confirm } from "@/components/ui/confirm";
 import { toast } from "@/components/ui/notifications";
+import { readingCopy } from '../lib/curriculum.mjs'
 import { Pressable } from "@/components/ui/button";
 import { useEffect, useState, useRef } from 'react'
 import {
@@ -34,7 +35,7 @@ export function Attempt({ a, open = false }) {
       </DisclosureTitle>
       <h4>{a.task}</h4>
       <p>
-        {a.support} · {a.transfer ? 'Transfer' : 'Standard'} · {a.actor}
+        {a.support} · {a.transfer ? 'New application' : 'Standard task'} · {a.actor}
       </p>
       <blockquote>{a.evidence}</blockquote>
       {criteria.map((k) => (
@@ -46,13 +47,14 @@ export function Attempt({ a, open = false }) {
       <p>{a.feedback}</p>
       {a.review && (
         <p>
-          Owner decision · {a.review} {a.comment}
+          {a.review === 'reject' ? 'Excluded from results' : 'Accepted'} · {a.comment}
         </p>
       )}
     </details>
   )
 }
 export function Inspector({ graph, n, pick, user, show, go, read, historical, attempt, trace }) {
+  const copy = readingCopy(n, graph.index.get(n.path[0]), historical)
   return (
     <section className="inspector scroll">
       <header>
@@ -74,7 +76,7 @@ export function Inspector({ graph, n, pick, user, show, go, read, historical, at
         </Pressable>
       </div>
       {n.phaseResult && <h3>{n.phaseResult}</h3>}
-      <p className="context">{n.context}</p>
+      <p className="context">{copy.context}</p>
       {attempt &&
         n.attempts
           .filter((a) => a.id === attempt)
@@ -85,13 +87,13 @@ export function Inspector({ graph, n, pick, user, show, go, read, historical, at
       {user && !historical && (
         <Pressable className="outline" onClick={() => show('edit')}>
           <Pencil />
-          Edit context
+          Edit page
         </Pressable>
       )}
       {n.rubric && (
         <>
           <h3>Pass criteria</h3>
-          <p>{n.rubric}</p>
+          <p>{copy.rubric}</p>
         </>
       )}
       <h3>
@@ -120,14 +122,14 @@ export function Inspector({ graph, n, pick, user, show, go, read, historical, at
       )}
       {n.due && <p>Review due {date(n.due)}</p>}
       <h3>Evidence · {n.attempts.length}</h3>
-      {n.pending && <p>Transfer evidence awaits owner review.</p>}
+      {n.pending && <p>Review the new evidence to confirm demonstrated mastery.</p>}
       {user && !historical && n.rubric && n.attempts.some((a) => !a.review) && (
         <Pressable className="primary" onClick={() => show('review')}>
           Review evidence
         </Pressable>
       )}
       {!n.attempts.length && (
-        <p>No evidence yet. Open the page to record your work.</p>
+        <p>{user && !historical ? 'Open the page to save your first attempt.' : 'No attempts yet.'}</p>
       )}
       {n.attempts
         .toReversed()
@@ -137,10 +139,10 @@ export function Inspector({ graph, n, pick, user, show, go, read, historical, at
           <Attempt a={a} key={a.id} />
         ))}
       <Pressable className="outline" onClick={() => go(2, n.path[0])}>
-        Field analytics <ArrowUpRight />
+        View mastery <ArrowUpRight />
       </Pressable>
 
-      {user && <CopyText text={n.id} label="Copy node ID" />}
+      {user && <CopyText text={n.id} label="Copy page ID" />}
     </section>
   )
 }
@@ -150,6 +152,8 @@ export function Analytics({ state, root, roots, graph, pick, user, run, busy }) 
     [sync, setSync] = useState(null)
   const within = (n) => !root || n.path.includes(root.id)
   const leaves = graph.leaves.filter(within)
+  const waiting = leaves.filter(n => n.blocked.length).length
+  const upcoming = graph.queue.filter(within).slice(0, 6)
   return (
     <div className="scroll analytics">
       <div className="metrics">
@@ -179,7 +183,7 @@ export function Analytics({ state, root, roots, graph, pick, user, run, busy }) 
               <Bar n={n} />
             </Pressable>
           ))}
-          <p>Mastered and demonstrated objectives count toward completion.</p>
+          <p>Includes every objective with a current independent pass.</p>
         </article>
         <article>
           <h2>Weekly pass rate</h2>
@@ -194,9 +198,9 @@ export function Analytics({ state, root, roots, graph, pick, user, run, busy }) 
               </div>}
             />
           ) : (
-            <p>No assessments yet</p>
+            <p>Save an attempt to see your weekly pass rate.</p>
           )}
-          <p>Weeks starting Monday, UTC. Excludes rejected evidence.</p>
+          <p>Weeks start on Monday in UTC. Excluded attempts don’t count.</p>
         </article>
         <article>
           <h2>Assessment method</h2>
@@ -206,7 +210,7 @@ export function Analytics({ state, root, roots, graph, pick, user, run, busy }) 
               <b>{m.attempts ? m.passes + ' / ' + m.attempts + ' passed' : '—'}</b>
             </div>
           ))}
-          <p>Different tasks and levels of assistance can affect these comparisons.</p>
+          <p>Passes require independent work. Guided attempts count toward the total.</p>
         </article>
         <article>
           <h2>Reasoning profile</h2>
@@ -216,29 +220,23 @@ export function Analytics({ state, root, roots, graph, pick, user, run, busy }) 
           {criteria.map(k => <div className="split" key={k}>
             {k}<b>{data.attempts ? data.rubric[k] + '%' : '—'}</b>
           </div>)}
-          <p>Mean share of the available rubric points.</p>
+          <p>Average score for each criterion as a percentage of its four points.</p>
         </article>
         <article>
-          <h2>Ready for review</h2>
-          {graph.queue
-            .filter(within)
-            .slice(0, 6)
-            .map((n) => (
+          <h2>Ready to study</h2>
+          {!upcoming.length && <p>No new objectives or reviews due.</p>}
+          {upcoming.map((n) => (
               <Pressable key={n.id} className="row" onClick={() => pick(n)}>
                 {n.title}
                 <small>{n.due ? date(n.due) : 'New'}</small>
               </Pressable>
             ))}
-          <p>
-            {leaves.filter((n) => n.blocked.length).length} objectives have unmet
-            prerequisites.
-          </p>
+          {waiting > 0 && <p>{waiting} {waiting === 1 ? 'objective needs' : 'objectives need'} a prerequisite.</p>}
         </article>
         <article>
-          <h2>Learning transitions</h2>
+          <h2>After a missed attempt</h2>
           <p>
-            Across all fields, which methods followed an unsuccessful attempt on the same
-            objective?
+            See which study methods you tried next across all curricula and how often you passed.
           </p>
           {user ? (
             <>
@@ -247,12 +245,13 @@ export function Analytics({ state, root, roots, graph, pick, user, run, busy }) 
                 disabled={busy}
                 onClick={() => run(async () => setSync(await api('/api/graph', {})))}
               >
-                Sync and analyze in Neo4j
+                {busy ? 'Updating…' : 'Update analysis'}
               </Pressable>
               {sync && (
                 <>
                   <p>
-                    Revision {sync.revision} · {sync.patterns.length} patterns
+                    {sync.patterns.length ? sync.patterns.length + (sync.patterns.length === 1 ? ' pattern' : ' patterns')
+                      : 'Try an objective again to compare methods.'}
                   </p>
                   {sync.patterns.map(([a, b, total, wins]) => (
                     <div className="row" key={a + b}>
@@ -266,13 +265,18 @@ export function Analytics({ state, root, roots, graph, pick, user, run, busy }) 
               )}
             </>
           ) : (
-            <p>Available with your personal account.</p>
+            <p>Sign in to analyze your own attempts.</p>
           )}
         </article>
       </div>
     </div>
   )
 }
+const changes = {
+  assess: 'Attempt recorded', review: 'Evidence reviewed', add: 'Pages added',
+  edit: 'Page edited', link: 'Pages linked', profile: 'Preferences saved',
+}
+
 export function Ledger({ root, state, user, graph, pick }) {
   const [filter, set] = useState('All')
   const list = (root?.attempts || state.attempts)
@@ -292,12 +296,12 @@ export function Ledger({ root, state, user, graph, pick }) {
           <h2>
             <ShieldCheck /> Signed record · revision {state.revision}
           </h2>
-          <p>
-            The server checks signatures on every read. Keep the public key and latest head
-            separately to detect changes or missing entries.
-          </p>
-          <CopyText text={user.record.publicKey} label="Copy public key" />
-          {user.record.head && <CopyText text={user.record.head} label="Copy head" />}
+          <details>
+            <DisclosureTitle>Verify a record</DisclosureTitle>
+            <p>Keep the public key and the latest record hash separately from your JSON export. They help check whether entries changed or disappeared.</p>
+            <CopyText text={user.record.publicKey} label="Copy public key" />
+            {user.record.head && <CopyText text={user.record.head} label="Copy latest hash" />}
+          </details>
           <details>
             <DisclosureTitle>Phase results</DisclosureTitle>
             {user.record.events
@@ -329,7 +333,7 @@ export function Ledger({ root, state, user, graph, pick }) {
               .toReversed()
               .map((e) => (
                 <div className="row" key={e.id}>
-                  #{e.seq} {e.kind} ·{' '}
+                  #{e.seq} {changes[e.kind] || e.kind} ·{' '}
                   {e.data.nodes?.[0]?.title || e.data.changes?.title || e.actor}
                   <small>{date(e.at)}</small>
                 </div>
@@ -344,7 +348,7 @@ export function Ledger({ root, state, user, graph, pick }) {
           </Pressable>
         ))}
       </div>
-      {!list.length && <p>No attempts in this view.</p>}
+      {!list.length && <p>{filter !== 'All' ? 'No attempts match this filter.' : user ? 'Save an answer and its scores to start your learning record.' : 'No attempts in this version.'}</p>}
       {list.map((a) => (
         <article key={a.id}>
           <Pressable className="textLink" onClick={() => pick(graph.index.get(a.node))}>
@@ -368,7 +372,7 @@ function CopyText({ text, label }) {
           set(true)
           setTimeout(() => set(false), 1800)
         } catch {
-          toast.error('Select the text to copy it manually.')
+          toast.error('Couldn’t copy. Allow clipboard access and try again.')
         }
       }}
     >
@@ -377,26 +381,24 @@ function CopyText({ text, label }) {
     </Pressable>
   )
 }
-export function Agents({ user, show, run, refresh, busy, reports }) {
+const tutorTasks = {
+  import_space: 'Import selected pages',
+  map_field: 'Plan a curriculum',
+  examine: 'Assess my understanding',
+  plan_review: 'Plan my next review',
+  make_cards: 'Make recall cards',
+}
+export function Agents({ user, show, run, refresh, busy, learningOrigin }) {
   const api = useLearningRequest()
   const [token, setToken] = useState('')
   const [visible, reveal] = useState(false)
-  const url = reports ? 'https://applied-iq.vercel.app' : (typeof location === 'undefined' ? '' : location.origin)
+  const url = learningOrigin
   return (
     <div className="scroll agents">
       <article>
         <h2>Connect an assistant</h2>
-        {reports && (
-          <>
-            <p>
-              Connect an agent to daily reports, trackers, your study log and Applied IQ. You
-              choose the permissions for each area.
-            </p>
-            <a className="primary" href="/agents">
-              Open agent connections
-            </a>
-          </>
-        )}
+        <p>Choose which reports, trackers and learning records your assistant can use.</p>
+        <a className="primary" href="/agents">Open agent connections</a>
       </article>
       {user && !!user.keys.length && <article className="iq-keys">
         <h2>Applied IQ keys</h2>
@@ -420,15 +422,12 @@ export function Agents({ user, show, run, refresh, busy, reports }) {
       <article>
         <details>
         <DisclosureTitle>Create a curriculum-only key</DisclosureTitle>
-        <p>Use this server for Applied IQ alone. These keys cannot read reports or tracker entries.</p>
-        <p>
-          Use Streamable HTTP with a bearer token. For desktop clients using stdio, run node
-          cli.mjs mcp with EDUCATE_URL and EDUCATE_TOKEN in the client environment.
-        </p>
-        <pre>{url}/mcp</pre>
-        <CopyText text={url + '/mcp'} label="Copy URL" />
-        <p>Authorization header</p>
-        <pre>Bearer &lt;your token&gt;</pre>
+        <p>This key works only with the Applied IQ server. It can’t open reports, trackers or your study log.</p>
+        {user && <>
+          <p>Use Streamable HTTP and enter the key as a bearer token.</p>
+          <pre>{url}/mcp</pre>
+          <CopyText text={url + '/mcp'} label="Copy URL" />
+        </>}
         {user ? (
           <>
             {!token && <Form
@@ -460,7 +459,7 @@ export function Agents({ user, show, run, refresh, busy, reports }) {
             </Form>}
             {token && (
               <>
-                <p role="status">Copy this key before closing. You can’t view it again.</p>
+                <p role="status">Copy the key now. You can’t see it again after you close this page.</p>
                 {visible && <pre>{token}</pre>}
                 <div className="row iq-key-actions">
                   <CopyText text={token} label="Copy token" />
@@ -478,23 +477,12 @@ export function Agents({ user, show, run, refresh, busy, reports }) {
           </Pressable>
         )}
         </details>
-        <details>
-        <DisclosureTitle>Command line</DisclosureTitle>
-        <p>
-          In the repository, install dependencies with npm ci. Set EDUCATE_TOKEN through your
-          secret manager.
-        </p>
-        <pre>
-          export EDUCATE_URL=&quot;{url}&quot;{'\n'}node cli.mjs get_workspace{'\n'}node cli.mjs schema
-          create_curriculum{'\n'}node cli.mjs create_curriculum field.json
-        </pre>
-        </details>
       </article>
       <article>
-        <h2>Agent skills</h2>
+        <h2>Instructions for your tutor</h2>
         {Object.entries(skills).map(([name, text]) => (
           <details key={name}>
-            <DisclosureTitle>{name}</DisclosureTitle>
+            <DisclosureTitle>{tutorTasks[name] || name}</DisclosureTitle>
             <p>{text}</p>
             <CopyText text={text} label="Copy instructions" />
           </details>
