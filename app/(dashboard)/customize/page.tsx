@@ -128,7 +128,7 @@ function Editor({ profile, start }: { profile: Doc<"users">; start: Tab }) {
           <div>
             <h2>{tab === "affirmation" ? "Affirmation style" : "Guided scene style"}</h2>
             <p className="text-sm text-muted-foreground mt-1">
-              Applies the next time you ask for AI suggestions.
+              Applies to your next AI suggestions.
             </p>
           </div>
           <RadioGroup
@@ -164,7 +164,7 @@ function Editor({ profile, start }: { profile: Doc<"users">; start: Tab }) {
                 }
                 onChange={(e) => revise({ [prompt]: e.target.value })}
               />
-              <span>Shared with OpenAI when you request this style.</span>
+              <span>OpenAI receives these instructions when you ask for suggestions.</span>
             </label>
           ) : selected ? (
             <div className="rq-example" aria-live="polite">
@@ -172,12 +172,12 @@ function Editor({ profile, start }: { profile: Doc<"users">; start: Tab }) {
               <p>{selected[2]}</p>
             </div>
           ) : (
-            <p>Your saved style is no longer available. Choose a new one.</p>
+            <p>Choose a new style. Your previous style is unavailable.</p>
           )}
         </BentoCard>
         {conflict ? (
           <div className="rq-conflict" role="alert">
-            <p>Preferences changed in another tab. Your draft is still here.</p>
+            <p>Your preferences changed elsewhere. Your draft is still here.</p>
             <div className="flex gap-2 flex-wrap">
               <Button type="button" variant="secondary" onClick={cancel}>
                 Load saved preferences

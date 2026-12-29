@@ -72,7 +72,7 @@ export function ReportContext({
                 href={"/reports/" + (weekly ? "weekly" : "daily") + "?date=" + previous}
               >
                 <NotebookPen />
-                {weekly ? "Last week’s plan" : "Plan from " + weekday(previous)}
+                {weekly ? "Previous week’s plan" : "Plan from " + weekday(previous)}
                 <ArrowUpRight />
               </Link>
               <p>{excerpt(plan)}</p>

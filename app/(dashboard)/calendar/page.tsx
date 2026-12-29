@@ -77,13 +77,13 @@ function DailyReportView({ userId, date }: { userId: Id<"users">; date: string }
 
     return (
       <div className="flex flex-col items-center justify-center py-16 text-center gap-3">
-        <p className="text-sm text-muted-foreground">No daily report for this day.</p>
+        <p className="text-sm text-muted-foreground">No report for this day.</p>
         {canCatchUp && (
           <Link
             href={`/reports/daily?date=${date}`}
             className="mt-1 inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:text-primary/80 transition-colors"
           >
-            Write report for this day
+            Write daily report
           </Link>
         )}
       </div>
@@ -113,13 +113,13 @@ function DailyReportView({ userId, date }: { userId: Id<"users">; date: string }
     didAffirmations !== null;
 
   if (!hasContent) {
-    return <p className="text-sm text-muted-foreground italic">Report submitted but no content recorded.</p>;
+    return <p className="text-sm text-muted-foreground italic">This report has no answers.</p>;
   }
 
   return (
     <div className="space-y-6">
       {dayActivity && (
-        <Section label="How the day went">
+        <Section label="Reflection">
           <p className="text-sm leading-relaxed text-foreground">{dayActivity}</p>
         </Section>
       )}
@@ -137,13 +137,13 @@ function DailyReportView({ userId, date }: { userId: Id<"users">; date: string }
       )}
 
       {emotionalDrain && (
-        <Section label="Emotional check-in">
+        <Section label="Energy">
           <p className="text-sm leading-relaxed text-foreground">{emotionalDrain}</p>
         </Section>
       )}
 
       {peopleMetToday.length > 0 && (
-        <Section label="People connected with">
+        <Section label="People">
           <div className="space-y-2">
             {peopleMetToday.map((p) => (
               <div key={p.id} className="space-y-0.5">
@@ -178,7 +178,7 @@ function DailyReportView({ userId, date }: { userId: Id<"users">; date: string }
       )}
 
       {problemsSolvedToday.length > 0 && (
-        <Section label="Problems solved today">
+        <Section label="Problems solved">
           <ul className="space-y-1">
             {problemsSolvedToday.map((p, i) => (
               <li key={i} className="text-sm">
@@ -195,7 +195,7 @@ function DailyReportView({ userId, date }: { userId: Id<"users">; date: string }
         </Section>
       ))}
       {tomorrowPlan && (
-        <Section label="Tomorrow's plan">
+        <Section label="Plan for the next day">
           <p className="text-sm leading-relaxed text-foreground">{tomorrowPlan}</p>
         </Section>
       )}
@@ -233,7 +233,7 @@ function WeeklyReportView({ userId, weekStartDate }: { userId: Id<"users">; week
   if (!report) {
     return (
       <div className="flex flex-col items-center justify-center py-16 text-center gap-3">
-        <p className="text-sm text-muted-foreground">No weekly review for this week.</p>
+        <p className="text-sm text-muted-foreground">No review for this week.</p>
       </div>
     );
   }
@@ -261,13 +261,13 @@ function WeeklyReportView({ userId, weekStartDate }: { userId: Id<"users">; week
     didAffirmations !== null;
 
   if (!hasContent) {
-    return <p className="text-sm text-muted-foreground italic">Review submitted but no content recorded.</p>;
+    return <p className="text-sm text-muted-foreground italic">This review has no answers.</p>;
   }
 
   return (
     <div className="space-y-6">
       {weekActivity && (
-        <Section label="How the week went">
+        <Section label="Weekly reflection">
           <p className="text-sm leading-relaxed text-foreground">{weekActivity}</p>
         </Section>
       )}
@@ -285,13 +285,13 @@ function WeeklyReportView({ userId, weekStartDate }: { userId: Id<"users">; week
       )}
 
       {emotionalDrain && (
-        <Section label="Emotional check-in">
+        <Section label="Energy">
           <p className="text-sm leading-relaxed text-foreground">{emotionalDrain}</p>
         </Section>
       )}
 
       {peopleMetThisWeek.length > 0 && (
-        <Section label="People connected with">
+        <Section label="People">
           <div className="space-y-2">
             {peopleMetThisWeek.map((p) => (
               <div key={p.id} className="space-y-0.5">
@@ -326,7 +326,7 @@ function WeeklyReportView({ userId, weekStartDate }: { userId: Id<"users">; week
       )}
 
       {problemsSolvedThisWeek.length > 0 && (
-        <Section label="Problems solved this week">
+        <Section label="Problems solved">
           <ul className="space-y-1">
             {problemsSolvedThisWeek.map((p, i) => (
               <li key={i} className="text-sm">
@@ -455,7 +455,7 @@ function StudyView({ userId, date }: { userId: Id<"users">; date: string }) {
   return (
     <div className="grid gap-4">
       {!sessions.length ? (
-        <p className="text-sm text-muted-foreground">No study sessions on this day.</p>
+        <p className="text-sm text-muted-foreground">No study sessions recorded.</p>
       ) : null}
       {sessions.map((s) => (
         <article key={s._id}>
@@ -592,7 +592,7 @@ function ReportPanel({
             {tab === "weekly" && (
               <>
                 <Link className="rq-text-link min-h-11 mb-3" href={"/reports/weekly?date=" + weekStartDate}>
-                  Open weekly editor
+                  Open weekly review
                 </Link>
                 <WeeklyReportView userId={userId} weekStartDate={weekStartDate} />
               </>

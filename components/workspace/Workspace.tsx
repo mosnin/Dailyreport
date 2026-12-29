@@ -138,7 +138,7 @@ function Editor({
                 {choices.filter((i) => !o.omitted.includes(i.id)).length} of {choices.length}
               </span>
             </DisclosureTitle>
-            <p>Hidden items still count toward totals.</p>
+            <p>Hidden items still count in your totals.</p>
             {choices.map((item) => (
               <label key={item.id}>
                 <Input
@@ -170,13 +170,13 @@ function Editor({
             checked={o.insights}
             onChange={(e) => set({ ...o, insights: e.target.checked })}
           />
-          Show brief and insights
+          Show the morning brief and insights
         </label>
         <label>
           <Input type="checkbox" checked={pause} onChange={(e) => setPause(e.target.checked)} />
-          Reduce interface motion
+          Reduce motion
         </label>
-        {!board.length && <p role="status">Select an item to show on Today.</p>}
+        {!board.length && <p role="status">Keep at least one item visible on Today.</p>}
         <footer className="q-between">
           <Pressable
             onClick={() => {
@@ -300,7 +300,7 @@ export function Workspace({
           </a>}
         </div>
       </header>
-      {!saved && <p role="status">This browser blocks saved preferences. Changes last until you reload.</p>}
+      {!saved && <p role="status">This browser couldn’t save your layout. Changes last until you reload.</p>}
       <div className="rq-board-tools">
         <Segments label="Workspace view" value={view} options={[
           { value:"Overview", label:"Overview", icon:LayoutGrid },

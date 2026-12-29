@@ -50,7 +50,7 @@ export const report: Item = {
   score: null,
   samples: [100, 100, 100, 100, 100, 100, 100],
   color: "#e5ebd7",
-  status: "Submitted",
+  status: "Saved",
   href: "#example-report",
   action: "Read sample report",
   description: "A morning of focused work, a walk at lunch and an economics question to revisit tomorrow.",

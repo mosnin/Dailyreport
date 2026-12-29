@@ -28,6 +28,7 @@ import {
 import { useReportDraft, clearDraft, SavedAnswers } from "./ReportDraft";
 import { Choice } from "./Choice";
 import { ReportContext } from "./ReportContext";
+import { currentWeekStartString } from "@/lib/utils";
 
 type PersonMet = {
   id: string;
@@ -231,6 +232,7 @@ function Editor({
   draftBullets,
   reload,
 }: Props & { reload: () => void }) {
+  const past = weekStart < currentWeekStartString();
   const draftKey = "weeklyreport-draft-" + userId + "-" + weekStart;
   const [saving, setSaving] = useState(false);
   const [revision, setRevision] = useState(submittedAt);
@@ -260,7 +262,7 @@ function Editor({
     if (writing.current || conflict || saved) return;
     if (!r.weekActivity.trim() || !r.nextWeekPlan.trim()) {
       document.getElementById(!r.weekActivity.trim() ? "week-reflection" : "week-ahead")?.focus();
-      toast.error("Write about this week and add a plan for next week.");
+      toast.error(!r.weekActivity.trim() ? "Add a reflection on the week." : "Add a plan for the following week.");
       return;
     }
     const current = version.current;
@@ -305,7 +307,7 @@ function Editor({
     <>
       {conflict && (
         <section className="saveReceipt" role="alert">
-          <p>This review changed in another session. Compare the versions. Saving your draft will replace the latest answers.</p>
+          <p>This review changed in another session. Saving your draft will replace the latest answers.</p>
           <details>
             <DisclosureTitle>Compare the latest review</DisclosureTitle>
             <SavedAnswers answers={initialResponses} />
@@ -358,26 +360,26 @@ function Editor({
             </Collapsible.Panel>
           </Collapsible.Root>
         )}
-        {storageError && <p role="alert">Draft recovery unavailable. Save before leaving this page.</p>}
+        {storageError && <p role="alert">This browser couldn’t keep a draft. Save your review before leaving.</p>}
         <div className="journal-layout">
           <div className="journal-main">
             <Primary
               id="week-reflection"
-              label="This week"
+              label={past ? "That week" : "This week"}
               icon={CalendarDays}
-              title="What stands out from this week?"
+              title={past ? "What stood out that week?" : "What stands out from this week?"}
               value={r.weekActivity}
               change={(v) => set("weekActivity", v)}
-              placeholder="What defined this week? What changed as a result?"
+              placeholder="Choose one decision. What did you learn from the result?"
             />
             <Primary
               id="week-ahead"
-              label="Next week"
+              label={past ? "Following week" : "Next week"}
               icon={Sunrise}
-              title="What will you do next?"
+              title={past ? "What did you plan for the following week?" : "What will you work on next week?"}
               value={r.nextWeekPlan}
               change={(v) => set("nextWeekPlan", v)}
-              placeholder="What does next week need from you? Name one step."
+              placeholder={past ? "What was the first step?" : "Pick one priority. When will you start?"}
             />
           </div>
           <section className="journal-more" aria-label="Optional questions">
@@ -548,7 +550,7 @@ function Editor({
               {saved
                 ? "Review saved"
                 : status === "failed"
-                  ? "Save unconfirmed. Check Calendar or try again."
+                  ? "Check Calendar to confirm the save, or try again."
                   : conflict
                     ? "Review changes above"
                     : revision && status === "idle"

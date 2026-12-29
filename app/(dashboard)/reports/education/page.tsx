@@ -80,7 +80,7 @@ function EntryForm({
     confirm("");
     warn("");
     setDraft(next);
-    report(saveStudy(key, next) ? "Draft in this tab." : "Draft recovery unavailable. Keep this tab open.");
+    report(saveStudy(key, next) ? "Draft in this tab." : "This browser couldn’t keep a draft. Save before closing this tab.");
   }
   function clear(submitted?: StudyDraft) {
     if (submitted) finishStudy(key, submitted);
@@ -103,13 +103,13 @@ function EntryForm({
     if (!skill.trim()) return warn("Enter a subject or skill.");
     const linkedGoalId = goals?.find((g) => g._id === goal)?._id;
     if ((practice && !selected) || (goal && !linkedGoalId))
-      return warn("Choose an available practice and goal, or remove the links.");
+      return warn("A linked practice or goal is unavailable. Choose another or remove the link.");
     const intent = reserveStudy(draft, todayString());
     writing.current = true;
     wait(true);
     warn("");
     setDraft(intent);
-    if (!saveStudy(key, intent)) report("Draft recovery unavailable. Keep this tab open.");
+    if (!saveStudy(key, intent)) report("This browser couldn’t keep a draft. Save before closing this tab.");
     try {
       const id = await log({
         userId: owner,
@@ -160,7 +160,7 @@ function EntryForm({
               onChange={(e) => update({ skill: e.target.value })}
               required
               maxLength={160}
-              placeholder="e.g. Spanish"
+              placeholder="Spanish conversation"
             />
           </label>
           <label>
@@ -185,7 +185,7 @@ function EntryForm({
             name="what"
             maxLength={6000}
             rows={3}
-            placeholder="Write a short explanation or a question to revisit."
+            placeholder="Explain one idea in your own words, or note a question to revisit."
             value={draft.what ?? ""}
             onChange={(e) => update({ what: e.target.value })}
           />
@@ -206,7 +206,7 @@ function EntryForm({
             />
           </label>
           <div className="mt-3 flex items-center justify-between gap-2">
-            <label htmlFor="self-rating">How well do you know this?</label>
+            <label htmlFor="self-rating">How well could you explain it?</label>
             {mastery !== "" && (
               <Pressable type="button" onClick={() => update({ mastery: "" })} className="text-xs min-h-11">
                 Clear {mastery}%
@@ -432,7 +432,7 @@ function StudyLog() {
                 ) : (
                   <div className="rq-quiet-pane">
                     <BookOpen size={26} />
-                    <p>Notes you add in Applied IQ count toward your study time here.</p>
+                    <p>Log a session here or save a timed note in Applied IQ.</p>
                     <Link className="rq-text-link min-h-11" href="/learn">
                       Open Applied IQ
                       <ArrowUpRight />
@@ -519,7 +519,7 @@ function StudyLog() {
       {!!summary?.length && (
         <BentoCard>
           <div className="rq-section-head">
-            <h2 className="rq-h2">Time by subject</h2>
+            <h2 className="rq-h2">Time by subject · All time</h2>
             {summary.length > 6 && (
               <Pressable className="rq-text-link min-h-11" onClick={() => showAll(!expanded)}>
                 {expanded ? "Show less" : "All subjects"}
@@ -551,8 +551,9 @@ function StudyLog() {
         <DialogContent>
           <DialogTitle className="rq-h2">Remove this study session?</DialogTitle>
           <DialogDescription className="text-sm text-muted-foreground">
-            This deletes {duration(deleting?.minutes || 0)} of study time and any notes for {deleting?.skill}
-            {deleting?.topicId ? " from the study log and Applied IQ" : ""}. This can’t be undone.
+            This removes {duration(deleting?.minutes || 0)} and the notes from your {deleting?.skill} session
+            {deleting && " on " + formatDateLabel(deleting.date)} from the study log.
+            {deleting?.topicId && " The note also disappears from Applied IQ. Assessments stay in your history."} This can’t be undone.
           </DialogDescription>
           <div className="flex gap-3 justify-end">
             <Button variant="secondary" disabled={busy} onClick={() => confirm(null)}>

@@ -52,7 +52,7 @@ function DailyReportContent() {
         <div>
           <span>
             Daily report {hasReflection(existing?.responses) ? " · Saved" : ""}
-            {streak ? " · " + streak + " day streak" : ""}
+            {streak ? " · " + streak + "-day streak" : ""}
           </span>
           <h1>
             {format(entry, "EEEE, MMMM d")}

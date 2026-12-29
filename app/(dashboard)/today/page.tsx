@@ -104,9 +104,9 @@ export default function TodayPage() {
             )
           : [],
       color: "#f9ffe5",
-      status: reportDone ? "Submitted" : "Due",
+      status: reportDone ? "Saved" : "Due",
       href: "/reports/daily",
-      action: reportDone ? "Review report" : "Start reflection",
+      action: reportDone ? "Review report" : "Write report",
       description: "",
     },
     ...trackers.map((t): Item => {
@@ -114,7 +114,7 @@ export default function TodayPage() {
       const trend =
         t.needsData || !t.trend
           ? ""
-          : (t.trend > 0 ? " Up " : " Down ") + Math.abs(t.trend) + " points since the previous period.";
+          : (t.trend > 0 ? " Up " : " Down ") + Math.abs(t.trend) + (Math.abs(t.trend) === 1 ? " point" : " points") + " since the previous period.";
       return {
         id: t._id,
         group: "Tracker",

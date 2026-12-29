@@ -111,6 +111,7 @@ with sync_playwright() as p:
     assert page.evaluate("window.reviewCalls") == 0
     review.click()
     assert page.evaluate("window.reviewCalls") == 0
+    expect(page.get_by_text("excerpts from up to seven recent reports",exact=False)).to_be_visible()
     click("Review with AI")
     expect(page.get_by_text("Review the observed delay.")).to_be_visible()
     assert page.evaluate("window.reviewCalls") == 2
@@ -129,6 +130,8 @@ with sync_playwright() as p:
     page.get_by_label("Previous day").click()
     expect(response(1)).to_have_value("")
     yesterday = page.get_by_label("Report date").input_value()
+    expect(response(1)).to_have_accessible_name("How did you spend the day?")
+    expect(response(7)).to_have_accessible_name("What did you plan for the next day?")
     assert yesterday < today
     click("One at a time")
     response(1).fill("Yesterday only")
@@ -141,7 +144,7 @@ with sync_playwright() as p:
     expect(response(7)).to_have_value("Build a model")
     click("Save report")
     saved()
-    page.get_by_label("Next day").click()
+    page.get_by_role("link", name="Next day", exact=True).click()
     click("Full report")
     expect(response(7)).to_have_value("Compare the phase margin")
     page.context.close()
@@ -183,8 +186,8 @@ with sync_playwright() as p:
     capture("smallerMobile")
     print("Independent sessions, mobile calendar edits, Today, navigation and history passed")
     page.goto(base + "/reports/weekly")
-    current = page.get_by_placeholder("What defined this week?",exact=False)
-    future = page.get_by_placeholder("What does next week",exact=False)
+    current = page.get_by_label("What stands out from this week?", exact=True)
+    future = page.get_by_label("What will you work on next week?", exact=True)
     current.fill("Investigated nonlinear feedback")
     future.fill("Test another model")
     click("Save review")
@@ -199,7 +202,8 @@ with sync_playwright() as p:
     click("Update review")
     expect(page.locator(".journal-actions [role=status]")).to_have_text("Review saved")
     page.get_by_label("Previous week",exact=True).click()
-    expect(current).to_have_value("")
+    expect(page.get_by_label("What stood out that week?", exact=True)).to_have_value("")
+    expect(page.get_by_label("What did you plan for the following week?", exact=True)).to_have_value("")
     capture("weeklyMobile")
     page.get_by_label("Next week",exact=True).click()
     expect(future).to_have_value("Gather a second data set")

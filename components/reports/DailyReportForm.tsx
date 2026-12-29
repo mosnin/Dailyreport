@@ -3,6 +3,7 @@
 import { WaitingForSave } from "@/components/ui/save-feedback";
 import { DisclosureTitle } from "@/components/ui/disclosure";
 import Link from "next/link";
+import { format, parseISO } from "date-fns";
 import { Input, Form, Textarea } from "@/components/ui/fields";
 import { Collapsible } from "@cloudflare/kumo/primitives/collapsible";
 import { Segments } from "@/components/ui/segments";
@@ -116,17 +117,19 @@ function NoteTextarea({
   value,
   onChange,
   placeholder,
+  label,
   minHeight = 114,
 }: {
   value: string;
   onChange: (v: string) => void;
   placeholder: string;
+  label: string;
   minHeight?: number;
 }) {
   return (
     <div className="journal-text">
       <Textarea
-        aria-label={placeholder}
+        aria-label={label}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
@@ -160,7 +163,8 @@ function SavedReflection({
   const [loading, setLoading] = useState(false);
 
   async function load() {
-    if (review || loading) return;
+    if (loading) return;
+    setReview(undefined);
     setLoading(true);
     const [goals, message] = await Promise.allSettled([
       analyzeGoals({ userId, reportText }),
@@ -179,12 +183,12 @@ function SavedReflection({
     <details>
       <DisclosureTitle>Reflection and goals</DisclosureTitle>
       {!review && <div className="rq-review-choice mt-3">
-        <p>Share this reflection and your goals with OpenAI to review how your day went.</p>
+        <p>OpenAI uses this reflection, active goals and excerpts from up to seven recent reports to look for progress toward your goals.</p>
         <Button type="button" onClick={load} disabled={loading}>{loading ? "Reviewing…" : "Review with AI"}</Button>
       </div>}
       <div aria-live="polite">
         {loading && <small className="sr-only">Checking goals…</small>}
-        {review && empty && <p>No review available. <Pressable onClick={() => setReview(undefined)}>Try again</Pressable></p>}
+        {review && empty && <p>Your report is saved. We couldn’t generate a review. <Pressable type="button" onClick={load}>Try again</Pressable></p>}
         {review?.note && <p>{review.note}</p>}
         {goals?.touched.map((g, i) => (
           <p key={i}>
@@ -275,7 +279,7 @@ export function DailyReportForm({
     <>
       {changed && (
         <section className="saveReceipt mb-6" role="alert">
-          <p>This report changed in another session. Compare the versions. Saving your draft will replace the latest answers.</p>
+          <p>This report changed in another session. Saving your draft will replace the answers below.</p>
           <details className="my-3">
             <DisclosureTitle>Latest saved answers</DisclosureTitle>
             <SavedAnswers answers={initialResponses} />
@@ -313,13 +317,13 @@ export function DailyReportForm({
       />
       {status === "failed" && !changed && (
         <p role="alert" className="mt-4 text-sm text-neutral-300">
-          We couldn’t confirm the save. Your answers are here. Check Calendar or try again.
+          We couldn’t confirm the save. Your answers are still here. Check Calendar or try again.
         </p>
       )}
       {status === "saved" && !changed && (
         <section className="saveReceipt">
           <div className="rq-section-head">
-            <p role="status">Report saved · {reportDate}{earned && <strong className="ml-2 text-primary">+{rewards.report} XP</strong>}</p>
+            <p role="status">Report saved · {format(parseISO(reportDate), "MMM d, yyyy")}{earned && <strong className="ml-2 text-primary">+{rewards.report} XP</strong>}</p>
             <Link className="rq-text-link" href="/progress">View progress<ArrowRight /></Link>
           </div>
           {reviewText && (
@@ -381,6 +385,7 @@ export function ReportEditor({
     if (layoutKey)
       try {
         localStorage.setItem(layoutKey, JSON.stringify(next));
+        warn(false);
       } catch {
         warn(true);
       }
@@ -481,11 +486,15 @@ export function ReportEditor({
     );
   }
 
+  const past = !!reference && reference.start < todayString();
+  const dayPrompt = past ? "How did you spend the day?" : "How did you spend today?";
+  const planPrompt = past ? "What did you plan for the next day?" : "What will you do tomorrow?";
+  const topics: Record<string, string> = past ? { ...topicNames, "1": "That day", "7": "Next day" } : topicNames;
   const extra = mergeQuestions(options.questions, r.additionalQuestions);
   const sections = [
     {
       id: "1",
-      title: "How did you spend today?",
+      title: dayPrompt,
       filled: !!r.dayActivity.trim(),
       content: (
         <>
@@ -493,7 +502,8 @@ export function ReportEditor({
             <NoteTextarea
               value={r.dayActivity}
               onChange={(v) => set("dayActivity", v)}
-              placeholder="Walk through your day…"
+              label={dayPrompt}
+              placeholder="Start with a moment that mattered. What changed?"
             />
             {wordCount(r.dayActivity) > 0 && (
               <p className="journal-count">
@@ -506,7 +516,7 @@ export function ReportEditor({
     },
     {
       id: "2",
-      title: "Who did you speak with? How did it relate to your goals?",
+      title: "Who did you talk to, and which goals did you work on?",
       filled:
         r.peopleMetToday.some((p) => p.name?.trim() || p.notes?.trim()) || r.dailyGoals.some((g) => g.trim()),
       content: (
@@ -606,7 +616,8 @@ export function ReportEditor({
           <NoteTextarea
             value={r.emotionalDrain}
             onChange={(v) => set("emotionalDrain", v)}
-            placeholder="What drained you, what energised you, how do you feel…"
+            label="What gave you energy or left you drained?"
+            placeholder="Think of a time you noticed your mood shift."
             minHeight={100}
           />
         </>
@@ -626,6 +637,7 @@ export function ReportEditor({
                   <Input
                     value={problem.title}
                     onChange={(e) => updateProblem(problem.id, { title: e.target.value })}
+                    aria-label={`Problem ${i + 1}`}
                     placeholder="Problem"
                     className="flex-1 text-sm font-medium bg-transparent border-0 border-b border-border/40 focus:border-foreground/50 focus:outline-none pb-1 transition-colors"
                   />
@@ -640,7 +652,8 @@ export function ReportEditor({
                 <NoteTextarea
                   value={problem.solutions}
                   onChange={(v) => updateProblem(problem.id, { solutions: v })}
-                  placeholder="How might you solve this…"
+                  label={`Possible solution ${i + 1}`}
+                  placeholder="What could you try?"
                   minHeight={72}
                 />
               </div>
@@ -659,7 +672,7 @@ export function ReportEditor({
     },
     {
       id: "5",
-      title: "What did you solve today?",
+      title: past ? "What did you solve?" : "What did you solve today?",
       filled: r.problemsSolvedToday.some((p) => p.trim()),
       content: (
         <>
@@ -696,7 +709,7 @@ export function ReportEditor({
     },
     {
       id: "6",
-      title: "Did you do your affirmations and visualization?",
+      title: "Did you practice affirmations?",
       filled: r.didAffirmations !== null,
       content: (
         <>
@@ -746,14 +759,15 @@ export function ReportEditor({
               extra.map((it) => (it.id === q.id ? { ...it, answer } : it)),
             )
           }
-          placeholder="Your reflection"
+          label={q.title}
+          placeholder="Your answer"
           minHeight={84}
         />
       ),
     })),
     {
       id: "7",
-      title: "What will you do tomorrow?",
+      title: planPrompt,
       filled: !!r.tomorrowPlan.trim(),
       content: (
         <>
@@ -761,7 +775,8 @@ export function ReportEditor({
             <NoteTextarea
               value={r.tomorrowPlan}
               onChange={(v) => set("tomorrowPlan", v)}
-              placeholder="Tomorrow's plan, anticipated problems and challenges…"
+              label={planPrompt}
+              placeholder="Name the first step and when to take it."
             />
             {wordCount(r.tomorrowPlan) > 0 && (
               <p className="journal-count">
@@ -791,7 +806,7 @@ export function ReportEditor({
     if (changed || saved) return;
     const missing = !r.dayActivity.trim() ? "1" : !r.tomorrowPlan.trim() ? "7" : "";
     if (missing) {
-      toast.error(missing === "1" ? "Add a note about your day." : "Add tomorrow’s plan.");
+      toast.error(missing === "1" ? "Add a note about your day." : past ? "Add the plan for the next day." : "Add tomorrow’s plan.");
       if (options.focus) move(missing);
       else top.current?.querySelector<HTMLElement>('[data-report-id="' + missing + '"] textarea')?.focus();
       return;
@@ -812,9 +827,8 @@ export function ReportEditor({
           </div>
           {reference && !preview && <ReportContext {...reference} text={r.dayActivity} disabled={saving}
             onChange={value=>set("dayActivity",value)} />}
-          {(volatile || storageError) && (
-            <p role="alert" className="journal-warning">Browser storage is off. Save before leaving this page.</p>
-          )}
+          {volatile && <p role="alert" className="journal-warning">This browser couldn’t save your question settings. They’ll reset on reload.</p>}
+          {storageError && <p role="alert" className="journal-warning">This browser couldn’t keep a draft. Save your report before leaving.</p>}
           {options.focus && (
             <div className="journal-jump">
               <div>
@@ -841,7 +855,7 @@ export function ReportEditor({
                   <section key={s.id} data-active={options.focus} tabIndex={-1} data-report-id={s.id}
                     aria-label={s.title} className="journal-prompt">
                     <div className="journal-prompt-heading">
-                      <span><Icon size={16} />{topicNames[s.id] ?? "Personal question"}</span>
+                      <span><Icon size={16} />{topics[s.id] ?? "Personal question"}</span>
                       {s.filled ? <span role="img" aria-label="Answered"><Check size={16} /></span> : required ? <small>Required</small> : null}
                     </div>
                     <h2>{s.title}</h2>
@@ -859,8 +873,8 @@ export function ReportEditor({
                     <Collapsible.Root key={s.id} data-report-id={s.id} className="journal-disclosure"
                       open={expanded[s.id] ?? s.filled}
                       onOpenChange={next => expand(current => ({ ...current, [s.id]: next }))}>
-                      <Collapsible.Trigger type="button" aria-label={topicNames[s.id]} aria-description={s.filled ? "Answered" : undefined}>
-                        <Icon size={17} />{topicNames[s.id]}
+                      <Collapsible.Trigger type="button" aria-label={topics[s.id]} aria-description={s.filled ? "Answered" : undefined}>
+                        <Icon size={17} />{topics[s.id]}
                         {s.filled && <span role="img" aria-label="Answered"><Check size={15} /></span>}
                         <ChevronDown size={15} />
                       </Collapsible.Trigger>
@@ -881,7 +895,7 @@ export function ReportEditor({
               ) : (
                 <div className="journal-state">
                   {!preview && !storageError && !saved && (dirty || (!initialResponses && count > 0))
-                    ? <span><Lock size={14} />{initialResponses ? "Edits in this tab" : "Draft on this device"}</span>
+                    ? <span><Lock size={14} />{initialResponses ? "Edits in this tab" : "Draft in this browser"}</span>
                     : <span>{count} of {sections.length} answered</span>}
                 </div>
               )}

@@ -114,7 +114,7 @@ function Learning({ items, demo, progress, focus }: Pick<Props, "items"|"demo"|"
         <div>
           <strong>{state === "Offline" ? "Curricula unavailable" : state === "Loading" ? "Opening your library…" : "Start a curriculum"}</strong>
           <p>{state === "Offline" ? "Try opening your library again." :
-              state === "Loading" ? "" : "Choose a subject and keep notes as you learn."}</p>
+              state === "Loading" ? "" : "Choose a subject to start your first lesson."}</p>
         </div>
       </div>
       <div className="rq-learn-links"><Link href="/reports/education">Study log</Link>
@@ -148,7 +148,7 @@ function TrackerTrend({ items, demo, date, done, due }: Pick<Props,"items"|"demo
           <Picker value={current.id} aria-label="Tracker trend" onChange={e => set(e.target.value)}>
             {trackers.map(t => <option value={t.id} key={t.id}>{t.label}</option>)}
           </Picker>
-          <span>{due ? done + " of " + due + " logged today" : "Past 7 days"}</span>
+          <span>{due ? done + " of " + due + " logged" : "Past 7 days"}</span>
         </div>
         {samples.length > 1 || hasComparison ? <LineTrend data={points}
           series={hasComparison ? [{key:"score",name:"Last 7 days"},{key:"previous",name:"Previous 7 days"}] :
@@ -156,14 +156,14 @@ function TrackerTrend({ items, demo, date, done, due }: Pick<Props,"items"|"demo
           title={current.label + " tracker score"} height={195} domain={[0,100]} suffix="%" /> :
           <div className="rq-quiet-pane">
             {current.score !== null && <strong className="rq-figure">{current.score}%</strong>}
-            <p>{current.score !== null ? "A second score will start the trend." : current.description}</p>
+            <p>{current.score !== null ? "Log two days in the past week to see a trend." : current.description}</p>
             {!demo && <Link className="rq-text-link" href="/trackers">All trackers<ArrowUpRight /></Link>}
           </div>}
       </> :
       <div className="rq-empty-tracker">
         <span className="rq-volume-mark"><Flag size={24} /></span>
         <h3>What do you want to track?</h3>
-        <p>Pick a template or choose what to measure, from time spent reading to hours of sleep.</p>
+        <p>Start with a template or track something of your own, like time spent reading.</p>
         <Link className="rq-primary-link" href={cta}>Choose a tracker<ArrowRight /></Link>
       </div>}
   </BentoCard>;

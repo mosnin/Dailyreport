@@ -37,16 +37,16 @@ export function ReportSettings({
         </div>
         <p>
           {preview
-            ? "Resets on refresh."
-            : "Layout saved on this device."}{" "}
-          Answered questions stay visible.
+            ? "Changes last until you reload."
+            : "These settings apply in this browser."}{" "}
+          Questions you’ve answered stay visible.
         </p>
         <div className="q-actions flex-wrap">
           <Pressable type="button" className="q-layout" onClick={() => set({ ...options, hidden: optionalIds })}>
             Essentials
           </Pressable>
           <Pressable type="button" className="q-layout" onClick={() => set({ ...options, hidden: [] })}>
-            All seven
+            All 7 questions
           </Pressable>
         </div>
         <h3>Optional questions</h3>
@@ -67,12 +67,13 @@ export function ReportSettings({
             {text}
           </label>
         ))}
-        <h3>Your own questions</h3>
+        <h3>Personal questions</h3>
         {options.questions.map((q) => (
           <div key={q.id} className="quest-setting">
             <span className="text-sm flex-1 wrap-anywhere">{q.title}</span>
             <Pressable
               type="button"
+              aria-label={`Remove question “${q.title}”`}
               className="text-primary text-sm"
               onClick={() =>
                 set({ ...options, questions: options.questions.filter((other) => other.id !== q.id) })
@@ -110,7 +111,7 @@ export function ReportSettings({
               edit("");
             }}
           >
-            Reset
+            Reset layout
           </Pressable>
           <Pressable
             type="button"

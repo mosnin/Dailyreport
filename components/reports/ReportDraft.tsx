@@ -50,6 +50,7 @@ export function useReportDraft<T>(
     if (!key) return;
     try {
       (initial ? sessionStorage : localStorage).setItem(key, JSON.stringify(next));
+      warn(false);
     } catch {
       warn(true);
     }
@@ -58,8 +59,7 @@ export function useReportDraft<T>(
     recovery && key && initial ? (
       <section className="saveReceipt" aria-label="Unsaved edits">
         <p>
-          This tab has unsaved edits. Restore them to review before saving, or keep the version on your
-          account.
+          You have unsaved edits in this browser. Restore them to review your draft, or discard them to open the saved version.
         </p>
         <div className="flex gap-4 flex-wrap mt-3">
           <Pressable
