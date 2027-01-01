@@ -48,7 +48,12 @@ export function bezier(x1, y1, x2, y2) {
   const B = (a, b, s) => 3 * a * s * (1 - s) ** 2 + 3 * b * s * s * (1 - s) + s ** 3;
   return t => {
     if (t <= 0) return 0; if (t >= 1) return 1;
-    let lo = 0, hi = 1; for (let i = 0; i < 28; i++) { const m = (lo + hi) / 2; B(x1, x2, m) < t ? lo = m : hi = m; }
+    let lo = 0, hi = 1;
+    for (let i = 0; i < 28; i++) {
+      const m = (lo + hi) / 2;
+      if (B(x1, x2, m) < t) lo = m;
+      else hi = m;
+    }
     return B(y1, y2, (lo + hi) / 2);
   };
 }

@@ -151,14 +151,23 @@ export function sortable(t, { onSort, persist, duration, compare: cmp = compare,
       st.dir === "none" || i < 0 ? a._tbOrder - b._tbOrder
         : (blank(va) || blank(vb)) ? blank(va) - blank(vb) || a._tbOrder - b._tbOrder
         : s * cmp(va, vb) || a._tbOrder - b._tbOrder);
-    const move = () => { for (const [r] of list) { const d = detailOf(r); tb.append(r); d && tb.append(d); } };
+    const move = () => {
+      for (const [r] of list) {
+        const detail = detailOf(r);
+        tb.append(r);
+        if (detail) tb.append(detail);
+      }
+    };
     return animate ? glide(t, move, { duration }) : (move(), []);
   };
   const set = (key, dir = NEXT[st.key === key ? st.dir : "none"], o = {}) => {
     st.key = dir === "none" ? null : key; st.dir = dir;
     for (const h of heads(t)) {
       const on = st.key != null && (h.dataset.key ?? h.textContent.trim()) === key;
-      if (h.hasAttribute("data-sortable") || h.querySelector(".tb-sorter")) on ? h.setAttribute("aria-sort", dir) : h.removeAttribute("aria-sort");
+      if (h.hasAttribute("data-sortable") || h.querySelector(".tb-sorter")) {
+        if (on) h.setAttribute("aria-sort", dir);
+        else h.removeAttribute("aria-sort");
+      }
     }
     persist?.set({ sort: { key: st.key, dir: st.dir } });
     const anims = apply(o);
@@ -238,7 +247,7 @@ export function resizable(t, { min = 64, max = 640, persist, onResize, step = 8 
     const k = scale(t); let w = 0;
     for (const r of t.rows) {
       const c = r.cells[i]; if (!c || r.cells.length !== hs.length || r.hasAttribute("data-tb-state")) continue;
-      const box = c.getBoundingClientRect(), p = getComputedStyle(c), pad = parseFloat(p.paddingLeft) + parseFloat(p.paddingRight);
+      const p = getComputedStyle(c), pad = parseFloat(p.paddingLeft) + parseFloat(p.paddingRight);
       let lo = Infinity, hi = -Infinity; const range = document.createRange();
       const walk = n => { for (const x of n.childNodes) {
         if (x.nodeType === 3 && x.textContent.trim()) { range.selectNodeContents(x); const b = range.getBoundingClientRect(); lo = Math.min(lo, b.left); hi = Math.max(hi, b.right); }
@@ -370,7 +379,16 @@ export function grid(t, { onEdit, pageSize, resize, select, ring: useRing = true
   const cellAt = ({ r, c }) => { const row = matrix()[r]; return row?.cells[Math.min(c, row.cells.length - 1)]; };
   const widgets = c => [...c.querySelectorAll(INTERACTIVE)].filter(n => !n.closest(".tb-resize"));
   const target = c => { const w = widgets(c); return w.length === 1 && (c.classList.contains("tb-check") || c.tagName === "TH") ? w[0] : c; };
-  const tame = () => { for (const r of matrix()) for (const c of r.cells) { c.tabIndex = -1; widgets(c).forEach(w => w.tabIndex = -1); } const c = cellAt(at); c && (target(c).tabIndex = 0); };
+  const tame = () => {
+    for (const row of matrix()) {
+      for (const cell of row.cells) {
+        cell.tabIndex = -1;
+        widgets(cell).forEach(widget => { widget.tabIndex = -1; });
+      }
+    }
+    const cell = cellAt(at);
+    if (cell) target(cell).tabIndex = 0;
+  };
   tame();
   const mo = typeof MutationObserver === "function" ? new MutationObserver(() => { t.setAttribute("aria-rowcount", String(t.rows.length)); tame(); }) : null;
   mo?.observe(t, { childList: true, subtree: true });
