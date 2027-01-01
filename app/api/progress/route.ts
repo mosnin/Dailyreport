@@ -13,7 +13,7 @@ const respond = (body: History | null, status = 200) =>
     headers: { "Cache-Control": "private, no-store", Vary: "Cookie, X-Reports-Account" },
   });
 
-async function assessments(subject: string, zone: string, now: number) {
+async function assessments(subject: NonNullable<Awaited<ReturnType<typeof currentAccount>>>, zone: string, now: number) {
   if (!process.env.APPLIED_ISSUER_KEY) return null;
   try {
     const res = await learningRequest(subject, "workspace", { name: "get_record", args: {} }, 8000);
@@ -39,7 +39,7 @@ export async function GET(request: Request) {
         : readHistory(today, (through) =>
             fetchQuery(api.analytics.activity, { userId, through }, { token: account.token }),
           ),
-      assessments(account.externalId, zone, now),
+      assessments(account, zone, now),
     ]);
     return respond({ today, records, learning });
   } catch {

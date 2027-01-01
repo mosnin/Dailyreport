@@ -16,6 +16,7 @@ Configure these on the Reports Vercel project in the **production** environment.
 | `REPORTS_THEME_ORIGIN` | HTTPS origin and asset path for the [owner's pinned theme](../scripts/marketing/README.md). |
 | `REPORTS_ICON_DRAWINGS` | The [private icon release](ui.md) for this revision. Provide the same drawing map to production and preview builds. Keep the license key out of both. |
 | `APPLIED_ISSUER_KEY` and optional `APPLIED_URL` | Keep the current learning service and its matching signing key. See the [service configuration](release.md#configuration). |
+| `APPLIED_JOURNAL_SINCE` | UTC timestamp in milliseconds after Applied IQ switched to its private journal. Leave unset until the original graph no longer receives writes. |
 
 ## Sign-in and password transfer
 
@@ -54,3 +55,9 @@ Run `npm run test:private` for the isolated import, account, concurrency and MCP
 For touch controls, point `REPORTS_URL` at that disposable localhost server and run `BROWSER=webkit python tests/private/phone.py`. It registers a fictional user, saves a report without automatic coaching, opens the selected day, edits it, signs out and reopens the dated report after signing back in. Use a fresh store for each test run.
 
 Run `python tests/private/local_dates.py` on that same local configuration to cover a time zone change in a second tab, date rollover with an unsaved edit, the study log, search and the progress API. `python tests/private/course.py` also needs the [local curriculum service](../README.md#add-a-private-test-curriculum). It checks guided and independent practice, review decisions, draft recovery and transfer cases with a new account. Use `BROWSER=webkit` or `BROWSER=chromium` for either test.
+
+## Learning history
+
+Applied IQ keeps separate, signed learning records. It uses its own private store and imports existing journals and agent grants from the original database. A returning member can save new work during an archive outage. The library identifies partial history, and Progress waits for the full record before showing a streak, level or badges. Use **Check again** to load earlier lessons once the source is available.
+
+The server derives the post-cutover membership flag from the stored account creation time. Only accounts created after the switch with no prior linked identity qualify. Existing account IDs, signed learning subjects and the original service keys must remain stable across releases. Agent tokens never establish a new membership.

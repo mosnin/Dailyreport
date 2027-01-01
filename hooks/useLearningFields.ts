@@ -19,7 +19,7 @@ export function useLearningFields(owner: string | undefined) {
         const res = await fetch("/api/learning/summary", { cache: "no-store", headers: { "X-Reports-Account": current }, signal: controller.signal });
         if (!res.ok) throw Error();
         const data = await res.json();
-        if (!Array.isArray(data.fields)) throw Error();
+        if (data.historyPending || !Array.isArray(data.fields)) throw Error();
         if (!controller.signal.aborted) setSummary({ owner: current, fields: data.fields });
       } catch {
         if (!controller.signal.aborted) setSummary({ owner: current, fields: null });

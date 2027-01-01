@@ -418,7 +418,14 @@ export default function ProgressPage() {
         </BentoCard>
       ) : (
         <>
-          {p.learning ? (
+          {p.learning?.historyPending ? (
+            <BentoCard className="quest-note">
+              <p role="status">
+                Earlier lessons are temporarily unavailable. Your streak, level and badges will return when your full history loads.
+              </p>
+              <Button onClick={retry} disabled={pending}>{pending ? "Checking…" : "Check again"}</Button>
+            </BentoCard>
+          ) : p.learning ? (
             <Standing stats={p} />
           ) : (
             <BentoCard className="quest-note">
@@ -431,7 +438,7 @@ export default function ProgressPage() {
             </BentoCard>
           )}
           {p.days.length ? <Pattern stats={p} /> : <FirstSteps />}
-          {p.learning && <Badges stats={p} />}
+          {p.learning && !p.learning.historyPending && <Badges stats={p} />}
           {p.learning && p.days.length > 0 && <Practice stats={p} />}
         </>
       )}

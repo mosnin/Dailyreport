@@ -20,6 +20,7 @@ export function learningProgress(record: unknown, zone: string, now: number): Le
     days.set(date, row);
   }
   return {
+    ...("historyPending" in record && record.historyPending === true ? { historyPending: true } : {}),
     days: [...days.values()].sort((a, b) => a.date.localeCompare(b.date)),
     mastered: graph.leaves.filter((n: { level: number }) => n.level >= 3).length,
     demonstrated: graph.leaves.filter((n: { level: number }) => n.level === 4).length,

@@ -8,7 +8,7 @@ export type Hit = {
   weight: number;
 };
 export type Matches = { hits: Hit[]; previous: string | null };
-export type Found = { hits: Hit[]; learning: boolean; records: boolean; total: number };
+export type Found = { historyPending?: boolean; hits: Hit[]; learning: boolean; records: boolean; total: number };
 
 const simplify = (v: string) =>
   v

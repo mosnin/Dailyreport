@@ -148,7 +148,8 @@ export default function SearchPage() {
       ? "Reports and Applied IQ"
       : !response.records ? "Reports and study notes" : "Applied IQ pages and evidence"
     : null;
-  const complete = !missing || (source !== "all" && (source === "learning" ? response?.learning : response?.records));
+  const partial = (source === "learning" || source === "all") && response?.historyPending;
+  const complete = !partial && (!missing || (source !== "all" && (source === "learning" ? response?.learning : response?.records)));
 
   return (
     <div className="rq-lookup">
@@ -201,6 +202,7 @@ export default function SearchPage() {
             <p role="status">Searching…</p>
           ) : response ? (
             <>
+              {partial && <p role="status">Search includes recent lessons. Earlier lessons are temporarily unavailable.</p>}
               {missing && (
                 <div className="rq-review-choice">
                   <p role="status">

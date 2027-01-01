@@ -82,14 +82,14 @@ const firstSteps = {
   analytics: ['See what you’ve mastered', 'Start a curriculum and score your first answer to see how you did on each criterion.'],
   review: ['Nothing to review yet', 'Start a curriculum to get your first objective. As you practice, upcoming reviews appear here.'],
 }
-function FirstSubject({ page, mode, historical, latest, create, connect }) {
+function FirstSubject({ page, mode, historical, latest, create, connect, pending }) {
   const [title, body] = firstSteps[page ? destinations[page] : modes[mode]]
   const Icon = historical ? History : page ? sections[page][1] : tabs[mode][1]
   return (
     <div className="intro iq-first">
       <span className="iq-mark"><Icon /></span>
-      <h2>{historical ? 'No curriculum at this revision' : title}</h2>
-      <p>{historical ? 'Choose a later version to see your work.' : body}</p>
+      <h2>{historical ? 'No curriculum at this revision' : pending ? 'Keep learning' : title}</h2>
+      <p>{historical ? 'Choose a later version to see your work.' : pending ? 'Start another subject or bring in a curriculum. Your new work will appear alongside earlier lessons when they reconnect.' : body}</p>
       {historical ? (
         <Pressable className="outline" onClick={latest}>Return to latest</Pressable>
       ) : (
@@ -464,7 +464,7 @@ export default function Workspace({ preview = false, learningOrigin = '' }) {
         entry.seq === current.revision + 1 && entry.hash) {
       setUser((latest) => {
         if (latest?.record.owner !== entry.owner || latest.record.head !== entry.previous) return latest
-        const record = { ...latest.record, head: entry.hash, events: [...latest.record.events, entry] }
+        const record = { ...latest.record, historyPending: data.historyPending, head: entry.hash, events: [...latest.record.events, entry] }
         return { ...latest, record }
       })
     } else {
@@ -583,6 +583,13 @@ export default function Workspace({ preview = false, learningOrigin = '' }) {
         )}
       </div>
     )
+  const historyPending = user?.record.historyPending === true
+  async function reconnect() {
+    const data = await load()
+    accept(data)
+    if (data?.record.historyPending) toast.info('Earlier lessons are still unavailable. You can keep working here.')
+    else toast.success('Learning history is up to date.')
+  }
   const currentPanel = panel === 'detail' && !picked ? 'filters' : panel
   const mobileTitle =
     panel === 'detail'
@@ -677,7 +684,7 @@ export default function Workspace({ preview = false, learningOrigin = '' }) {
             <Btn title="Refresh" disabled={busy} onClick={() => run(refresh)}><RefreshCw /></Btn>
           )}
           {page === 3 && user && (
-            <Btn title="Download full learning record (JSON)" onClick={() => download('applied-iq.json', user.record)}><Download /></Btn>
+            <Btn title={historyPending ? 'Download recent learning record (JSON)' : 'Download full learning record (JSON)'} onClick={() => download(historyPending ? 'applied-iq-recent.json' : 'applied-iq.json', user.record)}><Download /></Btn>
           )}
           {page === 3 && !user && <small>Sample evidence</small>}
           {history.length > 0 && <Btn title="Curriculum history" onClick={() => show('history')}><History /></Btn>}
@@ -698,6 +705,12 @@ export default function Workspace({ preview = false, learningOrigin = '' }) {
           </Pressable>}
         </div>
       </div>
+      {historyPending && (
+        <div className="iq-recovery">
+          <p role="status">Earlier lessons are temporarily unavailable. New work still saves.</p>
+          <Pressable disabled={busy} onClick={() => run(reconnect)}>Check again</Pressable>
+        </div>
+      )}
       <main className="surface">
         {indexOnly && !noData && (mode !== 2 || outline || !reading) ? (
           <h1 className="sr-only">{mode === 2 && outline ? 'Diagram' : sourceName} · {menuTitle}</h1>
@@ -745,7 +758,7 @@ export default function Workspace({ preview = false, learningOrigin = '' }) {
             </div>
           )}
           {noData && page !== 4 && page !== 3 ? (
-            <FirstSubject page={page} mode={mode} historical={historical} create={create}
+            <FirstSubject pending={historyPending} page={page} mode={mode} historical={historical} create={create}
               latest={() => historyAt(history.length)} connect={() => go(4)} />
           ) : (
             <>
