@@ -14,11 +14,12 @@ const reply = (body: Found | null, status = 200) =>
     status,
     headers: { "Cache-Control": "private, no-store", Vary: "Cookie, X-Reports-Account" },
   });
-async function knowledge(subject: string, text: string, zone: string) {
+async function knowledge(subject: NonNullable<Awaited<ReturnType<typeof currentAccount>>>, text: string, zone: string) {
   if (!process.env.APPLIED_ISSUER_KEY) return null;
   const result = await learningRequest(subject, "workspace", { name: "get_record", args: {} }, 7000);
   if (!result.ok) return null;
-  return searchKnowledge(await result.json(), text, zone);
+  const record = await result.json();
+  return { hits: searchKnowledge(record, text, zone), historyPending: record.historyPending === true };
 }
 
 // A search phrase might itself contain journal material. Keep it out of
@@ -41,8 +42,10 @@ export async function POST(req: NextRequest) {
           fetchQuery(api.reports.findEntries, { userId, through, first, text }, { token: account.token }),
         )
     ).catch(() => null),
-    knowledge(account.externalId, text, zone).catch(() => null),
+    knowledge(account, text, zone).catch(() => null),
   ]);
   if (!records && !learning) return reply(null, 503);
-  return reply(combineMatches(records, learning));
+  const results = combineMatches(records, learning?.hits ?? null);
+  if (learning?.historyPending) results.historyPending = true;
+  return reply(results);
 }

@@ -60,6 +60,7 @@ export async function curriculumTool(token: string, wrapped: string, name: strin
   if (response.status === 401 || response.status === 403)
     return { error: "Curriculum access was revoked or expired. Reconnect from Reports." };
   if (response.status === 409) return { error: "The curriculum changed. Call get_workspace and check the latest revision before retrying." };
+  if (response.status === 503) return { error: "Learning history is unavailable. Check the current revision before retrying a save." };
   if (!response.ok) return { error: "Applied IQ couldn’t complete that operation. Check the objective, evidence and revision." };
   return response.json();
 }

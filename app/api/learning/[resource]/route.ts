@@ -31,7 +31,7 @@ async function handle(req: NextRequest, context: { params: Promise<{ resource: s
       return Response.json({ error: "Expected an object." }, { status: 400 });
   }
   try {
-    const res = await learningRequest(account.externalId, resource, data);
+    const res = await learningRequest(account, resource, data);
     if (!res.headers.get("content-type")?.includes("application/json"))
       throw Error("Invalid upstream response");
     return new Response(res.body, {

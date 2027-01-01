@@ -87,6 +87,9 @@ function Learning({ items, demo, progress, focus }: Pick<Props, "items"|"demo"|"
       <h2><BookOpen />Applied IQ</h2>
       <Link className="rq-icon" href={root + "#curricula"} aria-label="All curricula" title="All curricula"><Library /></Link>
     </div>
+    {progress?.learning?.historyPending && (
+      <p className="text-xs text-neutral-400">Earlier lessons are temporarily unavailable.</p>
+    )}
     {current ? <>
       <div className="rq-continue">
         <ScoreRing value={current.score || 0} size={74} stroke={5} label="Mastery">
@@ -191,7 +194,7 @@ export function Overview({ day, progress, items, areas, focus, demo, credit, str
         <Link className="rq-text-link" href="/progress">View progress<ArrowRight /></Link>
       </>}
     </div>
-    {!demo && progress?.learning && <Link href="/progress" className="rq-level">
+    {!demo && progress?.learning && !progress.learning.historyPending && <Link href="/progress" className="rq-level">
       <div>
         <strong>Level {progress.level}</strong>
         <span>{progress.remaining} XP to level {progress.level + 1}</span>

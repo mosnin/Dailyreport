@@ -38,7 +38,12 @@ export function bezier(x1, y1, x2, y2) {
   const B = (a, b, s) => 3 * a * s * (1 - s) ** 2 + 3 * b * s * s * (1 - s) + s ** 3;
   return t => {
     if (t <= 0) return 0; if (t >= 1) return 1;
-    let lo = 0, hi = 1; for (let i = 0; i < 28; i++) { const m = (lo + hi) / 2; B(x1, x2, m) < t ? lo = m : hi = m; }
+    let lo = 0, hi = 1;
+    for (let i = 0; i < 28; i++) {
+      const m = (lo + hi) / 2;
+      if (B(x1, x2, m) < t) lo = m;
+      else hi = m;
+    }
     return B(y1, y2, (lo + hi) / 2);
   };
 }
@@ -226,7 +231,8 @@ export function panels(group, opts = {}) {
       const toEnd = solve(items(), target, h, 1), toStart = solve(items(), target, h, -1);
       const stuckEnd = toEnd[h] === target[h] && !(P[h + 1].collapsible && !P[h + 1].collapsed), stuckStart = toStart[h] === target[h] && !(P[h].collapsible && !P[h].collapsed);
       const lim = stuckEnd && stuckStart ? "both" : stuckEnd ? "end" : stuckStart ? "start" : "";
-      lim ? hd.dataset.rpLimit = lim : delete hd.dataset.rpLimit;
+      if (lim) hd.dataset.rpLimit = lim;
+      else delete hd.dataset.rpLimit;
     });
   }
   const items = () => P.map(p => ({ min: p.collapsed ? p.collapsedSize : minOf(p), max: p.collapsed ? p.collapsedSize : maxOf(p) }));
@@ -234,7 +240,7 @@ export function panels(group, opts = {}) {
   function setCollapsed(p, on, quiet) {
     if (p.collapsed === on) return;
     p.collapsed = on;
-    on ? p.el.setAttribute("data-rp-collapsed", "") : p.el.removeAttribute("data-rp-collapsed");
+    p.el.toggleAttribute("data-rp-collapsed", on);
     /* focus inside a panel that is closing moves to its divider, never to <body> */
     if (on && p.collapsedSize === 0 && p.el.contains(document.activeElement)) handles[p.i < fillAt ? p.i : p.i - 1]?.focus({ preventScroll: true });
     if (!on) p.el.inert = false;
@@ -314,7 +320,7 @@ export function panels(group, opts = {}) {
     } else if (snapped !== d.snapped) { target = withFill(s); animate("snap"); }
     else target = withFill(s);
     Object.assign(d, { shut, opened, snapped, give, band, it });
-    snapped != null ? handles[h].dataset.rpSnapped = "" : delete handles[h].dataset.rpSnapped;
+    handles[h].toggleAttribute("data-rp-snapped", snapped != null);
   }
 
   function down(e) {
@@ -361,7 +367,12 @@ export function panels(group, opts = {}) {
       const toward = (e.key === "End") === (p.i <= h) ? maxOf(p) : minOf(p);   // End: the primary panel's far edge
       step = p.i <= h ? toward - target[p.i] : target[p.i] - toward;
       if (!isFinite(step)) step = (p.i <= h ? 1 : -1) * (e.key === "End" ? 1 : -1) * S;
-    } else if (e.key === "Enter") { e.preventDefault(); p.collapsible ? toggle(p.id) : reset(p.id); return; }
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      if (p.collapsible) toggle(p.id);
+      else reset(p.id);
+      return;
+    }
     else return;
     e.preventDefault();
     if (p.collapsed) { if ((p.i <= h) === step > 0) expand(p.id); return; }
@@ -383,7 +394,10 @@ export function panels(group, opts = {}) {
     const p = byId(id); measure();
     if (p.collapsed) setCollapsed(p, false);
     place(p, clamp(v, minOf(p), maxOf(p))); p.open = target[p.i];
-    a ? animate("reset") : (blend = null, shown = target.slice()); frame(); commit();
+    if (a) animate("reset");
+    else { blend = null; shown = target.slice(); }
+    frame();
+    commit();
   }
   function collapse(id) {
     const p = byId(id); if (!p.collapsible || p.collapsed) return;

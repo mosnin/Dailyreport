@@ -132,3 +132,26 @@
     .rq-segments button { padding-inline:3px; grid-column:span 2; min-width:0; }
   }
 }
+
+.university .iq-recovery {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  gap: 16px;
+  padding: 5px 18px;
+  border-block: 1px solid #282828;
+  background: #10110e;
+  font-size: 13px;
+  line-height: 1.45;
+  color: #d8d8d5;
+}
+.university .iq-recovery p { margin: 0; }
+.university .iq-recovery button {
+  min-height: 38px;
+  flex: none;
+  font-weight: 550;
+  color: #f9ffe5;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}

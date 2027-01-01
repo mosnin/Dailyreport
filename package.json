@@ -9,7 +9,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint",
+    "lint": "eslint --max-warnings 0",
     "test": "node --test tests/*.mjs && vitest run tests/persistence.test.js tests/agents.test.js",
     "test:reports": "vitest run tests/flow/signed.test.js",
     "test:live": "python tests/live/verify.py",
